@@ -133,3 +133,16 @@ body.uploading .also-btn { pointer-events: none; opacity: .6; }
 main[data-pane="upload"] { counter-reset: paso; }
 main[data-pane="upload"] .step { font-size: 0; }
 main[data-pane="upload"] .step::before { counter-increment: paso; content: counter(paso); font-size: 12px; }
+
+/* Buscador de obras existentes (LectorXD). Va aquí porque la CSP bloquea los estilos en línea. */
+#altSearchContainer { position: relative; margin-bottom: 1rem; }
+#altSearchQuery { flex: 1; min-width: 0; }
+#altSearchContainer > div:first-child { display: flex; align-items: center; gap: 8px; }
+#altSearchResults { display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 100; margin-top: 4px; max-height: 260px; overflow-y: auto; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+.altwork-result-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.lx-search-thumb { flex: 0 0 36px; width: 36px; height: 50px; object-fit: cover; border-radius: 4px; background: var(--surface-2); }
+.aw-search-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.aw-search-info strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-search-info small { font-size: 11px; color: var(--text-3); text-transform: uppercase; }
+.aw-search-msg { padding: 8px; font-size: 13px; color: var(--text-3); }
+.aw-search-msg.error { color: #ef4444; }

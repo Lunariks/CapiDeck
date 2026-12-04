@@ -410,7 +410,7 @@ function searchCatalog(query) {
       id: m.id || m.slug || '',
       slug: m.slug || '',
       title: m.title || m.name || '',
-      cover: m.coverUrl || m.cover || m.coverImage || m.image || '',
+      cover: coverUrlOf(m.coverImage || m.coverUrl || m.cover || m.image || ''),
       status: m.status || null,
       type: m.type || null,
     }))

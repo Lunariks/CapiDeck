@@ -63,10 +63,68 @@ async function openAltWork({ title = '', onCreated = null } = {}) {
   awRenderGenres()
   awCounters()
   $('#altWorkModal').hidden = false
+  $('#altSearchContainer').hidden = p !== 'lectorxd'
+  $('#altLectorXDFields').hidden = p !== 'lectorxd'
+  $('#altSearchResults').replaceChildren()
+  $('#altSearchResults').style.display = 'none'
+  $('#altSearchQuery').value = ''
   $('#altSearchQuery').hidden = false
   $('#altSearchBtn').hidden = false
   setTimeout(() => $('#awTitle').focus(), 50)
-  const res = await window.capi.platform.genres(p)
+}
+
+function awSearchMessage(text, error = false) {
+  const box = $('#altSearchResults')
+  box.replaceChildren(el('div', { class: `aw-search-msg${error ? ' error' : ''}`, text }))
+  box.style.display = 'block'
+}
+
+async function awSearch() {
+  const query = $('#altSearchQuery').value.trim()
+  const box = $('#altSearchResults')
+  if (!query) { box.replaceChildren(); box.style.display = 'none'; return }
+  awSearchMessage('Buscando…')
+  const res = await window.capi.platform.searchCatalog('lectorxd', query)
+  if (!res.ok) return awSearchMessage(`Error: ${res.error.message}`, true)
+  const mangas = res.data || []
+  if (!mangas.length) return awSearchMessage('No se encontraron obras.')
+  box.replaceChildren(...mangas.slice(0, 10).map(awSearchItem))
+}
+
+function awSearchItem(m) {
+  const button = el('button', { type: 'button', class: 'btn small', text: 'Vincular', onclick: () => awLink(m, button) })
+  return el('div', { class: 'altwork-result-item' },
+    m.cover ? el('img', { class: 'lx-search-thumb', src: m.cover, alt: '' }) : el('span', { class: 'lx-search-thumb' }),
+    el('div', { class: 'aw-search-info' },
+      el('strong', { text: m.title }),
+      el('small', { text: m.type || m.slug || '' })),
+    button)
+}
+
+async function awLink(m, button) {
+  button.disabled = true
+  button.textContent = 'Enviando…'
+  let error = ''
+  try {
+    const res = await window.capi.platform.linkWork('lectorxd', { mangaId: m.id })
+    if (!res.ok) error = res.error.message
+  } catch (ex) {
+    error = ex.message
+  }
+  if (error) {
+    button.disabled = false
+    button.textContent = 'Vincular'
+    return toast('error', `No se pudo vincular «${m.title}»`, error, 9000)
+  }
+  button.textContent = 'Solicitado'
+  toast('success', 'Solicitud enviada', `Se pidió permiso para «${m.title}». Revisa su estado en LectorXD.`, 9000)
+}
+
+/* =========================================================
+   «Nueva obra» en Mangation y LectorXD
+   ========================================================= */
+
+function initAltWork() {
   if (aw.platform !== p) return
   if (!res.ok) { $('#awError').textContent = `No se pudieron cargar los géneros: ${res.error.message}`; return }
   aw.genres = res.data
@@ -248,8 +306,9 @@ function initAltWork() {
   $('#altWorkModal').addEventListener('mousedown', (e) => { if (e.target.id === 'altWorkModal') closeAltWork() })
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#altWorkModal').hidden) closeAltWork() })
 
-  // Search for linking existing works (LectorXD) - Menú desplegable compacto
-  $('#altSearchBtn').addEventListener('click', async () => {
+ // Buscar obras existentes de LectorXD para vincularlas
+  $('#altSearchBtn').addEventListener('click', awSearch)
+  $('#altSearchQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') awSearch() })
     const query = $('#altSearchQuery').value.trim()
     const resultsBox = $('#altSearchResults')
     
