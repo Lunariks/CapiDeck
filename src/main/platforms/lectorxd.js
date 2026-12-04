@@ -430,17 +430,20 @@ function linkWork({ mangaId }) {
 async function createWork(data) {
   return withSession(async (session, user) => {
     const { title, associatedNames, type, demographic, description, status, contentRating, visibility, groupId, tags, cover } = data
-    const effectiveGroupId = data.groupId || user?.activeGroup || session?.groupSlug || ''
+    const slug = data.groupId || user?.activeGroup || session?.groupSlug || ''
+    const group = user?.groups?.find((g) => g.slug === slug)
+    if (group?.id == null) throw new PlatformError('No se encontró el ID de tu grupo. Cierra sesión en LectorXD y vuelve a entrar.', `${ID}.no_group`)
+    const API = { ongoing: 'en_emision', safe: 'seguro', draft: 'borrador' }
     const form = multipart([
       { name: 'title', value: String(title || '').trim() },
       ...(associatedNames ? [{ name: 'associatedNames', value: String(associatedNames) }] : []),
       { name: 'type', value: type || 'manga' },
       { name: 'demographic', value: demographic || '' },
       { name: 'description', value: String(description || '').trim() },
-      { name: 'status', value: status || 'ongoing' },
-      { name: 'contentRating', value: contentRating || 'safe' },
-      { name: 'visibility', value: visibility || 'public' },
-      { name: 'groupId', value: String(effectiveGroupId) },
+      { name: 'status', value: API[status] || status },
+      { name: 'contentRating', value: API[contentRating] || contentRating },
+      { name: 'visibility', value: API[visibility] || visibility },
+      { name: 'groupId', value: String(group.id) },
       ...(tags != null ? [{ name: 'tags', value: String(tags) }] : []),
       ...(cover ? [{ name: 'cover', path: cover.path, size: cover.size || (cover.path ? (() => { try { return fs.statSync(cover.path).size } catch { return 0 } })() : 0), filename: cover.name || '', type: cover.type }] : []),
     ])

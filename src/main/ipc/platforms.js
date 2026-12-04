@@ -85,7 +85,7 @@ function register() {
         title: fields.title || '',
         associatedNames: fields.associatedNames,
         type: fields.type || 'manga',
-        demographic: fields.demographic || '',
+        demographic: fields.demography || '',
         description: fields.description || '',
         status: fields.status || 'ongoing',
         contentRating: fields.contentRating || 'safe',
@@ -93,17 +93,17 @@ function register() {
         groupId: fields.groupId || '',
         tags: fields.tags,
       }
-      if (images?.cover) {
-        data.cover = {
-          path: images.cover.path,
-          size: images.cover.size,
-          filename: images.cover.name,
-          type: images.cover.type,
-        }
+      const coverPath = images?.cover?.path
+      if (coverPath) {
+        if (!pickedImages.has(coverPath)) throw new Error('Vuelve a elegir la imagen de la obra.')
+        const f = await describeFile(coverPath)
+        if (!f) throw new Error('La imagen de la obra no es válida.')
+        data.cover = { path: f.path, name: f.name, type: f.type, size: f.size }
       }
-      const res = await lectorxd.createWork(platforms.sessions(), data)
-      mainWindow.sendAll('works:changed', { id: res.id, platform })
-      return res
+      const res = await lectorxd.createWork(data)
+      const id = body?.manga?.id ?? body?.data?.id ?? body?.id
+      mainWindow.sendAll('works:changed', { id, platform })
+      return { ...body, id }
     }
     const imgs = {}
     for (const kind of ['cover']) {
