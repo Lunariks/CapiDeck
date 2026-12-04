@@ -71,60 +71,7 @@ async function openAltWork({ title = '', onCreated = null } = {}) {
   $('#altSearchQuery').hidden = false
   $('#altSearchBtn').hidden = false
   setTimeout(() => $('#awTitle').focus(), 50)
-}
-
-function awSearchMessage(text, error = false) {
-  const box = $('#altSearchResults')
-  box.replaceChildren(el('div', { class: `aw-search-msg${error ? ' error' : ''}`, text }))
-  box.style.display = 'block'
-}
-
-async function awSearch() {
-  const query = $('#altSearchQuery').value.trim()
-  const box = $('#altSearchResults')
-  if (!query) { box.replaceChildren(); box.style.display = 'none'; return }
-  awSearchMessage('Buscando…')
-  const res = await window.capi.platform.searchCatalog('lectorxd', query)
-  if (!res.ok) return awSearchMessage(`Error: ${res.error.message}`, true)
-  const mangas = res.data || []
-  if (!mangas.length) return awSearchMessage('No se encontraron obras.')
-  box.replaceChildren(...mangas.slice(0, 10).map(awSearchItem))
-}
-
-function awSearchItem(m) {
-  const button = el('button', { type: 'button', class: 'btn small', text: 'Vincular', onclick: () => awLink(m, button) })
-  return el('div', { class: 'altwork-result-item' },
-    m.cover ? el('img', { class: 'lx-search-thumb', src: m.cover, alt: '' }) : el('span', { class: 'lx-search-thumb' }),
-    el('div', { class: 'aw-search-info' },
-      el('strong', { text: m.title }),
-      el('small', { text: m.type || m.slug || '' })),
-    button)
-}
-
-async function awLink(m, button) {
-  button.disabled = true
-  button.textContent = 'Enviando…'
-  let error = ''
-  try {
-    const res = await window.capi.platform.linkWork('lectorxd', { mangaId: m.id })
-    if (!res.ok) error = res.error.message
-  } catch (ex) {
-    error = ex.message
-  }
-  if (error) {
-    button.disabled = false
-    button.textContent = 'Vincular'
-    return toast('error', `No se pudo vincular «${m.title}»`, error, 9000)
-  }
-  button.textContent = 'Solicitado'
-  toast('success', 'Solicitud enviada', `Se pidió permiso para «${m.title}». Revisa su estado en LectorXD.`, 9000)
-}
-
-/* =========================================================
-   «Nueva obra» en Mangation y LectorXD
-   ========================================================= */
-
-function initAltWork() {
+  const res = await window.capi.platform.genres(p)
   if (aw.platform !== p) return
   if (!res.ok) { $('#awError').textContent = `No se pudieron cargar los géneros: ${res.error.message}`; return }
   aw.genres = res.data
@@ -292,11 +239,54 @@ async function awCreate() {
    «Nueva obra» en Mangation y LectorXD
    ========================================================= */
 
+function awSearchMessage(text, error = false) {
+  const box = $('#altSearchResults')
+  box.replaceChildren(el('div', { class: `aw-search-msg${error ? ' error' : ''}`, text }))
+  box.style.display = 'block'
+}
+
+async function awSearch() {
+  const query = $('#altSearchQuery').value.trim()
+  const box = $('#altSearchResults')
+  if (!query) { box.replaceChildren(); box.style.display = 'none'; return }
+  awSearchMessage('Buscando…')
+  const res = await window.capi.platform.searchCatalog('lectorxd', query)
+  if (!res.ok) return awSearchMessage(`Error: ${res.error.message}`, true)
+  const mangas = res.data || []
+  if (!mangas.length) return awSearchMessage('No se encontraron obras.')
+  box.replaceChildren(...mangas.slice(0, 10).map(awSearchItem))
+}
+
+function awSearchItem(m) {
+  const button = el('button', { type: 'button', class: 'btn small', text: 'Vincular', onclick: () => awLink(m, button) })
+  return el('div', { class: 'altwork-result-item' },
+    m.cover ? el('img', { class: 'lx-search-thumb', src: m.cover, alt: '' }) : el('span', { class: 'lx-search-thumb' }),
+    el('div', { class: 'aw-search-info' },
+      el('strong', { text: m.title }),
+      el('small', { text: m.type || m.slug || '' })),
+    button)
+}
+
+async function awLink(m, button) {
+  button.disabled = true
+  button.textContent = 'Enviando…'
+  let error = ''
+  try {
+    const res = await window.capi.platform.linkWork('lectorxd', { mangaId: m.id })
+    if (!res.ok) error = res.error.message
+  } catch (ex) {
+    error = ex.message
+  }
+  if (error) {
+    button.disabled = false
+    button.textContent = 'Vincular'
+    return toast('error', `No se pudo vincular «${m.title}»`, error, 9000)
+  }
+  button.textContent = 'Solicitado'
+  toast('success', 'Solicitud enviada', `Se pidió permiso para «${m.title}». Revisa su estado en LectorXD.`, 9000)
+}
+
 function initAltWork() {
-  // Inyecta estilo para thumbnails de búsqueda (36x50px bloqueado)
-  const styleEl = document.createElement('style')
-  styleEl.textContent = '.altwork-result-item img.lx-search-thumb { width: 36px !important; height: 50px !important; min-width: 36px !important; max-width: 36px !important; object-fit: cover !important; border-radius: 4px !important; flex-shrink: 0 !important; display: block !important; background: #1e293b !important; }'
-  document.head.appendChild(styleEl)
   $('#awCover').addEventListener('click', () => awPick('cover'))
   $('#awCancel').addEventListener('click', closeAltWork)
   $('#awSave').addEventListener('click', awCreate)
@@ -306,64 +296,9 @@ function initAltWork() {
   $('#altWorkModal').addEventListener('mousedown', (e) => { if (e.target.id === 'altWorkModal') closeAltWork() })
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#altWorkModal').hidden) closeAltWork() })
 
- // Buscar obras existentes de LectorXD para vincularlas
+  // Buscar obras existentes de LectorXD para vincularlas
   $('#altSearchBtn').addEventListener('click', awSearch)
   $('#altSearchQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') awSearch() })
-    const query = $('#altSearchQuery').value.trim()
-    const resultsBox = $('#altSearchResults')
-    
-    if (!query) {
-      resultsBox.innerHTML = ''
-      resultsBox.style.display = 'none'
-      return
-    }
-
-    const res = await window.capi.platform.searchCatalog('lectorxd', query)
-    if (!res.ok) {
-      resultsBox.innerHTML = `<div style="padding: 0.5rem; color: #ef4444; font-size: 0.85rem;">Error: ${res.error.message}</div>`
-      resultsBox.style.display = 'block'
-      return
-    }
-
-    const mangas = res.data || []
-    if (!mangas.length) {
-      resultsBox.innerHTML = '<div style="padding: 0.5rem; color: var(--text-3); font-size: 0.85rem;">No se encontraron mangas.</div>'
-      resultsBox.style.display = 'block'
-      return
-    }
-
-    resultsBox.innerHTML = ''
-    resultsBox.style.display = 'block'
-    const fragment = document.createDocumentFragment()
-
-    for (const m of mangas.slice(0, 10)) {
-      const item = document.createElement('div')
-      item.className = 'altwork-result-item'
-      item.style.cssText = 'display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); cursor: pointer;'
-      item.onmouseenter = () => item.style.background = 'var(--surface-2)'
-      item.onmouseleave = () => item.style.background = 'transparent'
-
-      const coverUrl = m.cover || m.image || ''
-      // Solución definitiva para la portada: renderizado seguro como background-image en un div estricto de 36x50px
-      item.innerHTML = `
-        <img src="${coverUrl || ''}" alt="" class="lx-search-thumb" /></div>
-        <div style="flex: 1; min-width: 0;">
-          <div style="font-weight: 600; font-size: 0.85rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${m.title}</div>
-          <div style="font-size: 0.7rem; color: var(--text-3); text-transform: uppercase;">${m.type || m.slug || ''}</div>
-        </div>
-        <button class="btn tiny" disabled style="opacity: 0.6; cursor: not-allowed;" title="Aún no está implementada esta función">Vincular</button>
-      `
-
-      item.addEventListener('mousedown', async (e) => {
-        e.stopPropagation()
-        toast('info', 'Función no disponible', 'Aún no está implementada esta función', 4000)
-      })
-
-      fragment.appendChild(item)
-    }
-
-    resultsBox.appendChild(fragment)
-  })
 
   // Ocultar resultados al hacer clic fuera del contenedor de búsqueda
   document.addEventListener('click', (e) => {
