@@ -39,11 +39,7 @@ const canCreateWorks = () => Boolean(state.me?.key?.scopes?.includes('works:writ
 async function openNewWork({ title = '', language = '', onCreated = null } = {}) {
   if (!isCapibara()) {
     if (state.platform === 'lectorxd') {
-      const s = state.sessions.lectorxd
-      const groupSlug = s?.user?.activeGroup
-      const url = groupSlug ? `https://lectorxd.com/grupos/${encodeURIComponent(groupSlug)}/subir` : 'https://lectorxd.com'
-      await window.capi.system.openExternal(url)
-      return toast('info', 'Se abrió LectorXD en el navegador', 'Crea la ficha del manga en «Crear ficha de un manga» y vuelve para subirle capítulos.', 8000)
+      return openAltWork({ title, onCreated })
     }
     return openAltWork({ title, onCreated })
   }

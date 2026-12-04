@@ -386,14 +386,68 @@ const normWork = (m) => {
   }
 }
 
-const normChapter = (c) => ({
-  id: String(c.id),
-  number: Number(c.number ?? c.chapter),
-  title: c.title || '',
-  state: 'published',
-  createdAt: c.createdAt || c.publishedAt || null,
-  pages: Array.isArray(c.pages) ? c.pages.length : (c.pageCount ?? c.pagesCount ?? null),
-})
+const normChapter = (c) => {
+  const volume = c.volume != null ? Number(c.volume) : null
+  return {
+    id: String(c.id),
+    number: Number(c.number ?? c.chapter),
+    title: c.title || '',
+    state: 'published',
+    createdAt: c.createdAt || c.publishedAt || null,
+    pages: Array.isArray(c.pages) ? c.pages.length : (c.pageCount ?? c.pagesCount ?? null),
+    volume: volume != null ? volume : null,
+  }
+}
+
+/* ---------- Búsqueda y catálogo ---------- */
+
+/** Consulta el catálogo de búsqueda de LectorXD y devuelve mangas normalizados. */
+function searchCatalog(query) {
+  return withSession(async (session) => {
+    const body = await request({ session, method: 'GET', path: `/api/search?q=${encodeURIComponent(String(query || '').trim())}&all=true` })
+    const mangas = Array.isArray(body) ? body : (body?.mangas || body?.data || body?.results || body?.list || [])
+    return mangas.map((m) => ({
+      id: m.id || m.slug || '',
+      slug: m.slug || '',
+      title: m.title || m.name || '',
+      cover: m.coverUrl || m.cover || m.coverImage || m.image || '',
+      status: m.status || null,
+      type: m.type || null,
+    }))
+  })
+}
+
+/** Solicita permiso de subida o vincula una obra existente en LectorXD. */
+function linkWork({ mangaId }) {
+  return withSession(async (session, user) => {
+    const groupSlug = user?.activeGroup || session?.groupSlug || ''
+    const body = await request({ session, method: 'POST', path: `/api/groups/${groupSlug}/manga/${mangaId}/request-permission` })
+    return body
+  })
+}
+
+/** Crea una nueva obra en LectorXD con los datos proporcionados. */
+async function createWork(data) {
+  return withSession(async (session, user) => {
+    const { title, associatedNames, type, demographic, description, status, contentRating, visibility, groupId, tags, cover } = data
+    const effectiveGroupId = data.groupId || user?.activeGroup || session?.groupSlug || ''
+    const form = multipart([
+      { name: 'title', value: String(title || '').trim() },
+      ...(associatedNames ? [{ name: 'associatedNames', value: String(associatedNames) }] : []),
+      { name: 'type', value: type || 'manga' },
+      { name: 'demographic', value: demographic || '' },
+      { name: 'description', value: String(description || '').trim() },
+      { name: 'status', value: status || 'ongoing' },
+      { name: 'contentRating', value: contentRating || 'safe' },
+      { name: 'visibility', value: visibility || 'public' },
+      { name: 'groupId', value: String(effectiveGroupId) },
+      ...(tags != null ? [{ name: 'tags', value: String(tags) }] : []),
+      ...(cover ? [{ name: 'cover', path: cover.path, size: cover.size || (cover.path ? (() => { try { return fs.statSync(cover.path).size } catch { return 0 } })() : 0), filename: cover.name || '', type: cover.type }] : []),
+    ])
+    const body = await request({ session, method: 'POST', path: `/api/mangas/create`, form })
+    return body
+  })
+}
 
 /* ---------- API ---------- */
 
@@ -748,6 +802,8 @@ async function uploadChapter(session, { user, workId, chapter, files, signal, on
     ...(chapter.title ? [{ name: 'title', value: String(chapter.title).trim() }] : []),
     // LectorXD usa scheduledFor en lugar de publishAt
     { name: 'scheduledFor', value: chapter.publishAt ? toMexicoCityLocal(chapter.publishAt) : '' },
+    // Volumen/tomo del capítulo (solo si viene definido)
+    ...(chapter.volume != null && chapter.volume !== '' ? [{ name: 'volume', value: String(chapter.volume) }] : []),
   ]
   try {
     initBody = await request({ session: reqSession, method: 'POST', path: uploadPath, form: multipart(initFields), signal })
@@ -842,6 +898,8 @@ async function uploadChapter(session, { user, workId, chapter, files, signal, on
     ...(chapter.title ? [{ name: 'title', value: String(chapter.title).trim() }] : []),
     { name: 'publicationMode', value: publicationMode },
     { name: 'scheduledFor', value: chapter.publishAt ? toMexicoCityLocal(chapter.publishAt) : '' },
+    // Volumen/tomo del capítulo (solo si viene definido)
+    ...(chapter.volume != null && chapter.volume !== '' ? [{ name: 'volume', value: String(chapter.volume) }] : []),
   ])
 
   let finishBody
@@ -1009,7 +1067,7 @@ async function withSession(fn) {
 module.exports = {
   ID, LABEL, CHUNK_SIZE, MAX_CHAPTER_BYTES,
   setBase: (url) => { base = url || DEFAULT_BASE },
-  fetchMe, listWorks, listChapters, uploadChapter,
+  fetchMe, listWorks, listChapters, uploadChapter, searchCatalog, linkWork, createWork,
   status, signIn, signOut, setGroup, withSession,
   _readImageDimensions: readImageDimensions,
   _parseWorksFromHtml: parseWorksFromHtml,

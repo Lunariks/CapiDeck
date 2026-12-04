@@ -28,7 +28,7 @@
         <svg viewBox="0 0 24 24"><path d="M12 3v12m0-12 4.5 4.5M12 3 7.5 7.5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg>
       </div>
       <div class="brand-text">
-        <span class="brand-name">Capi<span class="hl">Uploader</span></span>
+        <span class="brand-name">Capi<span class="hl">Deck</span></span>
         <span class="brand-sub" id="brandSub">Capibara Traductor</span>
       </div>
     </div>
@@ -754,6 +754,14 @@
           <p class="muted" id="altWorkSub"></p>
         </div>
       </div>
+      <!-- Search container: men� desplegable estilo LectorXD oficial -->
+      <div id="altSearchContainer" class="alt-search-card" style="margin-bottom: 1rem; position: relative; display: none;" data-platform="lectorxd">
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <input type="text" id="altSearchQuery" placeholder="Buscar obra existente en LectorXD para vincular�" autocomplete="off" spellcheck="false" style="flex: 1; padding: 0.6rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); color: var(--text);" />
+          <button id="altSearchBtn" class="btn small" style="padding: 0.6rem 1rem; background: var(--accent); color: var(--on-accent); border: none; border-radius: 12px; cursor: pointer; white-space: nowrap; font-weight: 500;">Buscar</button>
+        </div>
+        <div id="altSearchResults" class="alt-search-results" style="position: absolute; top: 100%; left: 0; right: 0; z-index: 100; margin-top: 4px; max-height: 260px; overflow-y: auto; display: none; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); padding: 0.4rem; box-shadow: 0 8px 24px rgba(0,0,0,0.4);"></div>
+      </div>
       <div class="altwork-body">
         <div class="altwork-images">
           <button type="button" class="altwork-cover" id="awCover" title="Elegir la portada">
@@ -779,6 +787,17 @@
             <span class="label">Géneros <span class="counter" id="awGenreCount"></span></span>
             <input type="text" id="awGenreSearch" placeholder="Filtrar géneros…" autocomplete="off" spellcheck="false" />
             <div class="aw-genres" id="awGenres"></div>
+          </div>
+          <!-- Campos adicionales solo para LectorXD -->
+          <div id="altLectorXDFields" style="display: none;" data-platform="lectorxd">
+            <label class="field">
+              <span class="label">Títulos alternos <small>(opcional)</small></span>
+              <input type="text" id="awAltTitles" placeholder="Separados por comas (opcional)" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4; margin-bottom: 0.5rem;" />
+            </label>
+            <div class="grid-2">
+              <label class="field"><span class="label">Contenido / Edad</span><select id="awContentRating"></select></label>
+              <label class="field"><span class="label">Estado / Visibilidad</span><select id="awVisibility"></select></label>
+            </div>
           </div>
           <div class="option">
             <div class="option-text">

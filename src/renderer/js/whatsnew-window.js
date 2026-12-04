@@ -22,15 +22,15 @@
   })
 
   const res = await window.novedades.data()
-  const d = res.ok ? res.data : { version: '', title: 'CapiUploader', html: '', error: res.error.message }
+  const d = res.ok ? res.data : { version: '', title: 'CapiDeck', html: '', error: res.error.message }
   document.documentElement.dataset.theme = d.theme === 'light' ? 'light' : 'dark'
   releaseUrl = d.url || null
   $('#wnGithub').hidden = !releaseUrl
 
   $('#wnTitle').textContent = `Versión ${d.version}`
   const date = d.publishedAt ? new Date(d.publishedAt).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
-  // El título del release sin el «CapiUploader v1.4.0:» del principio, que ya dice el encabezado.
-  const rest = String(d.title || '').replace(/^capiuploader\s*v?[\d.]+\s*[:—–-]?\s*/i, '')
+  // El título del release sin el «CapiDeck v1.4.0:» del principio, que ya dice el encabezado.
+  const rest = String(d.title || '').replace(/^capideck\s*v?[\d.]+\s*[:—–-]?\s*/i, '')
   const subtitle = rest ? rest[0].toUpperCase() + rest.slice(1) : ''
   $('#wnMeta').textContent = [subtitle, date].filter(Boolean).join(' · ')
 

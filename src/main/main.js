@@ -21,6 +21,8 @@ if (!app.isPackaged && process.env.CAPI_USER_DATA_DIR) app.setPath('userData', p
 
 // Los ajustes se leen antes de que la app esté lista: la aceleración gráfica solo se puede apagar aquí.
 store.init(app.getPath('userData'))
+// Migración automática de configuración de CapiUploader a CapiDeck
+store.migrateConfig()
 if (store.get('hardwareAcceleration') === false) app.disableHardwareAcceleration()
 
 // ScanCrimson (la web cerró) y la subida a MangaDex se quitaron: se borran sus sesiones guardadas.

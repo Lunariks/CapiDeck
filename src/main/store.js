@@ -148,10 +148,37 @@ function forget(keys = [], secrets = []) {
   return changed
 }
 
+/**
+ * Migra la configuración de CapiUploader a CapiDeck si es necesario.
+ * Si no existe config.json en CapiDeck pero existe en CapiUploader,
+ * se copia automáticamente para conservar sesiones y claves cifradas (DPAPI).
+ */
+function migrateConfig() {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const APP_DATA_CAPIUploader = path.join(process.env.APPDATA || '', 'CapiUploader')
+  const APP_DATA_CapiDeck = path.join(process.env.APPDATA || '', 'CapiDeck')
+  const configDeck = path.join(APP_DATA_CapiDeck, 'config.json')
+  const configUploader = path.join(APP_DATA_CAPIUploader, 'config.json')
+
+  if (fs.existsSync(configDeck)) {
+    return false
+  }
+  if (fs.existsSync(configUploader)) {
+    if (!fs.existsSync(APP_DATA_CapiDeck)) {
+      fs.mkdirSync(APP_DATA_CapiDeck, { recursive: true })
+    }
+    fs.copyFileSync(configUploader, configDeck)
+    return true
+  }
+  return false
+}
+
 module.exports = {
   init, get, set, isEncryptionAvailable,
   getSecret, setSecret, deleteSecret, forget,
   takeLegacyKey, clearLegacyKey,
   listProfiles, getProfile, getProfileKey, upsertProfile, updateProfile, removeProfile,
   getActiveId, setActiveId,
+  migrateConfig
 }

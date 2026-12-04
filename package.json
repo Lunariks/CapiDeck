@@ -1,10 +1,10 @@
 {
-  "name": "capi-uploader",
-  "productName": "CapiUploader",
+  "name": "capideck",
+  "productName": "CapiDeck",
   "version": "1.4.4",
   "description": "Sube capítulos de manga a Capibara Traductor mediante su API.",
   "main": "src/main/main.js",
-  "author": "SenshiManga",
+  "author": "Lunarik",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
@@ -17,8 +17,8 @@
     "installer-art": "electron scripts/build-installer-art.cjs"
   },
   "build": {
-    "appId": "com.senshimanga.capiuploader",
-    "productName": "CapiUploader",
+    "appId": "com.lunarik.capideck",
+    "productName": "CapiDeck",
     "files": [
       "src/**/*",
       "package.json"
@@ -59,9 +59,9 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "CapiUploader",
+      "shortcutName": "CapiDeck",
       "runAfterFinish": true,
-      "artifactName": "CapiUploader-Setup-${version}.${ext}",
+      "artifactName": "CapiDeck-Setup-${version}.${ext}",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",
@@ -74,11 +74,11 @@
         "es_ES"
       ],
       "multiLanguageInstaller": true,
-      "uninstallDisplayName": "CapiUploader",
+      "uninstallDisplayName": "CapiDeck",
       "deleteAppDataOnUninstall": false
     },
     "portable": {
-      "artifactName": "CapiUploader-Portable-${version}.${ext}",
+      "artifactName": "CapiDeck-Portable-${version}.${ext}",
       "useZip": true
     },
     "electronLanguages": [
@@ -100,8 +100,8 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "JRickOSanchez",
-        "repo": "CapiUploader",
+        "owner": "Lunariks",
+        "repo": "CapiDeck",
         "releaseType": "release"
       }
     ],

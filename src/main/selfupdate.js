@@ -29,7 +29,7 @@ const WORK_DIR = '.capi-update'
 const RESULT_FILE = 'update-result.json'
 // Las descargas de los releases redirigen a estos dominios de GitHub.
 const GITHUB_HOST = /^(github\.com|[a-z0-9-]+\.githubusercontent\.com)$/i
-const PORTABLE_NAME = /^CapiUploader-Portable-\d+\.\d+\.\d+(?:-[\w.]+)?\.exe$/i
+const PORTABLE_NAME = /^CapiDeck-Portable-\d+\.\d+\.\d+(?:-[\w.]+)?\.exe$/i
 
 const sha256Of = (digest) => (/^sha256:([0-9a-f]{64})$/i.exec(String(digest || ''))?.[1] || '').toLowerCase()
 
@@ -60,7 +60,7 @@ async function download(asset, dest, { signal, onProgress = () => {}, allowHost 
     } catch { return false }
   }
   if (!okHost(asset.url)) throw new Error('La descarga no viene de GitHub.')
-  const res = await fetch(asset.url, { signal, redirect: 'follow', headers: { 'User-Agent': 'CapiUploader' } })
+  const res = await fetch(asset.url, { signal, redirect: 'follow', headers: { 'User-Agent': 'CapiDeck' } })
   if (!res.ok || !res.body) throw new Error(`GitHub respondió ${res.status} al bajar la actualización.`)
   if (!okHost(res.url || asset.url)) throw new Error('La descarga terminó fuera de GitHub.')
   const total = Number(asset.size) || Number(res.headers.get('content-length')) || 0

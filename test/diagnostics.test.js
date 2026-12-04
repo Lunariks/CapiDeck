@@ -58,11 +58,11 @@ test('las notas no pueden meter HTML ni enlaces peligrosos', () => {
 
 test('notas: listas anidadas, citas y tablas; sin título ni sección de descargas', () => {
   const md = [
-    '# CapiUploader v1.4.0', '', '## Novedades', '- Uno **fuerte**', '  - Dos', '- Tres', '',
+    '# CapiDeck v1.4.4', '', '## Novedades', '- Uno **fuerte**', '  - Dos', '- Tres', '',
     '> ⚠️ Ojo', '', '| A | B |', '|---|---|', '| 1 | 2 |', '', '## Descargas', '- Setup.exe', '', '## Correcciones', '1. Arreglo',
   ].join('\n')
   const html = markdown.releaseNotes(md)
-  assert.ok(!html.includes('CapiUploader v1.4.0') && !html.includes('Setup.exe'))
+  assert.ok(!html.includes('CapiDeck v1.4.4') && !html.includes('Setup.exe'))
   assert.match(html, /<ul><li>Uno <strong>fuerte<\/strong><ul><li>Dos<\/li><\/ul><\/li><li>Tres<\/li><\/ul>/)
   assert.match(html, /<blockquote><p>⚠️ Ojo<\/p><\/blockquote>/)
   assert.match(html, /<table><thead><tr><th>A<\/th><th>B<\/th><\/tr><\/thead><tbody><tr><td>1<\/td><td>2<\/td><\/tr><\/tbody><\/table>/)

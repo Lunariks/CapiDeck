@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld('capi', {
     genres: (platform) => invoke('platform:genres', platform),
     pickImage: (kind) => invoke('platform:pickImage', kind),
     createWork: (platform, fields, images) => invoke('platform:createWork', platform, fields, images),
+    searchCatalog: (session, query) => invoke('platform:searchCatalog', session, query),
+    linkWork: (session, { mangaId }) => invoke('platform:linkWork', session, { mangaId }),
     deleteChapter: (platform, workId, chapterId) => invoke('platform:deleteChapter', platform, workId, chapterId),
     onChanged: (cb) => ipcRenderer.on('platform:changed', (_e, s) => cb(s)),
     onSessions: (cb) => ipcRenderer.on('platform:sessions', (_e, s) => cb(s)),

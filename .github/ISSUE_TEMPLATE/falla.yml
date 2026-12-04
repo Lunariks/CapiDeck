@@ -11,7 +11,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Versión de CapiUploader
+      label: Versión de CapiDeck
       description: Está en Ajustes, o en el nombre del archivo que descargaste.
       placeholder: "1.4.3"
     validations:

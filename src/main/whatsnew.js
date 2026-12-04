@@ -11,7 +11,7 @@ const diagnostics = require('./diagnostics')
 const { releaseNotes } = require('./markdown')
 const { newer, RELEASES_URL } = require('./updater')
 
-const API = 'https://api.github.com/repos/JRickOSanchez/CapiUploader/releases/tags'
+const API = 'https://api.github.com/repos/Lunariks/CapiDeck/releases/tags'
 const SHOW_DELAY_MS = 1500
 const RENDERER = path.join(__dirname, '..', 'renderer')
 const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
@@ -98,7 +98,7 @@ function open(parent) {
     minHeight: 420,
     parent: parent || undefined,
     show: false,
-    title: 'Novedades de CapiUploader',
+    title: 'Novedades de CapiDeck',
     backgroundColor: BACKGROUND[t] || BACKGROUND.light,
     autoHideMenuBar: true,
     icon: path.join(RENDERER, 'assets', 'icon.png'),

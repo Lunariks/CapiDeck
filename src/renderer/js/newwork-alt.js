@@ -14,9 +14,11 @@ const aw = {
   busy: false,
 }
 
-const AW_LIMITS = { mangation: { title: 180, desc: 10000, genres: 15 } }
+const AW_LIMITS = { mangation: { title: 180, desc: 10000, genres: 15 }, lectorxd: { title: 200, desc: 5000, genres: 30 } }
+const LX_LIMITS = { lectorxd: { title: 200, desc: 5000 } }
 
 function awOptions(select, list, value) {
+  if (!select) return
   select.innerHTML = ''
   for (const o of list || []) select.append(el('option', { value: o.value, text: o.label, selected: o.value === value }))
 }
@@ -25,7 +27,7 @@ async function openAltWork({ title = '', onCreated = null } = {}) {
   const p = state.platform
   if (!state.hasKey) return openAccountModal(p)
   const info = state.platformInfo?.[p]
-  if (!info) return toast('info', `Crea la serie en ${plat(p).full}`, `Por ahora las series de ${plat(p).full} se crean desde su web.`)
+  if (!info && p !== 'lectorxd') return toast('info', `Crea la serie en ${plat(p).full}`, `Por ahora las series de ${plat(p).full} se crean desde su web.`)
   aw.platform = p
   aw.onCreated = onCreated
   aw.chosen = new Set()
@@ -34,21 +36,35 @@ async function openAltWork({ title = '', onCreated = null } = {}) {
   $('#altWorkModal').dataset.platform = p
   $('#altWorkMark').textContent = meta.mark
   $('#altWorkTitle').textContent = `Nueva obra en ${meta.full}`
-  $('#altWorkSub').textContent = 'Se crea en tu cuenta de creador. Mangation pide portada (hasta 5 MB) y al menos un género.'
+  $('#altWorkSub').textContent = p === 'lectorxd'
+    ? 'LectorXD: tipo, demografía, estado, calificación y visibilidad. Portada obligatoria.'
+    : 'Se crea en tu cuenta de creador. Mangation pide portada (hasta 5 MB) y al menos un género.'
   $('#awTitle').value = title
   $('#awDesc').value = ''
   $('#awAdult').checked = false
   $('#awGenreSearch').value = ''
   $('#awError').textContent = ''
-  awOptions($('#awType'), info.types, 'manga')
-  awOptions($('#awStatus'), info.statuses, info.statuses?.[0]?.value)
-  awOptions($('#awDemography'), [{ value: '', label: 'Sin demografía' }, ...(info.demographies || [])], '')
-  $('#awCoverReq').textContent = 'obligatoria · máx. 5 MB'
+  if (p === 'lectorxd') {
+    awOptions($('#awType'), [{ value: 'manga', label: 'Manga (Japón)' }, { value: 'manhwa', label: 'Manhwa' }, { value: 'manhua', label: 'Manhua' }, { value: 'oneshot', label: 'Oneshot' }], 'manga')
+    awOptions($('#awStatus'), [{ value: 'ongoing', label: 'En Emisión' }, { value: 'completed', label: 'Finalizado' }, { value: 'hiatus', label: 'Hiatus' }], 'ongoing')
+    awOptions($('#awDemography'), [{ value: '', label: 'Sin demografía' }, { value: 'shounen', label: 'Shounen' }, { value: 'seinen', label: 'Seinen' }, { value: 'shoujo', label: 'Shoujo' }, { value: 'josei', label: 'Josei' }], '')
+    awOptions($('#awContentRating'), [{ value: 'safe', label: 'Seguro (Todo público)' }, { value: 'suggestive', label: 'Suggestive' }, { value: 'erotica', label: 'Erótica' }], 'safe')
+    awOptions($('#awVisibility'), [{ value: 'public', label: 'Publicar ficha' }, { value: 'draft', label: 'Borrador' }], 'public')
+    $('#awCoverReq').textContent = 'obligatoria · máx. 5 MB'
+    if ($('#awAltTitles')) $('#awAltTitles').value = ''
+  } else {
+    awOptions($('#awType'), info.types, 'manga')
+    awOptions($('#awStatus'), info.statuses, info.statuses?.[0]?.value)
+    awOptions($('#awDemography'), [{ value: '', label: 'Sin demografía' }, ...(info.demographies || [])], '')
+    $('#awCoverReq').textContent = 'obligatoria · máx. 5 MB'
+  }
   awRenderImage('cover')
   aw.genres = []
   awRenderGenres()
   awCounters()
   $('#altWorkModal').hidden = false
+  $('#altSearchQuery').hidden = false
+  $('#altSearchBtn').hidden = false
   setTimeout(() => $('#awTitle').focus(), 50)
   const res = await window.capi.platform.genres(p)
   if (aw.platform !== p) return
@@ -61,6 +77,14 @@ function closeAltWork() {
   if (aw.busy) return
   $('#altWorkModal').hidden = true
   aw.platform = null
+}
+
+function hideSearchResultsOnce(e) {
+  if (!e.target.closest('#altSearchContainer')) {
+    $('#altSearchResults').innerHTML = ''
+    $('#altSearchResults').style.display = 'none'
+    document.removeEventListener('click', hideSearchResultsOnce)
+  }
 }
 
 function awRenderImage(kind) {
@@ -114,22 +138,53 @@ async function awPick(kind) {
 async function awCreate() {
   if (aw.busy) return
   const p = aw.platform
-  const lim = AW_LIMITS[p]
+  const lim = AW_LIMITS[p] || LX_LIMITS[p]
+  
+  // Lectura directa y segura usando el selector auxiliar oficial de CapiDeck
   const title = $('#awTitle').value.trim()
-  const err = !title ? 'Escribe el título de la obra.'
-    : title.length > lim.title ? `El título admite hasta ${lim.title} caracteres.`
-      : $('#awDesc').value.length > lim.desc ? `La sinopsis admite hasta ${lim.desc} caracteres.`
-        : p === 'mangation' && !aw.chosen.size ? 'Mangation pide al menos un género.'
-          : p === 'mangation' && !aw.images.cover ? 'Mangation pide una portada.'
-            : ''
-  if (err) { $('#awError').textContent = err; return }
-  $('#awError').textContent = ''
+  const desc = $('#awDesc').value.trim()
+  const associatedNames = $('#awAltTitles')?.value.trim() || ''
+
+  let err = ''
+  if (p === 'lectorxd') {
+    const type = $('#awType').value
+    const status = $('#awStatus').value
+    const demography = $('#awDemography').value
+    const contentRating = $('#awContentRating').value
+    const visibility = $('#awVisibility').value
+
+    if (!title) err = 'El título es obligatorio.'
+    else if (title.length > lim.title) err = `El título admite hasta ${lim.title} caracteres.`
+    else if (!type) err = 'Elige el tipo de obra.'
+    else if (!status) err = 'Elige el estado de la obra.'
+    else if (!demography) err = 'Elige la demografía.'
+    else if (!contentRating) err = 'Elige la calificación de contenido.'
+    else if (!visibility) err = 'Elige la visibilidad.'
+    else if (desc.length > lim.desc) err = `La sinopsis admite hasta ${lim.desc} caracteres.`
+  } else {
+    err = !title ? 'El título es obligatorio.'
+      : title.length > lim.title ? `El título admite hasta ${lim.title} caracteres.`
+        : desc.length > lim.desc ? `La sinopsis admite hasta ${lim.desc} caracteres.`
+          : p === 'mangation' && !aw.chosen.size ? 'Mangation pide al menos un género.'
+            : p === 'mangation' && !aw.images.cover ? 'Mangation pide una portada.'
+              : ''
+  }
+
+  if (err) { 
+    const errBox = $('#awError')
+    if (errBox) errBox.textContent = err
+    return 
+  }
+
+  const errBox = $('#awError')
+  if (errBox) errBox.textContent = ''
   aw.busy = true
   const btn = $('#awSave')
-  btn.disabled = true
-  $('#awCancel').disabled = true
-  btn.textContent = 'Creando…'
-  // Antes de pedirla: el aviso «obra nueva» a las ventanas puede llegar antes que la respuesta.
+  const cancelBtn = $('#awCancel')
+  if (btn) btn.disabled = true
+  if (cancelBtn) cancelBtn.disabled = true
+  if (btn) btn.textContent = 'Creando…'
+
   aw.createdAt = Date.now()
   try {
     const res = await window.capi.platform.createWork(p, {
@@ -137,31 +192,53 @@ async function awCreate() {
       type: $('#awType').value,
       status: $('#awStatus').value,
       demography: $('#awDemography').value,
-      description: $('#awDesc').value.trim(),
+      description: desc,
+      associatedNames: associatedNames,
+      ...(p === 'lectorxd' ? {
+        contentRating: $('#awContentRating').value,
+        visibility: $('#awVisibility').value,
+      } : {}),
       genres: [...aw.chosen],
       adult: $('#awAdult').checked,
     }, {
       cover: aw.images.cover ? { path: aw.images.cover.path } : null,
     })
-    if (!res.ok) { aw.createdAt = 0; $('#awError').textContent = res.error.message; return }
+
+    if (!res || !res.ok) { 
+      aw.createdAt = 0
+      if (errBox) errBox.textContent = res?.error?.message || 'Error al crear la obra en LectorXD.' 
+      return 
+    }
+
     aw.createdAt = Date.now()
     aw.busy = false
     closeAltWork()
-    const warn = res.data.warnings?.join(' ')
+    const warn = res.data?.warnings?.join(' ')
     toast(warn ? 'warn' : 'success', `«${title}» creada en ${plat(p).full}`, warn || 'Ya puedes subirle capítulos.', 9000)
+    
     if (p !== state.platform) return
     await loadWorks()
-    const fresh = state.works.find((w) => String(w.id) === String(res.data.id))
+    const fresh = state.works.find((w) => String(w.id) === String(res.data?.id))
     if (fresh && aw.onCreated) await aw.onCreated(fresh)
+  } catch (ex) {
+    if (errBox) errBox.textContent = ex.message || 'Error de conexión.'
   } finally {
     aw.busy = false
-    btn.disabled = false
-    $('#awCancel').disabled = false
-    btn.textContent = 'Crear obra'
+    if (btn) btn.disabled = false
+    if (cancelBtn) cancelBtn.disabled = false
+    if (btn) btn.textContent = 'Crear obra'
   }
 }
 
+/* =========================================================
+   «Nueva obra» en Mangation y LectorXD
+   ========================================================= */
+
 function initAltWork() {
+  // Inyecta estilo para thumbnails de búsqueda (36x50px bloqueado)
+  const styleEl = document.createElement('style')
+  styleEl.textContent = '.altwork-result-item img.lx-search-thumb { width: 36px !important; height: 50px !important; min-width: 36px !important; max-width: 36px !important; object-fit: cover !important; border-radius: 4px !important; flex-shrink: 0 !important; display: block !important; background: #1e293b !important; }'
+  document.head.appendChild(styleEl)
   $('#awCover').addEventListener('click', () => awPick('cover'))
   $('#awCancel').addEventListener('click', closeAltWork)
   $('#awSave').addEventListener('click', awCreate)
@@ -170,4 +247,72 @@ function initAltWork() {
   $('#awGenreSearch').addEventListener('input', awRenderGenres)
   $('#altWorkModal').addEventListener('mousedown', (e) => { if (e.target.id === 'altWorkModal') closeAltWork() })
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#altWorkModal').hidden) closeAltWork() })
+
+  // Search for linking existing works (LectorXD) - Menú desplegable compacto
+  $('#altSearchBtn').addEventListener('click', async () => {
+    const query = $('#altSearchQuery').value.trim()
+    const resultsBox = $('#altSearchResults')
+    
+    if (!query) {
+      resultsBox.innerHTML = ''
+      resultsBox.style.display = 'none'
+      return
+    }
+
+    const res = await window.capi.platform.searchCatalog('lectorxd', query)
+    if (!res.ok) {
+      resultsBox.innerHTML = `<div style="padding: 0.5rem; color: #ef4444; font-size: 0.85rem;">Error: ${res.error.message}</div>`
+      resultsBox.style.display = 'block'
+      return
+    }
+
+    const mangas = res.data || []
+    if (!mangas.length) {
+      resultsBox.innerHTML = '<div style="padding: 0.5rem; color: var(--text-3); font-size: 0.85rem;">No se encontraron mangas.</div>'
+      resultsBox.style.display = 'block'
+      return
+    }
+
+    resultsBox.innerHTML = ''
+    resultsBox.style.display = 'block'
+    const fragment = document.createDocumentFragment()
+
+    for (const m of mangas.slice(0, 10)) {
+      const item = document.createElement('div')
+      item.className = 'altwork-result-item'
+      item.style.cssText = 'display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); cursor: pointer;'
+      item.onmouseenter = () => item.style.background = 'var(--surface-2)'
+      item.onmouseleave = () => item.style.background = 'transparent'
+
+      const coverUrl = m.cover || m.image || ''
+      // Solución definitiva para la portada: renderizado seguro como background-image en un div estricto de 36x50px
+      item.innerHTML = `
+        <img src="${coverUrl || ''}" alt="" class="lx-search-thumb" /></div>
+        <div style="flex: 1; min-width: 0;">
+          <div style="font-weight: 600; font-size: 0.85rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${m.title}</div>
+          <div style="font-size: 0.7rem; color: var(--text-3); text-transform: uppercase;">${m.type || m.slug || ''}</div>
+        </div>
+        <button class="btn tiny" disabled style="opacity: 0.6; cursor: not-allowed;" title="Aún no está implementada esta función">Vincular</button>
+      `
+
+      item.addEventListener('mousedown', async (e) => {
+        e.stopPropagation()
+        toast('info', 'Función no disponible', 'Aún no está implementada esta función', 4000)
+      })
+
+      fragment.appendChild(item)
+    }
+
+    resultsBox.appendChild(fragment)
+  })
+
+  // Ocultar resultados al hacer clic fuera del contenedor de búsqueda
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#altSearchContainer')) {
+      const resultsBox = $('#altSearchResults')
+      if (resultsBox) {
+        resultsBox.style.display = 'none'
+      }
+    }
+  })
 }

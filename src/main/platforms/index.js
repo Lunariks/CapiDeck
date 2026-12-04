@@ -95,6 +95,7 @@ function chapterFor(platform, chapter) {
   return {
     number: Number(chapter.number),
     title: chapter.title || null,
+    volume: chapter.volume != null ? chapter.volume : null,
     ...(chapter.publishAt ? { publishAt: chapter.publishAt } : {}),
   }
 }

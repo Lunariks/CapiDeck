@@ -33,7 +33,7 @@ const PLATFORMS = {
     mark: 'LX',
     heroSub: 'Publica en LectorXD directo desde tu escritorio.',
     kana: '',
-    caps: ['schedule', 'publish'],
+    caps: ['volume', 'schedule', 'publish'],
     authMode: 'oauth',
     account: 'Inicia sesión con Google o Discord en la ventana de LectorXD.',
   },

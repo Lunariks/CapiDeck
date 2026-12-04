@@ -19,8 +19,8 @@ const { app } = require('electron')
 const diagnostics = require('./diagnostics')
 const selfupdate = require('./selfupdate')
 
-const OWNER = 'JRickOSanchez'
-const REPO = 'CapiUploader'
+const OWNER = 'Lunariks'
+const REPO = 'CapiDeck'
 const RELEASES_URL = `https://github.com/${OWNER}/${REPO}/releases`
 const FIRST_CHECK_MS = 8e3
 const CHECK_EVERY_MS = 6 * 3600e3
@@ -112,7 +112,7 @@ const isPrerelease = (v) => parseVersion(v).pre.length > 0
  * cuentan los de prueba, para pasar a la siguiente prueba o a la final.
  */
 async function latestRelease() {
-  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': `CapiUploader/${appVersion()}` }
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': `CapiDeck/${appVersion()}` }
   const testing = isPrerelease(appVersion())
   const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/releases${testing ? '?per_page=15' : '/latest'}`, { headers })
   if (!res.ok) throw new Error(`GitHub respondió ${res.status}`)

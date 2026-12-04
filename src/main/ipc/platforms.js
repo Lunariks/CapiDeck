@@ -6,6 +6,7 @@
 const { dialog } = require('electron')
 const store = require('../store')
 const platforms = require('../platforms')
+const lectorxd = require('../platforms/lectorxd')
 const mainWindow = require('../window')
 const { describeFile, MAX_IMAGE_BYTES, IMAGE_EXTS } = require('../files')
 const { handle, requireKey, tasks } = require('./core')
@@ -79,6 +80,31 @@ function register() {
   })
 
   handle('platform:createWork', withSessions(async (platform, fields = {}, images = {}) => {
+    if (platform === 'lectorxd') {
+      const data = {
+        title: fields.title || '',
+        associatedNames: fields.associatedNames,
+        type: fields.type || 'manga',
+        demographic: fields.demographic || '',
+        description: fields.description || '',
+        status: fields.status || 'ongoing',
+        contentRating: fields.contentRating || 'safe',
+        visibility: fields.visibility || 'public',
+        groupId: fields.groupId || '',
+        tags: fields.tags,
+      }
+      if (images?.cover) {
+        data.cover = {
+          path: images.cover.path,
+          size: images.cover.size,
+          filename: images.cover.name,
+          type: images.cover.type,
+        }
+      }
+      const res = await lectorxd.createWork(platforms.sessions(), data)
+      mainWindow.sendAll('works:changed', { id: res.id, platform })
+      return res
+    }
     const imgs = {}
     for (const kind of ['cover']) {
       const p = images?.[kind]?.path
@@ -88,6 +114,16 @@ function register() {
     }
     const res = await platforms.createWork(assertRemote(platform), fields, imgs)
     mainWindow.sendAll('works:changed', { id: res.id, platform })
+    return res
+  }))
+
+  handle('platform:searchCatalog', withSessions(async (platform, query) => {
+    const res = await lectorxd.searchCatalog(query)
+    return res
+  }))
+
+  handle('platform:linkWork', withSessions(async (platform, { mangaId }) => {
+    const res = await lectorxd.linkWork({ mangaId })
     return res
   }))
 

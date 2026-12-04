@@ -1,4 +1,4 @@
-# CapiUploader
+# CapiDeck
 
 App de escritorio (Electron) para subir capítulos de manga a **Capibara Traductor** con su API v1, así como a
 **Mangation** y **LectorXD** (ver «Plataformas»).
@@ -26,7 +26,7 @@ capibaratraductor.com:
 - «Importar de web» es para traer **contenido del propio scan**: antes de importar hay que confirmarlo.
 - **Si el dueño de una web integrada no está de acuerdo**, la integración con su sitio **se retira**, o se
   ajusta a las condiciones y reglas que ese sitio tenga. Basta con pedirlo abriendo un *issue* en
-  [el repositorio](https://github.com/JRickOSanchez/CapiUploader/issues).
+  [el repositorio](https://github.com/Lunariks/CapiDeck/issues).
 
 ## Uso
 
