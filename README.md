@@ -1,4 +1,4 @@
-# CapiUploader
+# CapiDeck
 
 App de escritorio (Electron) para subir capítulos de manga a **Capibara Traductor** con su API v1, así como a
 **Mangation** y **LectorXD** (ver «Plataformas»).
