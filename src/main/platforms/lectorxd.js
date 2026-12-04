@@ -432,6 +432,9 @@ function linkWork({ mangaId }) {
   })
 }
 
+/** Géneros del formulario de LectorXD (copia fija: si la web agrega más, hay que actualizar el JSON). */
+const listGenres = () => require('./lectorxd-genres.json')
+
 /** Crea una nueva obra en LectorXD con los datos proporcionados. */
 async function createWork(data) {
   return withSession(async (session, user) => {
@@ -1076,7 +1079,7 @@ async function withSession(fn) {
 module.exports = {
   ID, LABEL, CHUNK_SIZE, MAX_CHAPTER_BYTES,
   setBase: (url) => { base = url || DEFAULT_BASE },
-  fetchMe, listWorks, listChapters, uploadChapter, searchCatalog, linkWork, createWork,
+  fetchMe, listWorks, listChapters, uploadChapter, searchCatalog, linkWork, createWork, listGenres,
   status, signIn, signOut, setGroup, withSession,
   _readImageDimensions: readImageDimensions,
   _parseWorksFromHtml: parseWorksFromHtml,

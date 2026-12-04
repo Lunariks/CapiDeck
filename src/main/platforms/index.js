@@ -313,7 +313,7 @@ async function deleteChapter(platform, workId, chapterId) {
   return ok
 }
 
-const genres = () => mangation.listGenres()
+const genres = (platform) => (platform === 'lectorxd' ? remoteOf(platform).listGenres() : mangation.listGenres())
 
 module.exports = {
   IDS, LABELS, isId, isRemote, info, sessions, works, chapters, upload, signIn, signOut, setGroup, createWork, deleteChapter, genres,

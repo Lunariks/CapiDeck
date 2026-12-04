@@ -91,7 +91,7 @@ function register() {
         contentRating: fields.contentRating || 'safe',
         visibility: fields.visibility || 'public',
         groupId: fields.groupId || '',
-        tags: fields.tags,
+        tags: fields.genres?.length ? JSON.stringify(fields.genres.map(String)) : undefined,
       }
       const coverPath = images?.cover?.path
       if (coverPath) {
