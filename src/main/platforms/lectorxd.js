@@ -421,7 +421,13 @@ function searchCatalog(query) {
 function linkWork({ mangaId }) {
   return withSession(async (session, user) => {
     const groupSlug = user?.activeGroup || session?.groupSlug || ''
-    const body = await request({ session, method: 'POST', path: `/api/groups/${groupSlug}/manga/${mangaId}/request-permission` })
+    const path = `/api/groups/${groupSlug}/manga/${mangaId}/request-permission`
+    const { body, res } = await request({ session, method: 'POST', path, raw: true })
+    // Un 2xx no basta: se anota lo que contestó LectorXD para verlo en «Ver registro».
+    diagnostics.info(ID, `POST ${path}: HTTP ${res.status}`, JSON.stringify(body)?.slice(0, 600))
+    if (body?.error || body?.success === false) {
+      throw new PlatformError(String(body.error?.message || body.error || body.message || 'LectorXD no aceptó la solicitud.'), `${ID}.link_rejected`, res.status)
+    }
     return body
   })
 }
