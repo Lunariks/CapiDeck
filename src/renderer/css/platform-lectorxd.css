@@ -1,0 +1,162 @@
+/* =========================================================
+   Tema LectorXD: azul marino / slate profundo (#060b16,
+   #0f172a, #131c31) y acentos naranja coral vibrante
+   (#f97316 / #ea580c) con degradado cálido en la marca.
+   ========================================================= */
+
+body[data-platform="lectorxd"] {
+  --lx-coral: #f97316;
+  --lx-coral-deep: #ea580c;
+  --lx-grad: linear-gradient(135deg, #f97316 0%, #ef4444 55%, #ec4899 100%);
+  --lx-coral-soft: rgba(249, 115, 22, .16);
+  --radius: 14px;
+}
+
+[data-theme="dark"] body[data-platform="lectorxd"] {
+  --bg: #060b16;
+  --grid-line: rgba(249, 115, 22, .032);
+  --grid-glow: rgba(249, 115, 22, .09);
+  --surface: #0f172a;
+  --surface-2: #131c31;
+  --surface-3: #1a253d;
+  --border: #1e293b;
+  --border-strong: #2c3b54;
+  --text: #f8fafc;
+  --text-2: #cbd5e1;
+  --text-3: #8392a7;
+  --accent: #f97316;
+  --accent-2: #fb923c;
+  --accent-soft: rgba(249, 115, 22, .16);
+  --accent-text: #fb923c;
+  --on-accent: #ffffff;
+  --glass: rgba(6, 11, 22, .9);
+  --overlay: rgba(2, 6, 14, .76);
+}
+
+[data-theme="light"] body[data-platform="lectorxd"] {
+  --bg: #f8fafc;
+  --grid-line: rgba(234, 88, 12, .04);
+  --grid-glow: rgba(249, 115, 22, .08);
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text: #0f172a;
+  --text-2: #334155;
+  --text-3: #64748b;
+  --accent: #ea580c;
+  --accent-2: #f97316;
+  --accent-soft: rgba(234, 88, 12, .12);
+  --accent-text: #c2410c;
+  --on-accent: #ffffff;
+  --glass: rgba(255, 255, 255, .92);
+}
+
+/* Marca en barra superior: «LX» con degradado cálido */
+body[data-platform="lectorxd"] .brand-logo {
+  background: var(--lx-grad);
+  border: 0;
+  box-shadow: 0 2px 10px rgba(249, 115, 22, .25);
+  color: #ffffff;
+  border-radius: 10px;
+}
+body[data-platform="lectorxd"] .brand-logo svg { display: none; }
+body[data-platform="lectorxd"] .brand-logo::after {
+  content: "LX";
+  font: 900 14px/1 var(--font-display);
+  letter-spacing: -.03em;
+}
+body[data-platform="lectorxd"] .brand-name { font-weight: 800; letter-spacing: -.02em; }
+body[data-platform="lectorxd"] .brand-sub {
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+/* Encabezado y tarjetas */
+body[data-platform="lectorxd"] .hero h1 {
+  font-weight: 900;
+  letter-spacing: -.03em;
+}
+body[data-platform="lectorxd"] .hero h1 .hl,
+body[data-platform="lectorxd"] h2 .hl { color: var(--accent-text); }
+body[data-platform="lectorxd"] .card {
+  border-radius: 18px;
+  border-color: var(--border);
+  background: var(--surface);
+  padding: 17px 17px 19px;
+}
+body[data-platform="lectorxd"] .step {
+  background: var(--lx-grad);
+  color: #ffffff;
+  font-weight: 900;
+}
+body[data-platform="lectorxd"] .stat {
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+body[data-platform="lectorxd"] .badge {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 800;
+}
+
+/* Pestañas y botones */
+body[data-platform="lectorxd"] .mode-switch,
+body[data-platform="lectorxd"] .view-tabs {
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 4px;
+}
+body[data-platform="lectorxd"] .mode-switch button[aria-selected="true"],
+body[data-platform="lectorxd"] .view-tabs button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+body[data-platform="lectorxd"] .btn { border-radius: 11px; font-weight: 800; }
+body[data-platform="lectorxd"] .btn.primary {
+  background: linear-gradient(135deg, var(--lx-coral), var(--lx-coral-deep));
+  color: #ffffff;
+  box-shadow: 0 2px 12px rgba(249, 115, 22, .26);
+}
+body[data-platform="lectorxd"] .btn.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+body[data-platform="lectorxd"] .btn.secondary {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+/* Campos y controles */
+body[data-platform="lectorxd"] input[type="text"],
+body[data-platform="lectorxd"] input[type="number"],
+body[data-platform="lectorxd"] input[type="password"],
+body[data-platform="lectorxd"] select,
+body[data-platform="lectorxd"] .combo-trigger {
+  border-radius: 12px;
+  background-color: var(--surface-2);
+  border-color: var(--border-strong);
+}
+body[data-platform="lectorxd"] input:focus,
+body[data-platform="lectorxd"] select:focus,
+body[data-platform="lectorxd"] .combo-trigger[aria-expanded="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+body[data-platform="lectorxd"] .combo-list li[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+body[data-platform="lectorxd"] .progress-bar {
+  background: var(--lx-grad);
+}
+body[data-platform="lectorxd"] .scan-chip,
+body[data-platform="lectorxd"] .platform-btn {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}

@@ -1,0 +1,142 @@
+/**
+ * Ventana «Novedades»: muestra las notas del release de la versión instalada, en una ventana aparte
+ * para no tapar la interfaz. Se abre sola una vez después de actualizar (no en la primera
+ * instalación) y desde «Ajustes → Ver novedades». Las notas se leen de GitHub o de las notas
+ * locales si es una versión personalizada.
+ */
+const path = require('node:path')
+const { app, BrowserWindow, nativeTheme, shell } = require('electron')
+const store = require('./store')
+const diagnostics = require('./diagnostics')
+const { releaseNotes } = require('./markdown')
+const { newer, RELEASES_URL } = require('./updater')
+
+const API = 'https://api.github.com/repos/JRickOSanchez/CapiUploader/releases/tags'
+const SHOW_DELAY_MS = 1500
+const RENDERER = path.join(__dirname, '..', 'renderer')
+const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
+
+const LOCAL_NOTES = {
+  '1.4.4': {
+    title: 'CapiUploader v1.4.4: LectorXD, programación y mejoras completas',
+    publishedAt: '2026-12-03T00:00:00Z',
+    body: [
+      '### Nuevas funcionalidades en LectorXD',
+      '- **Inicio de sesión e integración completos:** Inicia sesión con tu cuenta de LectorXD (vía Discord o Google), selecciona tu grupo de scanlation y publica capítulos directamente desde CapiUploader como plataforma principal o en modo multi-plataforma «También a…».',
+      '- **Publicación programada en LectorXD:** Activa la tarjeta «3. Publicación» para elegir la fecha y hora de salida de cada capítulo, con intervalos entre capítulos. La conversión de zona horaria se ajusta automáticamente a `America/Mexico_City` para coincidir exactamente con el servidor de LectorXD.',
+      '- **Creación de obras desde la app:** Desde «+ Nueva obra», accede directo al formulario de subida del grupo en LectorXD cuando la obra aún no está vinculada a tu cuenta.',
+      '',
+      '### Mejoras en numeración y detección',
+      '- **Separación de total vs último capítulo:** Distinción clara entre el número total de capítulos publicados (`work.chapters`) y el último número (`work.lastChapter`), evitando bloqueos en obras con capítulos decimales (ej. `.5`) donde el último es 19 pero el total llega a 20.',
+      '- **Lectura mejorada de obras sin capítulos previos:** El panel izquierdo muestra `Último cap. #N / CAPÍTULOS N` basándose en el último capítulo detectado, no solo en el conteo total.',
+      '- **Reasignación automática al cambiar de plataforma:** Al cambiar entre Capibara y LectorXD con capítulos en cola, la app re-asigna los grupos hacia la obra predeterminada de la nueva plataforma y recalcula la sugerencia de numeración.',
+      '',
+      '### Mensajes de error claros y precisos',
+      '- **Conservación de mensajes reales del servidor:** Ante rechazos HTTP 400/422 en LectorXD, la tarjeta muestra el mensaje exacto devuelto por el servidor en lugar de avisos genéricos de «capítulo ya existe», permitiendo identificar la causa real.',
+      '- **Detección mejorada de capítulos duplicados:** La validación preventiva ahora extrae capítulos tanto del HTML estándar como de los bloques JSON/RSC de Next.js (`self.__next_f.push(...)`), devolviendo `{ id, number, title }` ordenados ascendentemente sin duplicados.',
+      '',
+      '### Mejoras de interfaz de usuario',
+      '- **Tarjeta de programación desbloqueada:** Al seleccionar LectorXD, la sección «3. Publicación» se muestra con selector de fecha/hora y campo de intervalo, configurado para zona horaria `America/Mexico_City`.',
+      '- **Numeración en encabezado de grupo:** El encabezado de cada grupo de obra muestra `último publicado #X` cuando corresponde, usando `work.lastChapter` como respaldo cuando `latestChapter()` es nulo pero la obra tiene capítulos.',
+      '',
+      '### Correcciones de errores',
+      '- **Manejo HTTP 400 sin falsos positivos:** La lógica `formatStageError` ahora prioriza el error 409 (conflict) primero y, para HTTP 400, muestra el mensaje real del servidor a menos que indique explícitamente capítulo duplicado, eliminando avisos incorrectos como `[Inicio] (HTTP 400) Acción inválida`.',
+      '- **Conversión de fecha programada:** `chapter.publishAt` (ISO UTC) se convierte automáticamente al formato `YYYY-MM-DDTHH:mm` (hora local sin zona) que espera el input `type="datetime-local"` del formulario de LectorXD.',
+      '- **Validación de payload RSC/Next.js:** `parseChaptersFromHtml` ahora extrae capítulos de bloques `self.__next_f.push(...)` con campos `number`, `chapterNumber`, `slug`, `title`, combinados con la extracción HTML existente, deduplicados y ordenados ascendentemente.',
+    ].join('\n'),
+  },
+}
+
+let win = null
+
+const theme = () => store.get('resolvedTheme') || (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
+
+/** Notas del release de `version` (primero locales si existen, luego GitHub). */
+async function notes(version) {
+  const local = LOCAL_NOTES[version]
+  if (local) {
+    return {
+      title: local.title || `CapiUploader ${version}`,
+      html: releaseNotes(local.body),
+      url: '',
+      publishedAt: local.publishedAt || null,
+    }
+  }
+
+  for (const tag of [`v${version}`, version]) {
+    const res = await fetch(`${API}/${encodeURIComponent(tag)}`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': `CapiUploader/${version}` },
+      signal: AbortSignal.timeout(10e3),
+    })
+    if (res.status === 404) continue
+    if (!res.ok) throw new Error(`GitHub respondió ${res.status}.`)
+    const r = await res.json()
+    return { title: r.name || `CapiUploader ${version}`, html: releaseNotes(r.body), url: r.html_url, publishedAt: r.published_at }
+  }
+  return { title: `CapiUploader ${version}`, html: '', url: `${RELEASES_URL}/tag/v${version}`, publishedAt: null, missing: true }
+}
+
+/** Lo que pide la ventana al abrirse. */
+async function data() {
+  const version = app.getVersion()
+  try {
+    return { version, theme: theme(), ...(await notes(version)) }
+  } catch (err) {
+    diagnostics.warn('novedades', 'No se pudieron leer las notas del release.', err)
+    return { version, theme: theme(), title: `CapiUploader ${version}`, html: '', url: `${RELEASES_URL}/tag/v${version}`, error: err.message }
+  }
+}
+
+/** Abre (o enfoca) la ventana de novedades, junto a la principal. */
+function open(parent) {
+  if (win && !win.isDestroyed()) { win.focus(); return win }
+  const t = theme()
+  win = new BrowserWindow({
+    width: 640,
+    height: 720,
+    minWidth: 480,
+    minHeight: 420,
+    parent: parent || undefined,
+    show: false,
+    title: 'Novedades de CapiUploader',
+    backgroundColor: BACKGROUND[t] || BACKGROUND.light,
+    autoHideMenuBar: true,
+    icon: path.join(RENDERER, 'assets', 'icon.png'),
+    webPreferences: {
+      preload: path.join(__dirname, '..', 'preload', 'whatsnew.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  })
+  win.removeMenu()
+  win.loadFile(path.join(RENDERER, 'whatsnew.html'))
+  win.once('ready-to-show', () => win.show())
+  win.on('closed', () => { win = null })
+  // Los enlaces de las notas se abren en el navegador; la ventana nunca navega a otro sitio.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (e) => e.preventDefault())
+  return win
+}
+
+/**
+ * Al arrancar: si la versión cambió desde la última vez (una actualización, no la primera
+ * instalación), abre las novedades. En desarrollo, CAPI_WHATSNEW_TEST=1 la abre siempre.
+ */
+function showIfUpdated(parent) {
+  const current = app.getVersion()
+  const last = store.get('lastVersionSeen')
+  if (last !== current) store.set('lastVersionSeen', current)
+  const forced = !app.isPackaged && process.env.CAPI_WHATSNEW_TEST === '1'
+  if (!forced && !(last && newer(current, last))) return false
+  diagnostics.info('novedades', `Actualizada de ${last || '¿?'} a ${current}: se muestran las novedades.`)
+  setTimeout(() => open(parent), SHOW_DELAY_MS).unref?.()
+  return true
+}
+
+const close = () => { if (win && !win.isDestroyed()) win.close() }
+
+module.exports = { open, close, data, showIfUpdated }

@@ -1,0 +1,72 @@
+name: Reportar una falla
+description: Algo no funciona como debería (también para las versiones de prueba).
+title: "[Falla] "
+labels: ["falla"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. Con estos datos podemos reproducir la falla y corregirla.
+        **Nunca pegues contraseñas, API keys ni tokens.** El registro de diagnóstico ya los tapa.
+  - type: input
+    id: version
+    attributes:
+      label: Versión de CapiUploader
+      description: Está en Ajustes, o en el nombre del archivo que descargaste.
+      placeholder: "1.4.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: plataforma
+    attributes:
+      label: Plataforma
+      options:
+        - Capibara
+        - Mangation
+        - No depende de la plataforma
+    validations:
+      required: true
+  - type: dropdown
+    id: instalacion
+    attributes:
+      label: Cómo la usas
+      options:
+        - Instalador (Setup)
+        - Portable (.exe)
+        - Portable en carpeta (.zip)
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Qué hacías
+      description: Los pasos para llegar a la falla, en orden.
+      placeholder: |
+        1. Elegí mi scan en el menú de arriba a la derecha.
+        2. Elegí la obra «…» y agregué la carpeta del capítulo 12.
+        3. Pulsé «Subir capítulo».
+    validations:
+      required: true
+  - type: textarea
+    id: paso
+    attributes:
+      label: Qué pasó y qué esperabas
+      description: El mensaje de error tal cual aparece (incluido el código, si lo trae).
+    validations:
+      required: true
+  - type: textarea
+    id: registro
+    attributes:
+      label: Registro de diagnóstico
+      description: Ajustes → Diagnóstico → «Copiar para soporte», y pégalo aquí.
+      render: text
+  - type: textarea
+    id: capturas
+    attributes:
+      label: Capturas (opcional)
+      description: Arrastra aquí capturas de pantalla. Tapa nombres de usuario o datos que no quieras mostrar.
+  - type: checkboxes
+    id: datos
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: No pegué contraseñas, API keys ni tokens.
+          required: true

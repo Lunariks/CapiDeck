@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' file: data: blob: https:; style-src 'self'; script-src 'self'; connect-src 'none'" />
+  <title>CapiUploader</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/upload.css" />
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/scans.css" />
+  <link rel="stylesheet" href="css/batch-groups.css" />
+  <link rel="stylesheet" href="css/sections.css" />
+  <link rel="stylesheet" href="css/uploaded.css" />
+  <link rel="stylesheet" href="css/joints.css" />
+  <link rel="stylesheet" href="css/newwork.css" />
+  <link rel="stylesheet" href="css/diagnostics.css" />
+  <link rel="stylesheet" href="css/platforms.css" />
+  <link rel="stylesheet" href="css/platform-mangation.css" />
+  <link rel="stylesheet" href="css/platform-lectorxd.css" />
+</head>
+<body>
+  <!-- ===== Barra superior ===== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3v12m0-12 4.5 4.5M12 3 7.5 7.5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">Capi<span class="hl">Uploader</span></span>
+        <span class="brand-sub" id="brandSub">Capibara Traductor</span>
+      </div>
+    </div>
+
+    <nav class="view-tabs" id="viewTabs" role="tablist" aria-label="Sección">
+      <button type="button" role="tab" data-view="upload">
+        <svg viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>Subir
+      </button>
+      <button type="button" role="tab" data-view="download" data-cap="download">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></svg>Descargar
+      </button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button class="update-chip" id="updateChip" type="button" hidden>
+        <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 17v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1"/></svg>
+        <span id="updateChipText">Actualización</span>
+      </button>
+      <!-- Plataforma a la que se sube: cambia obras, formularios y tema -->
+      <div class="platform-menu" id="platformWrap">
+        <button class="platform-btn" id="platformBtn" type="button" title="Cambiar de plataforma" aria-haspopup="menu" aria-expanded="false">
+          <span class="platform-mark" id="platformMark" aria-hidden="true"></span>
+          <span class="platform-name" id="platformName">Capibara</span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="scan-pop platform-pop" id="platformMenu" role="menu" hidden>
+          <div class="scan-pop-title">Subir a</div>
+          <ul class="scan-pop-list" id="platformList"></ul>
+          <p class="platform-pop-hint">Cada plataforma tiene sus obras, sus opciones y su propio estilo.</p>
+        </div>
+      </div>
+      <div class="scan-menu" id="scanMenuWrap">
+        <button class="scan-chip" id="scanChip" type="button" title="Cambiar de scan" aria-haspopup="menu" aria-expanded="false">
+          <span class="dot" id="scanDot"></span>
+          <span id="scanName">Sin conectar</span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="scan-pop" id="scanMenu" role="menu" hidden>
+          <div class="scan-pop-title">Tus scans</div>
+          <ul class="scan-pop-list" id="scanMenuList"></ul>
+          <div class="scan-pop-actions">
+            <button type="button" class="btn ghost small" id="scanMenuAdd">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Agregar scan
+            </button>
+            <button type="button" class="btn ghost small" id="scanMenuManage">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Administrar
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="segmented" role="radiogroup" aria-label="Tema" id="themeSwitch">
+        <button type="button" role="radio" data-theme-choice="light" title="Modo claro">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <button type="button" role="radio" data-theme-choice="system" title="Según el sistema">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg>
+        </button>
+        <button type="button" role="radio" data-theme-choice="dark" title="Modo oscuro">
+          <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        </button>
+      </div>
+      <button class="icon-btn" id="prefsBtn" type="button" title="Ajustes">
+        <svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" type="button" title="Mis scans y API keys">
+        <svg viewBox="0 0 24 24"><path d="M15 7a4 4 0 1 1-3.9 4.9L4 19v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0 1 15 7Z"/><circle cx="16" cy="10" r="1"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout" data-pane="upload">
+    <!-- ===== Columna izquierda: formulario ===== -->
+    <section class="column column-form">
+      <!-- Encabezado -->
+      <div class="hero">
+        <h1><span class="single-only">Subir</span><span class="batch-only">Subir</span> <span class="hl"><span class="single-only">capítulo</span><span class="batch-only">capítulos</span></span></h1>
+        <p><span class="hero-kana" id="heroKana" aria-hidden="true"></span><span id="heroSub">Publica en Capibara Traductor directo desde tu escritorio.</span></p>
+      </div>
+
+      <!-- Modo -->
+      <div class="mode-switch" role="tablist" aria-label="Modo de subida" id="modeSwitch">
+        <button type="button" role="tab" data-mode="single">
+          <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></svg>
+          Un capítulo
+        </button>
+        <button type="button" role="tab" data-mode="batch">
+          <svg viewBox="0 0 24 24"><path d="M8 7V5a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2h-2"/><path d="M14 9H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Z"/></svg>
+          Varios capítulos
+        </button>
+      </div>
+
+      <!-- Obra -->
+      <div class="card">
+        <div class="card-head">
+          <span class="step">1</span>
+          <div>
+            <h2>Elige la <span class="hl">obra</span></h2>
+            <p class="muted"><span class="single-only">Elige a qué obra pertenece el capítulo.</span><span class="batch-only">Obra predeterminada para las carpetas que agregues. Cada grupo puede ir a otra obra.</span></p>
+          </div>
+          <button class="btn small secondary" id="newWorkBtn" type="button" title="Crear una obra nueva">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nueva obra
+          </button>
+          <button class="icon-btn small ghost" id="reloadWorks" type="button" title="Recargar obras">
+            <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>
+          </button>
+        </div>
+
+        <div class="combo" id="workCombo">
+          <button type="button" class="combo-trigger" id="workTrigger" aria-haspopup="listbox" aria-expanded="false">
+            <span class="combo-value" id="workValue">
+              <span class="placeholder">Cargando obras…</span>
+            </span>
+            <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="combo-pop" id="workPop" hidden>
+            <div class="combo-search">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input type="text" id="workSearch" placeholder="Buscar obra…" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="chips" id="langChips" data-cap="languages">
+              <button type="button" class="chip active" data-lang="">Todas</button>
+              <button type="button" class="chip" data-lang="es">ES</button>
+              <button type="button" class="chip" data-lang="en">EN</button>
+              <button type="button" class="chip" data-lang="pt">PT</button>
+            </div>
+            <ul class="combo-list" id="workList" role="listbox"></ul>
+          </div>
+        </div>
+
+        <div class="work-info" id="workInfo" hidden></div>
+      </div>
+
+      <!-- Numeración (varios capítulos) -->
+      <div class="card batch-only">
+        <div class="card-head">
+          <span class="step">2</span>
+          <div>
+            <h2><span class="hl">Numeración</span></h2>
+            <p class="muted">Se detecta del nombre de cada carpeta, p. ej. «Vol 3 Cap 12 - Título».</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <label class="field" data-cap="volume">
+            <span class="label">Tomo por defecto</span>
+            <input type="number" id="batchVolume" step="1" min="0" placeholder="Opcional" />
+            <span class="hint">Para carpetas sin tomo en el nombre.</span>
+          </label>
+          <div class="field">
+            <span class="label">Renumerar en orden desde</span>
+            <div class="inline">
+              <input type="number" id="renumberFrom" step="any" min="0" placeholder="Ej. 13" />
+              <button type="button" class="btn secondary" id="renumberBtn">Aplicar</button>
+            </div>
+            <span class="hint">Asigna números seguidos según el orden de la lista. Antes de cambiar un número que viene del nombre de la carpeta, pregunta.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detalles -->
+      <div class="card single-only">
+        <div class="card-head">
+          <span class="step">2</span>
+          <div>
+            <h2>Detalles <span class="hl">del capítulo</span></h2>
+            <p class="muted"><span data-cap="volume">Número, tomo y título opcional.</span><span data-cap-not="volume">Número y título opcional.</span></p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span class="label"><span id="chNumberLabel">Número de capítulo</span> <em>*</em></span>
+            <input type="number" id="chNumber" step="any" min="0" placeholder="Ej. 13 o 12.5" />
+            <span class="hint" id="chNumberHint"></span>
+          </label>
+          <label class="field" data-cap="volume">
+            <span class="label">Tomo / Volumen</span>
+            <input type="number" id="chVolume" step="1" min="0" placeholder="Opcional" />
+            <span class="hint" id="chVolumeHint"></span>
+          </label>
+        </div>
+        <label class="field">
+          <span class="label">Título del capítulo <span class="counter" id="titleCounter">0/256</span></span>
+          <input type="text" id="chTitle" maxlength="256" placeholder="Opcional — p. ej. «El regreso»" />
+        </label>
+        <div class="option" data-cap="extras">
+          <div class="option-text">
+            <span class="option-title">Es un extra (arte, ilustración, contenido fuera de capítulos)</span>
+            <span class="option-desc">Se muestra como «Extra N» y no cuenta como capítulo. Los extras llevan su propia numeración.</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="extraToggle" /><span></span></label>
+        </div>
+      </div>
+
+      <!-- Publicación -->
+      <div class="card" data-cap="publish">
+        <div class="card-head">
+          <span class="step">3</span>
+          <div>
+            <h2><span class="hl">Publicación</span></h2>
+            <p class="muted">Cuándo se publica y a quién se avisa.</p>
+          </div>
+        </div>
+
+        <div class="option" data-cap="schedule">
+          <div class="option-text">
+            <span class="option-title">Programar publicación</span>
+            <span class="option-desc">Si está apagado, se publica en cuanto termine la subida.</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="scheduleToggle" /><span></span></label>
+        </div>
+        <div class="reveal" id="scheduleBox" data-cap="schedule" hidden>
+          <label class="field">
+            <span class="label"><span class="single-only">Fecha y hora de publicación</span><span class="batch-only">Publicar el primer capítulo el</span></span>
+            <input type="datetime-local" id="publishAt" />
+            <span class="hint" id="publishHint">Máximo 1 año a futuro. Hora local de tu equipo.</span>
+          </label>
+          <div class="field batch-only">
+            <span class="label">Y los siguientes cada</span>
+            <div class="inline">
+              <input type="number" id="batchInterval" min="0" step="1" value="1" />
+              <select id="batchIntervalUnit">
+                <option value="minutes">minutos</option>
+                <option value="hours">horas</option>
+                <option value="days" selected>días</option>
+                <option value="weeks">semanas</option>
+              </select>
+            </div>
+            <span class="hint">Con 0 se publican todos a la misma hora.</span>
+          </div>
+        </div>
+
+        <div class="divider" data-cap="notify"></div>
+
+        <div class="option" id="notifyOption" data-cap="notify">
+          <div class="option-text">
+            <span class="option-title" id="notifyTitle">Avisar a seguidores</span>
+            <span class="option-desc" id="notifyDesc">Notificaciones, correos, webhooks y Discord. Apágalo para subir capítulos viejos en silencio.</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="notifyToggle" checked /><span></span></label>
+        </div>
+
+        <div class="divider" data-cap="announce"></div>
+
+        <label class="field" data-cap="announce">
+          <span class="label">Página destacada <span class="badge featured">★</span></span>
+          <select id="announceDefault">
+            <option value="default" selected>Si no marco ninguna ★: la del scan por defecto</option>
+            <option value="cover">Si no marco ninguna ★: la portada de la obra</option>
+          </select>
+          <span class="hint" id="announceHint">Sale en grande en los avisos de tus webhooks y en la vista previa de la ficha. Márcala con ★ en las páginas.</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- ===== Columna derecha: páginas ===== -->
+    <section class="column column-pages">
+      <!-- Capítulos (varios) -->
+      <div class="card pages-card batch-only">
+        <div class="card-head">
+          <span class="step">4</span>
+          <div>
+            <h2><span class="hl">Capítulos</span> <span class="badge" id="batchCount">0</span></h2>
+            <p class="muted" id="batchSummary">Una carpeta por capítulo. Se suben en el orden de la lista.</p>
+          </div>
+          <div class="toolbar" id="batchToolbar" hidden>
+            <button type="button" class="btn ghost small" id="batchSortBtn" title="Ordenar por número de capítulo">
+              <svg viewBox="0 0 24 24"><path d="M3 6h10M3 12h7M3 18h4m10-12v14m0 0-3-3m3 3 3-3"/></svg>Ordenar
+            </button>
+            <button type="button" class="btn ghost small" id="batchImportBtn" title="Traer capítulos de otra web (se abre en otra ventana)">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Importar de web
+            </button>
+            <button type="button" class="btn ghost small" id="batchAddBtn" title="Agregar más carpetas">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Agregar
+            </button>
+            <button type="button" class="btn ghost small" id="batchAddArchivesBtn" title="Agregar comprimidos (ZIP, CBZ, RAR, CBR, 7Z, TAR…)">
+              <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM12 3v2m0 2v2m0 2v2"/><rect x="10" y="13" width="4" height="4" rx="1"/></svg>Comprimidos
+            </button>
+            <button type="button" class="btn ghost small danger" id="batchClearBtn" title="Quitar todos">
+              <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Limpiar
+            </button>
+          </div>
+        </div>
+
+        <div class="dropzone empty" id="batchDrop" tabindex="0" role="button" aria-label="Agregar carpetas o comprimidos de capítulos">
+          <div class="dz-empty" id="batchEmpty">
+            <div class="dz-icon">
+              <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M12 10v6m-3-3h6"/></svg>
+            </div>
+            <p class="dz-title">Arrastra aquí las carpetas o comprimidos de los capítulos</p>
+            <p class="dz-sub">Una carpeta o un comprimido por capítulo, o <span class="link">una carpeta que contenga varios</span></p>
+            <div class="dz-actions">
+              <button type="button" class="btn primary" id="batchPickBtn">Seleccionar carpetas</button>
+              <button type="button" class="btn secondary" id="batchPickArchivesBtn">Seleccionar comprimidos</button>
+              <button type="button" class="btn secondary" id="batchImportEmpty" title="Se abre en otra ventana"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Importar de otra web</button>
+            </div>
+            <p class="dz-formats">El número se toma del nombre: «Cap 12», «Capítulo 12.5», «Vol 3 Ch 20 - Título», «013»… · También acepta PSD y comprimidos (ZIP, CBZ, RAR, CBR, 7Z, TAR)</p>
+          </div>
+          <ol class="chapter-list" id="batchList" hidden></ol>
+          <div class="dz-overlay">
+            <div><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Suelta las carpetas</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Capítulos subidos (varios) -->
+      <div class="card uploaded-card batch-only" id="uploadedCard" hidden>
+        <div class="card-head">
+          <span class="step done"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span>
+          <div>
+            <h2>Capítulos <span class="hl">subidos</span> <span class="badge success" id="uploadedCount">0</span></h2>
+            <p class="muted" id="uploadedSummary">Salen de la cola al terminar de subirse. Se guardan aunque cierres el programa.</p>
+          </div>
+          <div class="toolbar">
+            <button type="button" class="btn ghost small" id="uploadedToggle" title="Mostrar u ocultar la lista">
+              <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><span>Ocultar</span>
+            </button>
+            <button type="button" class="btn ghost small danger" id="uploadedClear" title="Vaciar la lista (no borra nada de la plataforma)">
+              <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Vaciar
+            </button>
+          </div>
+        </div>
+        <ol class="uploaded-list" id="uploadedList"></ol>
+      </div>
+
+      <div class="card pages-card single-only">
+        <div class="card-head">
+          <span class="step">4</span>
+          <div>
+            <h2><span class="hl">Páginas</span> <span class="badge" id="pageCount">0</span></h2>
+            <p class="muted" id="pagesSummary">Arrastra para reordenar. Se suben en este orden de lectura.</p>
+          </div>
+          <div class="toolbar" id="pagesToolbar" hidden>
+            <button type="button" class="btn ghost small" id="sortBtn" title="Ordenar por nombre de archivo">
+              <svg viewBox="0 0 24 24"><path d="M3 6h10M3 12h7M3 18h4m10-12v14m0 0-3-3m3 3 3-3"/></svg>Ordenar
+            </button>
+            <button type="button" class="btn ghost small" id="reverseBtn" title="Invertir orden">
+              <svg viewBox="0 0 24 24"><path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"/></svg>Invertir
+            </button>
+            <button type="button" class="btn ghost small" id="addMoreBtn" title="Agregar más imágenes">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Agregar
+            </button>
+            <button type="button" class="btn ghost small danger" id="clearBtn" title="Quitar todas">
+              <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Limpiar
+            </button>
+          </div>
+        </div>
+
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Agregar imágenes">
+          <div class="dz-empty" id="dzEmpty">
+            <div class="dz-icon">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+            </div>
+            <p class="dz-title">Arrastra aquí las páginas del capítulo</p>
+            <p class="dz-sub">o <span class="link">haz clic para seleccionarlas</span> · también puedes soltar una carpeta o un comprimido</p>
+            <div class="dz-actions">
+              <button type="button" class="btn primary" id="pickFilesBtn">Seleccionar archivos</button>
+              <button type="button" class="btn secondary" id="pickFolderBtn">Seleccionar carpeta</button>
+            </div>
+            <p class="dz-formats">JPG · PNG · WEBP · GIF · AVIF · PSD · ZIP/CBZ · RAR/CBR · 7Z · TAR — máx. 40 MB por imagen, hasta 500 páginas</p>
+          </div>
+          <ol class="thumbs" id="thumbs" hidden></ol>
+          <div class="dz-overlay" id="dzOverlay">
+            <div><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Suelta para agregar</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== Barra de acción ===== -->
+  <footer class="actionbar" data-pane="upload">
+    <div class="summary" id="summary">
+      <span class="summary-main" id="summaryMain">Completa el formulario para subir</span>
+      <span class="summary-sub" id="summarySub"></span>
+    </div>
+    <div class="progress-wrap" id="progressWrap" hidden>
+      <div class="progress-label"><span id="progressText">Preparando…</span><span id="progressPct">0%</span></div>
+      <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="platform-progress" id="platformProgress" hidden></div>
+    </div>
+    <div class="actions">
+      <div class="also" id="alsoWrap">
+        <button type="button" class="btn ghost also-btn" id="alsoBtn" aria-haspopup="dialog" aria-expanded="false" title="Subir el mismo capítulo a la vez a otras plataformas (opcional)">
+          <svg viewBox="0 0 24 24"><path d="M8 7h11m0 0-3-3m3 3-3 3M16 17H5m0 0 3-3m-3 3 3 3"/></svg>
+          <span id="alsoBtnText">También a…</span>
+          <span class="also-dots" id="alsoDots"></span>
+        </button>
+        <div class="also-pop" id="alsoPop" role="dialog" aria-label="Subir también a otras plataformas" hidden>
+          <div class="also-head">
+            <strong>Subir también a</strong>
+            <span class="muted">Opcional. Cada capítulo se sube a la vez a las plataformas marcadas: las páginas se leen y se convierten una sola vez, y si una falla, al reintentar solo se sube a esa.</span>
+          </div>
+          <ul class="also-list" id="alsoList"></ul>
+          <div class="also-foot">
+            <button type="button" class="btn ghost small" id="alsoOff">Solo a la plataforma activa</button>
+            <button type="button" class="btn primary small" id="alsoDone">Listo</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="btn ghost" id="resetBtn">Limpiar formulario</button>
+      <button type="button" class="btn danger-solid" id="cancelBtn" hidden>Cancelar</button>
+      <button type="button" class="btn primary lg" id="uploadBtn" disabled>
+        <svg viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>
+        <span id="uploadBtnText">Subir capítulo</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ===== Importar de web ===== -->
+  <main class="layout" data-pane="import" hidden>
+    <section class="column column-form">
+      <div class="hero">
+        <h1>Importar de <span class="hl">web</span></h1>
+        <p>Trae los capítulos de tu obra desde otra web de manga y súbelos a <span data-platform-label>Capibara</span>.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="step">1</span>
+          <div>
+            <h2>Enlace de la <span class="hl">obra</span></h2>
+            <p class="muted">La página de la obra en la otra web, la que tiene la lista de capítulos.</p>
+          </div>
+        </div>
+        <div class="inline">
+          <input type="text" id="imUrl" placeholder="https://otraweb.com/manga/mi-obra/" autocomplete="off" spellcheck="false" />
+          <button type="button" class="btn primary" id="imSearch">Buscar</button>
+        </div>
+        <span class="hint" id="imUrlHint"></span>
+        <div class="im-site" id="imSite" hidden></div>
+        <p class="hint" id="imCatalog">Compatible con más de 800 webs gracias al motor de HaruNeko, y con webs hechas con los temas Madara o MangaStream. MangaTV, ONF Mangas, MangaDex, ShadeManga, ZonaTMO, Dark Gathering y Enchilada Scan se leen con lectores propios.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="step">2</span>
+          <div>
+            <h2>Obra en <span class="hl" data-platform-label>Capibara</span></h2>
+            <p class="muted">Los capítulos se agregan a una obra que ya existe en tu scan.</p>
+          </div>
+        </div>
+        <div class="im-target" id="imTarget">
+          <p class="muted">Busca la obra para elegir a cuál de tus obras van los capítulos.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="step">3</span>
+          <div>
+            <h2>Antes de <span class="hl">importar</span></h2>
+            <p class="muted">Al terminar, los capítulos pasan a «Varios capítulos» en la ventana principal, para que los revises antes de subirlos.</p>
+          </div>
+        </div>
+        <div class="field" data-cap="schedule">
+          <span class="label">Programarlos uno cada</span>
+          <div class="inline">
+            <input type="number" id="imInterval" min="0" step="1" value="10" />
+            <select id="imIntervalUnit">
+              <option value="minutes" selected>minutos</option>
+              <option value="hours">horas</option>
+              <option value="days">días</option>
+            </select>
+          </div>
+          <span class="hint">Escalonar la publicación evita saturar la subida. Con 0 se publican conforme se suben.</span>
+        </div>
+        <label class="im-confirm">
+          <input type="checkbox" id="imConfirm" />
+          <span>Confirmo que este contenido es de mi scan y que tengo derecho a publicarlo.</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="column column-pages">
+      <div class="card pages-card">
+        <div class="card-head">
+          <span class="step">4</span>
+          <div>
+            <h2><span class="hl">Capítulos</span> de la web <span class="badge" id="imCount">0</span></h2>
+            <p class="muted" id="imListSummary">Busca una obra para ver sus capítulos.</p>
+          </div>
+        </div>
+        <div class="toolbar list-tools" id="imToolbar" hidden>
+          <select id="imLang" class="im-lang" title="Idioma de los capítulos" hidden></select>
+          <select id="imGroup" class="im-lang im-group" title="Scan que subió cada versión del capítulo" hidden></select>
+          <button type="button" class="btn ghost small" id="imMissing" title="Marcar los que aún no están en tu obra">Los que faltan</button>
+          <button type="button" class="btn ghost small" id="imAll">Todos</button>
+          <button type="button" class="btn ghost small" id="imNone">Ninguno</button>
+          <div class="dl-range">
+            <span class="inline-text">Del</span>
+            <input type="number" id="imFrom" step="any" min="0" />
+            <span class="inline-text">al</span>
+            <input type="number" id="imTo" step="any" min="0" />
+            <button type="button" class="btn secondary small" id="imRange">Marcar</button>
+          </div>
+        </div>
+        <div class="dl-body">
+          <div class="dz-empty" id="imEmpty">
+            <div class="dz-icon">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+            </div>
+            <p class="dz-title" id="imEmptyTitle">Pega el enlace de una obra</p>
+            <p class="dz-sub" id="imEmptySub">Sus capítulos aparecerán aquí para elegir cuáles traer.</p>
+          </div>
+          <ol class="dl-list" id="imList" hidden></ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="actionbar" data-pane="import" hidden>
+    <div class="summary">
+      <span class="summary-main" id="imSummaryMain">Pega el enlace de una obra</span>
+      <span class="summary-sub" id="imSummarySub"></span>
+    </div>
+    <div class="progress-wrap" id="imProgressWrap" hidden>
+      <div class="progress-label"><span id="imProgressText">Preparando…</span><span id="imProgressPct">0%</span></div>
+      <div class="progress"><div class="progress-bar" id="imProgressBar"></div></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn danger-solid" id="imCancelBtn" hidden>Cancelar</button>
+      <button type="button" class="btn primary lg" id="imStartBtn" disabled>
+        <svg viewBox="0 0 24 24"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></svg>
+        <span id="imStartText">Importar</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ===== Descargar de Capibara ===== -->
+  <main class="layout" data-pane="download" hidden>
+    <section class="column column-form">
+      <div class="hero">
+        <h1>Descargar <span class="hl">capítulos</span></h1>
+        <p>Baja las páginas de las obras de tu scan para respaldarlas o editarlas.</p>
+      </div>
+
+      <div class="card dl-works-card">
+        <div class="card-head">
+          <span class="step">1</span>
+          <div>
+            <h2>Elige la <span class="hl">obra</span></h2>
+            <p class="muted">Obras del scan activo.</p>
+          </div>
+        </div>
+        <div class="combo-search dl-search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="text" id="dlWorkSearch" placeholder="Buscar obra…" autocomplete="off" spellcheck="false" />
+        </div>
+        <ul class="combo-list dl-work-list" id="dlWorkList" role="listbox"></ul>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="step">2</span>
+          <div>
+            <h2><span class="hl">Destino</span></h2>
+            <p class="muted">Cada capítulo queda en «Obra / Cap 12 - Título» (carpeta o comprimido), listo para volver a subirlo con «Varios capítulos».</p>
+          </div>
+        </div>
+        <div class="dl-dest">
+          <span class="dl-dest-path" id="dlDest" title=""></span>
+          <button type="button" class="btn secondary small" id="dlPickDest">Cambiar</button>
+        </div>
+        <label class="field dl-format">
+          <span class="label">Formato de las páginas</span>
+          <select id="dlFormat">
+            <option value="jpg" selected>JPG (calidad 92) — recomendado</option>
+            <option value="png">PNG — sin pérdida, más pesado</option>
+            <option value="original">Original de Capibara (WEBP)</option>
+          </select>
+        </label>
+        <label class="field dl-format">
+          <span class="label">Guardar cada capítulo como</span>
+          <select id="dlPack">
+            <option value="folder" selected>Carpeta con las páginas (sin comprimir)</option>
+            <option value="cbz">Comprimido CBZ — para lectores de cómics</option>
+            <option value="zip">Comprimido ZIP</option>
+          </select>
+        </label>
+        <p class="hint">Los capítulos que ya estén completos en esa carpeta, formato y forma de guardar se saltan.</p>
+      </div>
+    </section>
+
+    <section class="column column-pages">
+      <div class="card pages-card">
+        <div class="card-head">
+          <span class="step">3</span>
+          <div>
+            <h2><span class="hl">Capítulos</span> <span class="badge" id="dlCount">0</span></h2>
+            <p class="muted" id="dlListSummary">Elige una obra para ver sus capítulos.</p>
+          </div>
+        </div>
+        <div class="toolbar list-tools" id="dlToolbar" hidden>
+          <button type="button" class="btn ghost small" id="dlAll">Todos</button>
+          <button type="button" class="btn ghost small" id="dlNone">Ninguno</button>
+          <div class="dl-range">
+            <span class="inline-text">Del</span>
+            <input type="number" id="dlFrom" step="any" min="0" />
+            <span class="inline-text">al</span>
+            <input type="number" id="dlTo" step="any" min="0" />
+            <button type="button" class="btn secondary small" id="dlRange">Marcar</button>
+          </div>
+        </div>
+        <div class="dl-body">
+          <div class="dz-empty" id="dlEmpty">
+            <div class="dz-icon">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></svg>
+            </div>
+            <p class="dz-title" id="dlEmptyTitle">Elige una obra</p>
+            <p class="dz-sub" id="dlEmptySub">Sus capítulos aparecerán aquí para marcar cuáles descargar.</p>
+          </div>
+          <ol class="dl-list" id="dlList" hidden></ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="actionbar" data-pane="download" hidden>
+    <div class="summary">
+      <span class="summary-main" id="dlSummaryMain">Elige una obra y sus capítulos</span>
+      <span class="summary-sub" id="dlSummarySub"></span>
+    </div>
+    <div class="progress-wrap" id="dlProgressWrap" hidden>
+      <div class="progress-label"><span id="dlProgressText">Preparando…</span><span id="dlProgressPct">0%</span></div>
+      <div class="progress"><div class="progress-bar" id="dlProgressBar"></div></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="dlOpenBtn" hidden>Abrir carpeta</button>
+      <button type="button" class="btn danger-solid" id="dlCancelBtn" hidden>Cancelar</button>
+      <button type="button" class="btn primary lg" id="dlStartBtn" disabled>
+        <svg viewBox="0 0 24 24"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></svg>
+        <span id="dlStartText">Descargar</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ===== Modal: mis scans ===== -->
+  <div class="modal" id="keyModal" hidden>
+    <div class="modal-card scans-card">
+      <div class="modal-head">
+        <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M15 7a4 4 0 1 1-3.9 4.9L4 19v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0 1 15 7Z"/></svg></div>
+        <div>
+          <h3>Mis <span class="hl">scans</span></h3>
+          <p class="muted">Registra la API key de cada scan y cambia entre ellos. Se guardan cifradas en este equipo.</p>
+        </div>
+        <span class="spacer"></span>
+        <button type="button" class="icon-btn small ghost" id="keyCancel" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+
+      <ul class="scan-list" id="scanList"></ul>
+
+      <div class="scan-add">
+        <label class="field">
+          <span class="label" id="keyAddLabel">Agregar un scan</span>
+          <div class="input-group">
+            <input type="password" id="keyInput" placeholder="capi_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" spellcheck="false" />
+            <button type="button" class="icon-btn small ghost" id="keyReveal" title="Mostrar/ocultar">
+              <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <span class="hint error" id="keyError"></span>
+        </label>
+        <div class="modal-actions">
+          <p class="hint">Necesita el permiso <code>chapters:write</code> para subir. Las claves se crean en la pestaña <b>Claves</b> del panel de cada scan.</p>
+          <span class="spacer"></span>
+          <button type="button" class="btn primary" id="keySave">Verificar y agregar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Modal: ajustes ===== -->
+  <!-- Cuenta de Mangation -->
+  <div class="modal" id="accountModal" hidden>
+    <div class="modal-card account-card" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+      <div class="modal-head">
+        <div class="modal-icon platform-mark" id="accountMark" aria-hidden="true"></div>
+        <div>
+          <h3 id="accountTitle">Tu cuenta</h3>
+          <p class="muted" id="accountSub"></p>
+        </div>
+      </div>
+      <div class="account-status" id="accountStatus" hidden></div>
+      <form class="account-form" id="accountForm" autocomplete="off">
+        <div id="accountCreds">
+          <label class="field">
+            <span class="label" id="accountUserLabel">Usuario</span>
+            <input type="text" id="accountUser" autocomplete="username" spellcheck="false" />
+          </label>
+          <label class="field">
+            <span class="label">Contraseña</span>
+            <div class="input-group">
+              <input type="password" id="accountPass" autocomplete="current-password" />
+              <button type="button" class="icon-btn small ghost" id="accountReveal" title="Mostrar/ocultar">
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </label>
+        </div>
+        <label class="field" id="accountGroupWrap" hidden>
+          <span class="label">Grupo / Scan</span>
+          <select id="accountGroup"></select>
+        </label>
+        <span class="hint error" id="accountError"></span>
+        <p class="hint" id="accountHint">La contraseña no se guarda: solo la sesión, cifrada con el almacén seguro de Windows.</p>
+      </form>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost danger" id="accountOut" hidden>Cerrar sesión</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="accountCancel">Cerrar</button>
+        <button type="button" class="btn primary" id="accountSave">Iniciar sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Obra nueva en Mangation -->
+  <div class="modal" id="altWorkModal" hidden>
+    <div class="modal-card altwork-card" role="dialog" aria-modal="true" aria-labelledby="altWorkTitle">
+      <div class="modal-head">
+        <div class="modal-icon platform-mark" id="altWorkMark" aria-hidden="true"></div>
+        <div>
+          <h3 id="altWorkTitle">Nueva obra</h3>
+          <p class="muted" id="altWorkSub"></p>
+        </div>
+      </div>
+      <div class="altwork-body">
+        <div class="altwork-images">
+          <button type="button" class="altwork-cover" id="awCover" title="Elegir la portada">
+            <img id="awCoverImg" alt="" hidden />
+            <span class="altwork-ph" id="awCoverPh">Portada<small id="awCoverReq"></small></span>
+          </button>
+        </div>
+        <div class="altwork-fields">
+          <label class="field">
+            <span class="label">Título <em>*</em> <span class="counter" id="awTitleCount"></span></span>
+            <input type="text" id="awTitle" spellcheck="false" />
+          </label>
+          <div class="grid-2">
+            <label class="field"><span class="label">Tipo</span><select id="awType"></select></label>
+            <label class="field"><span class="label">Estado</span><select id="awStatus"></select></label>
+          </div>
+          <label class="field"><span class="label">Demografía</span><select id="awDemography"></select></label>
+          <label class="field">
+            <span class="label">Sinopsis <span class="counter" id="awDescCount"></span></span>
+            <textarea id="awDesc" rows="4"></textarea>
+          </label>
+          <div class="field">
+            <span class="label">Géneros <span class="counter" id="awGenreCount"></span></span>
+            <input type="text" id="awGenreSearch" placeholder="Filtrar géneros…" autocomplete="off" spellcheck="false" />
+            <div class="aw-genres" id="awGenres"></div>
+          </div>
+          <div class="option">
+            <div class="option-text">
+              <span class="option-title">Contenido para adultos (+18)</span>
+              <span class="option-desc">La plataforma la marca como tal.</span>
+            </div>
+            <label class="switch"><input type="checkbox" id="awAdult" /><span></span></label>
+          </div>
+        </div>
+      </div>
+      <span class="hint error" id="awError"></span>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="awCancel">Cancelar</button>
+        <button type="button" class="btn primary" id="awSave">Crear obra</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="prefsModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></div>
+        <div>
+          <h3><span class="hl">Ajustes</span></h3>
+          <p class="muted">Se guardan en este equipo.</p>
+        </div>
+        <span class="spacer"></span>
+        <button type="button" class="icon-btn small ghost" id="prefsClose" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="option">
+        <div class="option-text">
+          <span class="option-title">Aceleración gráfica</span>
+          <span class="option-desc">Usa la tarjeta de video para dibujar la ventana. Apagada ahorra cerca de 100 MB de memoria, pero las animaciones y las listas largas de páginas pueden ir menos fluidas en equipos lentos.</span>
+        </div>
+        <label class="switch"><input type="checkbox" id="prefGpu" /><span></span></label>
+      </div>
+      <p class="hint" id="prefGpuState"></p>
+      <div class="divider"></div>
+      <div class="option">
+        <div class="option-text">
+          <span class="option-title">Diagnóstico</span>
+          <span class="option-desc">Lo que hizo la app y lo que falló, sin claves ni contraseñas. Si algo no funciona, cópialo y mándalo a soporte.</span>
+        </div>
+        <button type="button" class="btn secondary small" id="prefsDiag">Ver registro</button>
+      </div>
+      <div class="option">
+        <div class="option-text">
+          <span class="option-title">Novedades</span>
+          <span class="option-desc" id="prefsNewsDesc">Qué trae la versión que tienes instalada.</span>
+        </div>
+        <button type="button" class="btn secondary small" id="prefsNews">Ver novedades</button>
+      </div>
+      <div class="modal-actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn secondary" id="prefsRelaunch" hidden>Reiniciar ahora</button>
+        <button type="button" class="btn primary" id="prefsDone">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Modal: registro de diagnóstico ===== -->
+  <div class="modal" id="diagModal" hidden>
+    <div class="modal-card wide diag-card">
+      <div class="modal-head">
+        <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M9 4h6M10 4v5L5 19a1 1 0 0 0 .9 1.5h12.2A1 1 0 0 0 19 19l-5-10V4"/><path d="M7.5 14h9"/></svg></div>
+        <div>
+          <h3>Registro de <span class="hl">diagnóstico</span></h3>
+          <p class="muted" id="diagSub">Las últimas entradas de esta sesión y de las anteriores.</p>
+        </div>
+        <span class="spacer"></span>
+        <button type="button" class="icon-btn small ghost" id="diagClose" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="diag-toolbar">
+        <div class="segmented" role="radiogroup" aria-label="Qué mostrar" id="diagLevel">
+          <button type="button" role="radio" data-level="info" aria-checked="true">Todo</button>
+          <button type="button" role="radio" data-level="warn" aria-checked="false">Avisos y errores</button>
+        </div>
+        <span class="spacer"></span>
+        <span class="hint" id="diagCount"></span>
+      </div>
+      <ol class="diag-list" id="diagList"></ol>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost danger" id="diagClear">Vaciar</button>
+        <button type="button" class="btn ghost" id="diagFolder">Abrir carpeta</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" id="diagCopy">Copiar para soporte</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Selector flotante de obra (varios capítulos) ===== -->
+  <div class="work-picker" id="workPicker" hidden>
+    <div class="combo-search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="text" id="workPickerSearch" placeholder="Buscar obra…" autocomplete="off" spellcheck="false" />
+    </div>
+    <ul class="combo-list" id="workPickerList" role="listbox"></ul>
+  </div>
+
+  <!-- ===== Modal: resultado ===== -->
+  <div class="modal" id="doneModal" hidden>
+    <div class="modal-card center">
+      <div class="success-mark"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></div>
+      <h3 id="doneTitle">¡Capítulo subido!</h3>
+      <p class="muted" id="doneText"></p>
+      <div class="modal-actions centered">
+        <button type="button" class="btn secondary" id="doneOpen">Ver en la web</button>
+        <button type="button" class="btn primary" id="doneNext">Subir otro capítulo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Modal: pregunta (varios capítulos) ===== -->
+  <div class="modal" id="askModal" hidden>
+    <div class="modal-card ask-card">
+      <div class="modal-head">
+        <div class="modal-icon" id="askIcon"></div>
+        <div>
+          <h3 id="askTitle"></h3>
+          <p class="muted" id="askText"></p>
+        </div>
+      </div>
+      <ul class="ask-list" id="askList" hidden></ul>
+      <label class="field ask-input" id="askInputWrap" hidden>
+        <span class="label" id="askInputLabel"></span>
+        <input id="askInput" autocomplete="off" spellcheck="false" />
+      </label>
+      <div class="modal-actions" id="askActions"></div>
+    </div>
+  </div>
+
+  <!-- ===== Modal: obra nueva ===== -->
+  <div class="modal" id="nwModal" hidden>
+    <div class="modal-card nw-card">
+      <div class="modal-head">
+        <div class="modal-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6.5a2.5 2.5 0 0 0 0 5H18"/><path d="M12 7v6M9 10h6"/></svg></div>
+        <div>
+          <h3>Nueva obra en <span class="hl">Capibara</span></h3>
+          <p class="muted">Se crea privada en tu scan; la publicas cuando esté lista.</p>
+        </div>
+        <span class="spacer"></span>
+        <button type="button" class="icon-btn small ghost" id="nwClose" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+
+      <div class="nw-body">
+        <div class="nw-row">
+          <label class="field">
+            <span class="label">Título<em>*</em> <span class="counter" id="nwTitleCount">0/256</span></span>
+            <input type="text" id="nwTitle" maxlength="256" placeholder="Como se verá en tu scan" autocomplete="off" spellcheck="false" />
+          </label>
+          <label class="field nw-lang">
+            <span class="label">Idioma</span>
+            <select id="nwLang">
+              <option value="es">Español</option>
+              <option value="en">Inglés</option>
+              <option value="pt">Portugués</option>
+            </select>
+          </label>
+        </div>
+        <div class="nw-base" id="nwBase" hidden></div>
+
+        <label class="field">
+          <span class="label">Título alternativo</span>
+          <input type="text" id="nwAlt" maxlength="256" placeholder="Opcional — p. ej. el título original" autocomplete="off" spellcheck="false" />
+        </label>
+
+        <div id="nwNewBase">
+          <div class="grid-2">
+            <label class="field">
+              <span class="label">Tipo<em>*</em></span>
+              <select id="nwType"></select>
+            </label>
+            <label class="field">
+              <span class="label">Demografía<em>*</em></span>
+              <select id="nwDemo"></select>
+            </label>
+          </div>
+          <div class="field">
+            <span class="label">Autores<em>*</em> <span class="counter" id="nwAuthorCount">0/10</span></span>
+            <div class="nw-authors" id="nwAuthors">
+              <input type="text" id="nwAuthorSearch" placeholder="Busca por nombre (mín. 2 letras)" autocomplete="off" spellcheck="false" />
+            </div>
+            <ul class="nw-suggest" id="nwAuthorList" hidden></ul>
+            <span class="hint">Si el autor no aparece, agrégalo desde el panel de Capibara: la API solo usa autores que ya existen.</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span class="label">Estado</span>
+            <select id="nwStatus">
+              <option value="ongoing">En emisión</option>
+              <option value="completed">Finalizada</option>
+              <option value="hiatus">En pausa</option>
+              <option value="cancelled">Cancelada</option>
+            </select>
+          </label>
+          <div class="field">
+            <span class="label">Contenido</span>
+            <label class="nw-check"><input type="checkbox" id="nwNsfw" /> Es +18</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label">Géneros <span class="counter" id="nwGenreCount">0/30</span></span>
+          <div class="nw-genres" id="nwGenres"></div>
+        </div>
+
+        <label class="field">
+          <span class="label">Descripción corta <span class="counter" id="nwShortCount">0/300</span></span>
+          <textarea id="nwShort" maxlength="300" rows="2" placeholder="Una o dos frases para las tarjetas"></textarea>
+        </label>
+        <label class="field">
+          <span class="label">Sinopsis</span>
+          <textarea id="nwDesc" maxlength="20000" rows="5" placeholder="Opcional"></textarea>
+        </label>
+
+        <div class="nw-images">
+          <div class="field">
+            <span class="label">Portada <span class="counter">1200×1800</span></span>
+            <div class="nw-image nw-image-cover" id="nwCoverBox"></div>
+            <span class="hint" id="nwCoverHint"></span>
+          </div>
+          <div class="field">
+            <span class="label">Banner <span class="counter">2300×650</span></span>
+            <div class="nw-image nw-image-banner" id="nwBannerBox"></div>
+            <span class="hint" id="nwBannerHint"></span>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="option">
+          <div class="option-text">
+            <span class="option-title">Publicarla al crearla</span>
+            <span class="option-desc">Apagado, queda privada: la publicas después desde el panel de tu scan.</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="nwPublish" /><span></span></label>
+        </div>
+        <div class="option reveal" id="nwNotifyOpt" hidden>
+          <div class="option-text">
+            <span class="option-title">Avisar a seguidores</span>
+            <span class="option-desc">Notificaciones, webhooks y Discord del scan.</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="nwNotify" checked /><span></span></label>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <span class="hint error nw-error" id="nwError"></span>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="nwCancel">Cancelar</button>
+        <button type="button" class="btn primary" id="nwCreate">Crear obra</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Modal: páginas de un capítulo (varios) ===== -->
+  <div class="modal" id="pagesModal" hidden>
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <div class="modal-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg></div>
+        <div>
+          <h3 id="pmTitle">Páginas</h3>
+          <p class="muted" id="pmSub">Arrastra para reordenar, doble clic para ver en grande.</p>
+        </div>
+        <span class="spacer"></span>
+        <button type="button" class="icon-btn small ghost" id="pmClose" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <ol class="thumbs pm-thumbs" id="pmThumbs"></ol>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="pmSort">Ordenar por nombre</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" id="pmDone">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Joint: versiones y papelera ===== -->
+  <div class="modal" id="jointModal" hidden>
+    <div class="modal-card wide joint-card" role="dialog" aria-modal="true" aria-labelledby="jointTitle">
+      <div class="modal-head">
+        <div class="modal-icon"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c.6-3 3-5 6-5s5.4 2 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3 0 5.4 2 6 5"/></svg></div>
+        <div>
+          <h3 id="jointTitle">Joint</h3>
+          <p class="muted" id="jointSub"></p>
+        </div>
+        <span class="spacer"></span>
+        <button type="button" class="icon-btn small ghost" id="jointReload" title="Volver a cargar"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+        <button type="button" class="icon-btn small ghost" id="jointClose" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="joint-tools">
+        <div class="chips" id="jointTabs">
+          <button type="button" class="chip active" data-tab="versions">Versiones por número</button>
+          <button type="button" class="chip" data-tab="trash">Papelera</button>
+        </div>
+        <span class="spacer"></span>
+        <button type="button" class="btn small ghost" id="jointFilter" hidden></button>
+      </div>
+      <p class="muted joint-help" id="jointHelp">Cuando varios scans suben el mismo número, aquí eliges cuál ven los lectores. «Mostrar la mía» pone tu versión; «Liberar mi elección» deja que otro scan elija.</p>
+      <div class="joint-body" id="jointBody"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="jointOpen" hidden>Abrir en Capibara</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" id="jointDone">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Visor ===== -->
+  <div class="lightbox" id="lightbox" hidden>
+    <button type="button" class="icon-btn lb-close" id="lbClose" title="Cerrar (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button type="button" class="icon-btn lb-nav prev" id="lbPrev" title="Anterior (←)"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <div class="lb-stage" id="lbStage"><img id="lbImg" alt="" /></div>
+    <button type="button" class="icon-btn lb-nav next" id="lbNext" title="Siguiente (→)"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    <div class="lb-caption" id="lbCaption"></div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+  <input type="file" id="fileInput" multiple accept=".jpg,.jpeg,.png,.webp,.gif,.avif,.psd,.psb,.zip,.cbz,.rar,.cbr,.7z,.cb7,.tar,.cbt,.tgz,.gz,.tbz,.tbz2,.bz2,.txz,.xz,image/jpeg,image/png,image/webp,image/gif,image/avif" hidden />
+  <script src="js/core.js"></script>
+  <script src="js/platforms.js"></script>
+  <script src="js/scans.js"></script>
+  <script src="js/works.js"></script>
+  <script src="js/names.js"></script>
+  <script src="js/picker.js"></script>
+  <script src="js/single.js"></script>
+  <script src="js/batch.js"></script>
+  <script src="js/uploaded.js"></script>
+  <script src="js/batch-upload.js"></script>
+  <script src="js/joints.js"></script>
+  <script src="js/download.js"></script>
+  <script src="js/import.js"></script>
+  <script src="js/newwork.js"></script>
+  <script src="js/newwork-alt.js"></script>
+  <script src="js/also.js"></script>
+  <script src="js/update.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/diagnostics.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/boot.js"></script>
+</body>
+</html>
