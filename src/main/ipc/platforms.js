@@ -100,7 +100,7 @@ function register() {
         if (!f) throw new Error('La imagen de la obra no es válida.')
         data.cover = { path: f.path, name: f.name, type: f.type, size: f.size }
       }
-      const res = await lectorxd.createWork(data)
+      const body = await lectorxd.createWork(data)
       const id = body?.manga?.id ?? body?.data?.id ?? body?.id
       mainWindow.sendAll('works:changed', { id, platform })
       return { ...body, id }
