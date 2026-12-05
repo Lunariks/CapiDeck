@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('capi', {
     openWhatsNew: () => invoke('whatsnew:open'),
     // Cambios hechos en otra ventana de la app.
     onThemeChanged: (cb) => ipcRenderer.on('theme:changed', (_e, t) => cb(t)),
+    // Webhook de Discord
+    setDiscordWebhookUrl: (url) => invoke('settings:setDiscordWebhookUrl', url),
   },
   // Scans registrados: la interfaz nunca recibe las claves, solo sus datos públicos.
   profiles: {
@@ -27,6 +29,7 @@ contextBridge.exposeInMainWorld('capi', {
     prefersDark: () => invoke('system:prefersDark'),
     onThemeChanged: (cb) => ipcRenderer.on('system:themeChanged', (_e, dark) => cb(dark)),
     openExternal: (url) => invoke('shell:open', url),
+    testDiscordWebhook: (webhookUrl) => invoke('system:testDiscordWebhook', webhookUrl),
   },
   api: {
     me: () => invoke('api:me'),
