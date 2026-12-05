@@ -60,10 +60,10 @@ test('descarga: solo con el sha256 correcto queda el archivo; si no coincide no 
 
 test('portable: el nuevo lleva el nombre del release; si se le cambió el nombre, conserva ese', () => {
   const dir = path.join('C:', 'Apps')
-  assert.deepEqual(selfupdate.portableTarget(path.join(dir, 'CapiUploader-Portable-1.4.2.exe'), 'CapiUploader-Portable-1.5.0.exe'),
-    { final: path.join(dir, 'CapiUploader-Portable-1.5.0.exe'), pending: path.join(dir, 'CapiUploader-Portable-1.5.0.exe') })
+  assert.deepEqual(selfupdate.portableTarget(path.join(dir, 'CapiDeck-Portable-1.4.2.exe'), 'CapiDeck-Portable-1.5.0.exe'),
+    { final: path.join(dir, 'CapiDeck-Portable-1.5.0.exe'), pending: path.join(dir, 'CapiDeck-Portable-1.5.0.exe') })
   const mine = path.join(dir, 'Capi.exe')
-  assert.deepEqual(selfupdate.portableTarget(mine, 'CapiUploader-Portable-1.5.0.exe'), { final: mine, pending: `${mine}.new` })
+  assert.deepEqual(selfupdate.portableTarget(mine, 'CapiDeck-Portable-1.5.0.exe'), { final: mine, pending: `${mine}.new` })
   assert.equal(selfupdate.psq("C:\\Mis cosas\\l'app"), "'C:\\Mis cosas\\l''app'")
   assert.equal(selfupdate.sha256Of('sha256:' + 'A'.repeat(64)), 'a'.repeat(64))
   assert.equal(selfupdate.sha256Of('md5:abc'), '')

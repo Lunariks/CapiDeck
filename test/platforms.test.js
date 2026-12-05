@@ -215,6 +215,7 @@ test('LectorXD: subida multi-paso (init → chunks de 4 → finish) con pageUrls
     assert.equal(JSON.parse(fin.pageUrls[0]).length, 5)
     assert.equal(JSON.parse(fin.pageDimensions[0]).length, 5)
   } finally { await srv.close() }
+})
 
 test('LectorXD: envía scheduledFor en init y finish cuando se programa la publicación', async () => {
   lectorxd._setSessionSaver(() => {})
@@ -306,7 +307,6 @@ test('LectorXD: sin scheduledFor no envía el campo (publicación inmediata)', a
     assert.equal(res.id, '636053')
     assert.equal(res.pages, 1)
   } finally { await srv.close() }
-})
 })
 
 test('LectorXD: 403 marca sesión/Cloudflare vencido y _readImageDimensions lee PNG', async () => {

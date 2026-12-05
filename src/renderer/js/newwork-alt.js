@@ -46,10 +46,11 @@ async function openAltWork({ title = '', onCreated = null } = {}) {
   $('#awError').textContent = ''
   if (p === 'lectorxd') {
     awOptions($('#awType'), [{ value: 'manga', label: 'Manga (Japón)' }, { value: 'manhwa', label: 'Manhwa' }, { value: 'manhua', label: 'Manhua' }, { value: 'oneshot', label: 'Oneshot' }], 'manga')
-    awOptions($('#awStatus'), [{ value: 'ongoing', label: 'En Emisión' }, { value: 'completed', label: 'Finalizado' }, { value: 'hiatus', label: 'Hiatus' }], 'ongoing')
+    // Solo los valores confirmados con la web de LectorXD; el resto se cambia allí.
+    awOptions($('#awStatus'), [{ value: 'ongoing', label: 'En Emisión' }], 'ongoing')
     awOptions($('#awDemography'), [{ value: '', label: 'Sin demografía' }, { value: 'shounen', label: 'Shounen' }, { value: 'seinen', label: 'Seinen' }, { value: 'shoujo', label: 'Shoujo' }, { value: 'josei', label: 'Josei' }], '')
-    awOptions($('#awContentRating'), [{ value: 'safe', label: 'Seguro (Todo público)' }, { value: 'suggestive', label: 'Suggestive' }, { value: 'erotica', label: 'Erótica' }], 'safe')
-    awOptions($('#awVisibility'), [{ value: 'public', label: 'Publicar ficha' }, { value: 'draft', label: 'Borrador' }], 'public')
+    awOptions($('#awContentRating'), [{ value: 'safe', label: 'Seguro (Todo público)' }], 'safe')
+    awOptions($('#awVisibility'), [{ value: 'draft', label: 'Borrador' }], 'draft')
     $('#awCoverReq').textContent = 'obligatoria · máx. 5 MB'
     if ($('#awAltTitles')) $('#awAltTitles').value = ''
   } else {
