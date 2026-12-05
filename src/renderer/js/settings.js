@@ -52,6 +52,8 @@ async function relaunchApp() {
 }
 
 function initSettings() {
+  // Para que los textos de progreso digan el formato elegido aunque no se abra Ajustes.
+  window.capi.settings.get().then((res) => { if (res.ok) prefs.conversionFormat = res.data.conversionFormat || 'webp' })
   $('#prefsBtn').addEventListener('click', openPrefs)
   $('#prefsClose').addEventListener('click', closePrefs)
   $('#prefsDone').addEventListener('click', closePrefs)

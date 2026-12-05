@@ -44,9 +44,10 @@ async function batchStart() {
   const unsubscribe = window.capi.upload.onProgress((p) => {
     if (!current) return
     if (p.phase === 'upload') {
-      current.progress = p.doneBytes / p.totalBytes
+      // Proporción y no bytes sueltos: lo que se envía (p. ej. PNG) puede pesar más que los originales.
+      current.progress = p.totalBytes ? Math.min(1, p.doneBytes / p.totalBytes) : 0
       updateRowStatus(current)
-      setProgress(((bytesBefore + p.doneBytes) / totalBytes) * 100, `${label()} · páginas ${p.done}/${p.total}`)
+      setProgress(((bytesBefore + current.progress * sumSize(current.files)) / totalBytes) * 100, `${label()} · páginas ${p.done}/${p.total}`)
     } else if (p.phase === 'create') {
       $('#progressText').textContent = `${label()} · creando capítulo…`
     } else if (p.phase === 'verify') {
@@ -54,7 +55,7 @@ async function batchStart() {
     } else if (p.phase === 'sign') {
       $('#progressText').textContent = `${label()} · preparando subida…`
     } else if (p.phase === 'convert') {
-      $('#progressText').textContent = `${label()} · convirtiendo a WebP ${p.done}/${p.total}…`
+      $('#progressText').textContent = `${label()} · convirtiendo a ${prefs.conversionFormat.toUpperCase()} ${p.done}/${p.total}…`
     } else if (p.phase === 'platform') {
       alsoProgress(p)
     }

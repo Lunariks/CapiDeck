@@ -544,7 +544,7 @@ async function startUpload() {
       setProgress((p.doneBytes / p.totalBytes) * 95, `Subiendo páginas ${p.done}/${p.total} · ${formatBytes(p.doneBytes)} de ${formatBytes(p.totalBytes)}`)
     } else if (p.phase === 'create') setProgress(97, 'Creando capítulo…')
     else if (p.phase === 'verify') setProgress(99, 'Verificando páginas simples…')
-    else if (p.phase === 'convert') $('#progressText').textContent = `Convirtiendo a WebP ${p.done}/${p.total}…`
+    else if (p.phase === 'convert') $('#progressText').textContent = `Convirtiendo a ${prefs.conversionFormat.toUpperCase()} ${p.done}/${p.total}…`
     else if (p.phase === 'platform') alsoProgress(p)
     else if (p.phase === 'done') setProgress(100, 'Listo')
   })
