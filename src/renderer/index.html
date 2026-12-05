@@ -702,7 +702,7 @@
 
   <!-- ===== Modal: ajustes ===== -->
   <!-- Cuenta de Mangation -->
-  <div class="modal" id="accountModal" hidden>
+  <div class="modal" id="prefsModal" hidden>
     <div class="modal-card account-card" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
       <div class="modal-head">
         <div class="modal-icon platform-mark" id="accountMark" aria-hidden="true"></div>
@@ -740,6 +740,8 @@
         <span class="spacer"></span>
         <button type="button" class="btn ghost" id="accountCancel">Cerrar</button>
         <button type="button" class="btn primary" id="accountSave">Iniciar sesi√≥n</button>
+        <button type="button" class="btn ghost" id="prefsClose">Cerrar</button>
+        <button type="button" class="btn primary" id="prefsDone">Listo</button>
       </div>
     </div>
   </div>
@@ -754,10 +756,10 @@
           <p class="muted" id="altWorkSub"></p>
         </div>
       </div>
-      <!-- Search container: men˙ desplegable estilo LectorXD oficial -->
+      <!-- Search container: menÔøΩ desplegable estilo LectorXD oficial -->
       <div id="altSearchContainer" class="alt-search-card" style="margin-bottom: 1rem; position: relative; display: none;" data-platform="lectorxd">
         <div style="display: flex; gap: 0.5rem; align-items: center;">
-          <input type="text" id="altSearchQuery" placeholder="Buscar obra existente en LectorXD para vincularÖ" autocomplete="off" spellcheck="false" style="flex: 1; padding: 0.6rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); color: var(--text);" />
+          <input type="text" id="altSearchQuery" placeholder="Buscar obra existente en LectorXD para vincularÔøΩ" autocomplete="off" spellcheck="false" style="flex: 1; padding: 0.6rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); color: var(--text);" />
           <button id="altSearchBtn" class="btn small" style="padding: 0.6rem 1rem; background: var(--accent); color: var(--on-accent); border: none; border-radius: 12px; cursor: pointer; white-space: nowrap; font-weight: 500;">Buscar</button>
         </div>
         <div id="altSearchResults" class="alt-search-results" style="position: absolute; top: 100%; left: 0; right: 0; z-index: 100; margin-top: 4px; max-height: 260px; overflow-y: auto; display: none; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); padding: 0.4rem; box-shadow: 0 8px 24px rgba(0,0,0,0.4);"></div>

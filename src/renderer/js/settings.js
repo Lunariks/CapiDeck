@@ -5,10 +5,11 @@
    La aceleración gráfica se aplica al reiniciar: Electron solo
    deja cambiarla al arrancar.
    ========================================================= */
-const prefs = { gpu: true, gpuActive: true }
+const prefs = { gpu: true, gpuActive: true, conversionFormat: 'webp' }
 
 function renderPrefs() {
   $('#prefGpu').checked = prefs.gpu
+  $('#prefConversionFormat').value = prefs.conversionFormat
   const pending = prefs.gpu !== prefs.gpuActive
   $('#prefGpuState').className = `hint${pending ? ' warn' : ''}`
   $('#prefGpuState').textContent = pending

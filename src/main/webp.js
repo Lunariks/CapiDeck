@@ -18,7 +18,14 @@ const { prepareCache, cancelled } = require('./util')
 const diagnostics = require('./diagnostics')
 
 const QUALITY = 0.9
+/** Formato de conversión por defecto: 'webp' o 'png' */
+const DEFAULT_CONVERSION_FORMAT = 'webp'
 const THREADS = Math.max(1, Math.min(3, os.cpus().length - 1))
+
+/** IPC handler for conversion format setting */
+ipcMain.handle('webp:getConversionFormat', async () => {
+  return { ok: true, data: store.get('conversionFormat') || 'webp' }
+})
 const IDLE_MS = 60e3
 const JOB_TIMEOUT_MS = 90e3
 const PROFILE = 'v1' // cambia si cambian los ajustes, para no reutilizar conversiones viejas
@@ -121,19 +128,24 @@ async function toWebp(f, opts = {}, signal) {
   if (f.type === 'image/webp') return { ...original, converted: false, original, smaller: true }
   const key = cacheKey(f, opts)
   if (inFlight.has(key)) return inFlight.get(key)
+  
+  // Obtener el formato de conversión preferido
+  const formatRes = await window.capi.settings.getConversionFormat ? await window.capi.settings.getConversionFormat() : { ok: true, data: store.get('conversionFormat') || 'webp' }
+  const format = formatRes.ok ? formatRes.data : 'webp'
+  
   const job = (async () => {
-    const out = path.join(await dir(), `${key}.webp`)
-    const hit = await fs.stat(out).catch(() => null)
+    const outPath = path.join(await dir(), `${key}.${format === 'png' ? 'png' : 'webp'}`)
+    const hit = await fs.stat(outPath).catch(() => null)
     if (hit?.size > 0) {
-      fs.utimes(out, new Date(), new Date()).catch(() => {}) // que la limpieza no la borre mientras se usa
-      return { path: out, name: webpName(f.name), type: 'image/webp', size: hit.size, converted: true, original, smaller: hit.size < f.size }
+      fs.utimes(outPath, new Date(), new Date()).catch(() => {}) // que la limpieza no la borre mientras se usa
+      return { path: outPath, name: f.name.replace(/\\.[^.]+$/, '') + '.' + format, type: 'image/' + format, size: hit.size, converted: true, original, smaller: hit.size < f.size }
     }
     const res = await encode(await fs.readFile(f.path), f.type, opts, signal)
-    const tmp = `${out}.${process.pid}.tmp`
+    const tmp = `${outPath}.${process.pid}.tmp`
     await fs.writeFile(tmp, res.bytes)
-    await fs.rename(tmp, out)
+    await fs.rename(tmp, outPath)
     if (res.resized) diagnostics.info('webp', `${f.name}: ${res.srcWidth}×${res.srcHeight} px pasa del máximo de WebP; se redujo a ${res.width}×${res.height}.`)
-    return { path: out, name: webpName(f.name), type: 'image/webp', size: res.bytes.length, converted: true, original, smaller: res.bytes.length < f.size }
+    return { path: outPath, name: f.name.replace(/\\.[^.]+$/, '') + '.' + format, type: 'image/' + format, size: res.bytes.length, converted: true, original, smaller: res.bytes.length < f.size }
   })()
   inFlight.set(key, job)
   try {

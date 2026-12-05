@@ -15,8 +15,16 @@ self.onmessage = async ({ data: job }) => {
     const ctx = canvas.getContext('2d', { alpha: job.type !== 'image/jpeg' })
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(bitmap, 0, 0, w, h)
-    const blob = await canvas.convertToBlob({ type: 'image/webp', quality: job.quality })
-    if (blob.type !== 'image/webp') throw new Error('Este equipo no pudo codificar WebP.')
+    // Determinar el formato de salida
+    const format = job.conversionFormat || 'webp'
+    let blob
+    if (format === 'png') {
+      blob = await canvas.convertToBlob({ type: 'image/png', quality: job.quality })
+      if (blob.type !== 'image/png') throw new Error('Este equipo no pudo codificar PNG.')
+    } else {
+      blob = await canvas.convertToBlob({ type: 'image/webp', quality: job.quality })
+      if (blob.type !== 'image/webp') throw new Error('Este equipo no pudo codificar WebP.')
+    }
     const out = await blob.arrayBuffer()
     canvas.width = canvas.height = 0
     self.postMessage({ id: job.id, ok: true, bytes: out, width: w, height: h, resized: scale < 1, srcWidth: bitmap.width, srcHeight: bitmap.height }, [out])

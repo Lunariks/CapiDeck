@@ -21,7 +21,9 @@ function next(w) {
   const job = queue.shift()
   if (!job) { idle.push(w); return }
   const buf = job.bytes.buffer.byteLength === job.bytes.byteLength ? job.bytes.buffer : job.bytes.slice().buffer
-  w.postMessage({ ...job, bytes: buf }, [buf])
+  // Incluir el formato de conversión en el job
+  const jobWithFormat = { ...job, conversionFormat: prefs.conversionFormat }
+  w.postMessage({ ...jobWithFormat, bytes: buf }, [buf])
 }
 
 window.converter.onJob((job) => {
