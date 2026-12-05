@@ -702,7 +702,7 @@
 
   <!-- ===== Modal: ajustes ===== -->
   <!-- Cuenta de Mangation -->
-  <div class="modal" id="prefsModal" hidden>
+  <div class="modal" id="accountModal" hidden>
     <div class="modal-card account-card" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
       <div class="modal-head">
         <div class="modal-icon platform-mark" id="accountMark" aria-hidden="true"></div>
@@ -740,8 +740,7 @@
         <span class="spacer"></span>
         <button type="button" class="btn ghost" id="accountCancel">Cerrar</button>
         <button type="button" class="btn primary" id="accountSave">Iniciar sesión</button>
-        <button type="button" class="btn ghost" id="prefsClose">Cerrar</button>
-        <button type="button" class="btn primary" id="prefsDone">Listo</button>
+        
       </div>
     </div>
   </div>
@@ -837,6 +836,16 @@
         <label class="switch"><input type="checkbox" id="prefGpu" /><span></span></label>
       </div>
       <p class="hint" id="prefGpuState"></p>
+      <div class="option">
+        <div class="option-text">
+          <span class="option-title">Formato de conversión</span>
+          <span class="option-desc">Formato de las páginas convertidas</span>
+        </div>
+        <select id="prefConversionFormat">
+          <option value="webp">WebP</option>
+          <option value="png">PNG</option>
+        </select>
+      </div>
       <div class="divider"></div>
       <div class="option">
         <div class="option-text">

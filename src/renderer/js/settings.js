@@ -23,6 +23,7 @@ async function openPrefs() {
   if (!res.ok) return toast('error', 'No se pudieron leer los ajustes', res.error.message)
   prefs.gpu = res.data.hardwareAcceleration
   prefs.gpuActive = res.data.gpu
+  prefs.conversionFormat = res.data.conversionFormat || 'webp'
   // La versión instalada: sirve para reportar fallas.
   if (res.data.version) $('#prefsNewsDesc').textContent = `Qué trae la versión que tienes instalada: ${res.data.version}.`
   renderPrefs()
@@ -50,5 +51,14 @@ function initSettings() {
   $('#prefGpu').addEventListener('change', (e) => setGpu(e.target.checked))
   $('#prefsRelaunch').addEventListener('click', relaunchApp)
   $('#prefsNews').addEventListener('click', () => { closePrefs(); window.capi.settings.openWhatsNew() })
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#prefsModal').hidden) closePrefs() })
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#prefsModal').hidden) closePrefs() }
+  // Formato de conversión
+  const conversionFormatInput = $('#prefConversionFormat')
+  if (conversionFormatInput) {
+    conversionFormatInput.addEventListener('change', (e) => {
+      try {
+        window.capi.settings.setConversionFormat(e.target.value)
+      } catch (_) {}
+    })
+  }
 }
