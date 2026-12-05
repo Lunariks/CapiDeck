@@ -22,8 +22,10 @@ const LOCAL_NOTES = {
     publishedAt: '2026-12-05T00:00:00Z',
     body: [
       '### Avisos en Discord',
-      '- **Webhook de Discord:** pega la URL en Ajustes y recibe un aviso cuando un capítulo se suba o quede programado en Capibara, Mangation o LectorXD.',
-      '- **Botón «Probar webhook»** para comprobar la configuración.',
+      '- **Aviso con tu diseño:** nombre, avatar, color, pie y rol del scan, con portada y enlaces (Ajustes → Discord).',
+      '- **Un solo aviso por obra** al subir varios capítulos, y con todas las plataformas juntas.',
+      '- **Programados:** el aviso sale a la hora de publicación si CapiDeck está abierto; se puede enviar o cancelar en Ajustes.',
+      '- **Nota corta** y casilla «Anunciar en Discord» en cada subida.',
       '- Si Discord falla, la subida del capítulo sigue con normalidad.',
     ].join('\n'),
   },

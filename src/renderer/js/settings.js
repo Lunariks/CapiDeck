@@ -26,9 +26,12 @@ async function openPrefs() {
   prefs.gpuActive = res.data.gpu
   prefs.conversionFormat = res.data.conversionFormat || 'webp'
   prefs.discordWebhookUrl = res.data.discordWebhookUrl || ''
+  fillDiscordStyle(res.data.discordStyle || {})
+  renderDiscordPending()
   // La versión instalada: sirve para reportar fallas.
   if (res.data.version) $('#prefsNewsDesc').textContent = `Qué trae la versión que tienes instalada: ${res.data.version}.`
   renderPrefs()
+  $('#prefDiscordWebhook').type = 'password'
   $('#prefsModal').hidden = false
 }
 
@@ -64,12 +67,7 @@ function initSettings() {
   $('#prefsNews').addEventListener('click', () => { closePrefs(); window.capi.settings.openWhatsNew() })
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#prefsModal').hidden) closePrefs() })
   $('#prefConversionFormat').addEventListener('change', (e) => setConversionFormat(e.target.value))
-  $('#prefDiscordWebhook').addEventListener('input', (e) => {
-    prefs.discordWebhookUrl = e.target.value.trim()
-    window.capi.settings.setDiscordWebhookUrl(prefs.discordWebhookUrl)
-      .then(res => { if (!res.ok) toast('error', 'No se pudo guardar el webhook', res.error.message) }
-    )
-  })
+  initDiscord()
 
   $('#testDiscordWebhookBtn').addEventListener('click', async () => {
     const webhookUrl = $('#prefDiscordWebhook').value.trim()

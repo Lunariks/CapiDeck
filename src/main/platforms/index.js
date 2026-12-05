@@ -17,9 +17,7 @@ const lectorxd = require('./lectorxd')
 const webp = () => require('../webp')
 const { describeFile } = require('../files')
 const diagnostics = require('../diagnostics')
-const discord = require('../discord')
-// El almacén usa Electron: se carga solo al subir.
-const webhookUrl = () => require('../store').get('discordWebhookUrl')
+const announce = require('../announce')
 
 const IDS = ['capibara', 'mangation', 'lectorxd']
 const LABELS = { capibara: 'Capibara', mangation: 'Mangation', lectorxd: 'LectorXD' }
@@ -210,14 +208,17 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
     return conversion
   }
 
-  // Sin «await»: el aviso no retrasa la subida.
-  const notify = (platform, data) => {
+  // Se anota lo subido; el aviso sale al terminar la tanda (announce.flush).
+  const targetOf = Object.fromEntries(targets.map((t) => [t.platform, t.workId]))
+  const notify = (platform) => {
+    if (!payload.announce) return
     try {
-      discord.notifyChapter(webhookUrl(), {
-        workTitle: payload.workTitle, chapter, platform: LABELS[platform], url: data?.url, scheduled: Boolean(chapter.publishAt),
+      announce.record({
+        platform, workId: targetOf[platform], workTitle: payload.workTitle, note: payload.note,
+        number: chapter.number, extra: Boolean(chapter.extra), publishAt: chapter.publishAt || null,
       })
     } catch (err) {
-      diagnostics.warn('webhook', `No se pudo avisar a Discord: ${err.message}`)
+      diagnostics.warn('webhook', `No se pudo anotar el aviso: ${err.message}`)
     }
   }
 
@@ -229,7 +230,7 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
       // Capibara usa ids numéricos; un joint llega como «joint:<id>».
       const workId = joints.isJointId(t.workId) ? t.workId : Number(t.workId)
       const data = await capibaraUpload.uploadChapter(key(), { workId, chapter, files: entries }, { signal, onProgress: report })
-      notify(platform, data)
+      notify(platform)
       return data
     }
     if (chapter.extra) {
@@ -251,7 +252,7 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
       const data = await mod.uploadChapter(session, { user, workId: String(t.workId), chapter: chapterFor(platform, chapter), files, signal, onProgress: report })
       markUploaded(platform, t.workId, chapter.number)
       diagnostics.info(platform, `${label} → obra ${t.workId}: subido (id ${data.id}).`)
-      notify(platform, data)
+      notify(platform)
       return data
     })
   }

@@ -82,6 +82,7 @@ async function batchStart() {
     const res = !targets ? { ok: true, data: { skipped: true } } : await window.capi.upload.start({
       ...targets,
       workTitle: work.title,
+      ...discordPayload(),
       files: it.files.map((f) => ({ path: f.path, single: Boolean(f.single) })),
       chapter: {
         number: it.number,
@@ -153,6 +154,7 @@ async function batchStart() {
   unsubscribe()
   current = null
   setUploadingUI(false)
+  announceDiscord()
   // Se olvidan las páginas ya subidas de todo lo que quedó resuelto: solo se guardan las de los
   // capítulos que siguen en la cola (fallidos o cancelados), para reintentarlos sin volver a subirlas.
   window.capi.upload.keepOnly(queue.filter((i) => i.status !== 'done').flatMap((i) => i.files.map((f) => f.path)))

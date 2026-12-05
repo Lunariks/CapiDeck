@@ -1,48 +1,96 @@
 /**
- * Avisos a Discord por webhook al subir un capítulo. Un fallo aquí nunca afecta a la subida.
+ * Mensajes de Discord por webhook: diseño del aviso y envío.
  * La URL del webhook es secreta (quien la tenga puede publicar en el canal): no se registra.
  */
-const diagnostics = require('./diagnostics')
-
 const WEBHOOK = /^https:\/\/((ptb|canary)\.)?discord(app)?\.com\/api\/(v\d+\/)?webhooks\/\d+\/[\w-]+(\?.*)?$/
 const TIMEOUT_MS = 10e3
+const DEFAULTS = { name: '', avatar: '', roleId: '', color: '#ff00ff', footer: '¡No olvides dejar tu reacción!' }
 
 const cut = (text, max) => String(text).slice(0, max)
+const isHttps = (url) => /^https:\/\/\S+$/.test(url || '')
 
-async function send(url, embed) {
+/** Estilo guardado, solo con valores que Discord acepta. */
+function style(saved = {}) {
+  const text = (key, max) => cut(saved[key] ?? DEFAULTS[key], max).trim()
+  return {
+    name: text('name', 80),
+    avatar: isHttps(saved.avatar) ? saved.avatar.trim() : '',
+    roleId: /^\d{5,25}$/.test(String(saved.roleId || '').trim()) ? String(saved.roleId).trim() : '',
+    color: /^#[0-9a-f]{6}$/i.test(saved.color || '') ? saved.color : DEFAULTS.color,
+    footer: text('footer', 200),
+  }
+}
+
+/** [3,4,5] → «3 al 5»; [3,4,7] → «3, 4 y 7». */
+function joinNumbers(numbers) {
+  const list = [...new Set(numbers.map(Number))].sort((a, b) => a - b)
+  if (list.length > 2 && list.every((n, i) => !i || n === list[i - 1] + 1)) return `${list[0]} al ${list.at(-1)}`
+  return list.length > 1 ? `${list.slice(0, -1).join(', ')} y ${list.at(-1)}` : String(list[0] ?? '')
+}
+
+function chapterLabel(chapters) {
+  const normal = chapters.filter((c) => !c.extra).map((c) => c.number)
+  const extra = chapters.filter((c) => c.extra).map((c) => c.number)
+  return {
+    short: [normal.length && `Cap. ${joinNumbers(normal)}`, extra.length && `Extra ${joinNumbers(extra)}`].filter(Boolean).join(' + '),
+    note: normal.length + extra.length === 1
+      ? `Nuevo ${extra.length ? 'extra' : 'cap'} ${normal[0] ?? extra[0]}!!!`
+      : `Nuevos ${normal.length ? 'caps' : 'extras'} ${joinNumbers(normal.length ? normal : extra)}!!!`,
+  }
+}
+
+/**
+ * data: { workTitle, chapters: [{number, extra}], links: [{name, url}], cover, format, status, note }
+ * ping: false en la prueba, para no mencionar a nadie.
+ */
+function buildMessage(data, saved, { ping = true } = {}) {
+  const s = style(saved)
+  const label = chapterLabel(data.chapters)
+  const avatar = s.avatar || undefined
+  const links = data.links.map((l) => (isHttps(l.url) ? `[${l.name}](${l.url.replace(/\)/g, '%29')})` : l.name)).join(' • ')
+  const note = cut(data.note?.trim() || label.note, 500).replace(/\n+/g, ' ')
+  const field = (name, value) => value && { name, value: `\`${cut(value, 1000)}\``, inline: true }
+  const many = data.chapters.length > 1
+  const headline = many ? '¡Nuevos capítulos publicados!' : '¡Nuevo capítulo publicado!'
+  const role = ping && s.roleId
+  return {
+    ...(s.name ? { username: s.name } : {}),
+    ...(avatar ? { avatar_url: avatar } : {}),
+    content: `📢 ${role ? `<@&${s.roleId}> ` : ''}**${headline}**`,
+    // Solo puede mencionar al rol configurado: nunca @everyone desde un título o una nota.
+    allowed_mentions: { parse: [], roles: role ? [s.roleId] : [] },
+    embeds: [{
+      ...(s.name ? { author: { name: cut(`${s.name.toUpperCase()} • ACTUALIZACIÓN`, 256), icon_url: avatar } } : {}),
+      title: cut(data.workTitle || 'Obra sin título', 256),
+      description: `> *${note}*\n\n🔗 **Léelo en tu plataforma favorita:**\n👉 ${links}`,
+      color: parseInt(s.color.slice(1), 16),
+      ...(avatar ? { thumbnail: { url: avatar } } : {}),
+      fields: [field(many ? '📄 Capítulos' : '📄 Capítulo', label.short), field('📚 Formato', data.format), field('🌐 Estado', data.status)].filter(Boolean),
+      ...(isHttps(data.cover) ? { image: { url: data.cover } } : {}),
+      ...(s.name || s.footer ? { footer: { text: [s.name, s.footer].filter(Boolean).join(' • '), icon_url: avatar } } : {}),
+    }],
+  }
+}
+
+async function send(url, message) {
   if (!WEBHOOK.test(String(url || ''))) throw new Error('La URL no es un webhook de Discord válido.')
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    // Sin menciones: un título con «@everyone» no debe avisar a todo el servidor.
-    body: JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] } }),
+    body: JSON.stringify(message),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
   if (!res.ok) throw new Error(`Discord respondió ${res.status}: ${cut(await res.text().catch(() => ''), 200)}`)
 }
 
-function chapterEmbed({ workTitle, chapter, platform, url, scheduled }) {
-  const number = `${chapter.extra ? 'Extra' : 'Capítulo'} ${chapter.number}`
-  return {
-    title: scheduled ? '🗓️ Capítulo programado' : '📖 Nuevo capítulo subido',
-    description: cut(`${workTitle || 'Obra sin título'} — ${number}`, 2000),
-    fields: [{ name: 'Plataforma', value: platform, inline: true }],
-    timestamp: new Date().toISOString(),
-    ...(/^https?:\/\//.test(url || '') ? { url } : {}),
-  }
-}
+/** Ejemplo con el diseño real, sin mencionar al rol. */
+const sendTest = (url, saved) => send(url, buildMessage({
+  workTitle: 'Prueba de CapiDeck',
+  chapters: [{ number: 1 }],
+  links: [{ name: 'LectorXD', url: 'https://lectorxd.com' }, { name: 'CapibaraTraductor', url: 'https://capibaratraductor.com' }],
+  format: 'Manga',
+  status: 'En emisión',
+  note: 'Así se verán tus avisos.',
+}, saved, { ping: false }))
 
-/** Avisa sin lanzar errores ni hacer esperar a quien sube. */
-function notifyChapter(webhookUrl, data) {
-  if (!webhookUrl) return Promise.resolve()
-  return send(webhookUrl, chapterEmbed(data))
-    .catch((err) => diagnostics.warn('webhook', `No se pudo avisar a Discord: ${err.message}`))
-}
-
-const sendTest = (url) => send(url, {
-  title: '✅ Prueba de CapiDeck',
-  description: 'El webhook está bien configurado.',
-  timestamp: new Date().toISOString(),
-})
-
-module.exports = { notifyChapter, sendTest, chapterEmbed }
+module.exports = { WEBHOOK, style, joinNumbers, buildMessage, send, sendTest }

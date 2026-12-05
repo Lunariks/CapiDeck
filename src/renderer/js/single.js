@@ -552,6 +552,7 @@ async function startUpload() {
   const res = await window.capi.upload.start({
     ...targets,
     workTitle: work.title,
+    ...discordPayload(),
     files: state.files.map((f) => ({ path: f.path, single: Boolean(f.single) })),
     chapter: {
       number: form.number,
@@ -565,6 +566,7 @@ async function startUpload() {
   })
   unsubscribe()
   setUploadingUI(false)
+  announceDiscord()
 
   if (!res.ok && res.error.results) okPlatforms(res.error.results).forEach((p) => single.doneOn.add(p))
   if (!res.ok) {

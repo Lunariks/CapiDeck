@@ -25,6 +25,7 @@ function register() {
     version: app.getVersion(),
     conversionFormat: store.get('conversionFormat') === 'png' ? 'png' : 'webp',
     discordWebhookUrl: store.get('discordWebhookUrl') || '',
+    discordStyle: discord.style(store.get('discordStyle')),
   }))
   handle('settings:setHardwareAcceleration', async (on) => {
     store.set('hardwareAcceleration', Boolean(on))
@@ -41,8 +42,12 @@ function register() {
     return true
   })
 
+  handle('settings:setDiscordStyle', async (style) => {
+    store.set('discordStyle', discord.style(style || {}))
+    return true
+  })
   handle('system:testDiscordWebhook', async (url) => {
-    await discord.sendTest(url)
+    await discord.sendTest(url, store.get('discordStyle'))
     return true
   })
   // Reinicia la app (p. ej. para aplicar la aceleración gráfica), nunca a mitad de un trabajo.

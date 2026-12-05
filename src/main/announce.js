@@ -1,0 +1,143 @@
+/**
+ * Avisos de capítulos en Discord:
+ *   - record(): anota cada capítulo subido (por plataforma);
+ *   - flush(): al terminar la tanda, junta un aviso por obra y fecha, y lo envía o lo programa;
+ *   - tick(): envía los programados a su hora (solo con la app abierta). Los atrasados no se envían
+ *     solos: se decide en Ajustes, para no mencionar al rol horas tarde sin saberlo.
+ * Un fallo aquí nunca afecta a la subida.
+ */
+const crypto = require('node:crypto')
+const discord = require('./discord')
+const diagnostics = require('./diagnostics')
+
+const KEY = 'announcements'
+const LATE_MS = 10 * 60e3
+const TICK_MS = 30e3
+const NAMES = { capibara: 'CapibaraTraductor', lectorxd: 'LectorXD', mangation: 'Mangation' }
+const FORMATS = { manga: 'Manga', manhwa: 'Manhwa', manhua: 'Manhua', oneshot: 'Oneshot' }
+const STATUSES = { ongoing: 'En emisión', en_emision: 'En emisión', completed: 'Finalizado', finalizado: 'Finalizado', hiatus: 'En pausa' }
+
+// El almacén usa Electron: se carga solo cuando hace falta (y las pruebas pueden sustituirlo).
+let deps = null
+const store = () => deps?.store || require('./store')
+const setDeps = (d) => { deps = d }
+
+let uploaded = []
+const queue = () => store().get(KEY) || []
+const save = (list) => store().set(KEY, list)
+
+function record(entry) {
+  if (store().get('discordWebhookUrl')) uploaded.push(entry)
+}
+
+/** Un aviso por obra y hora de publicación. */
+function group(entries, now = Date.now()) {
+  const groups = new Map()
+  for (const e of entries) {
+    const at = Date.parse(e.publishAt || '')
+    const sendAt = at > now ? at : null
+    const key = `${e.workTitle}|${sendAt || ''}`
+    if (!groups.has(key)) groups.set(key, { workTitle: e.workTitle, sendAt, note: e.note || '', entries: [] })
+    groups.get(key).entries.push(e)
+  }
+  return [...groups.values()]
+}
+
+/** Enlace al capítulo (si es uno) o a la obra (si son varios). Sin datos suficientes, solo el nombre. */
+function linkFor(platform, work, numbers, ctx) {
+  const one = numbers.length === 1 ? numbers[0] : null
+  const slug = work?.slug && !/^\d+$/.test(work.slug) ? encodeURIComponent(work.slug) : null
+  if (platform === 'capibara') {
+    const base = work?.joint ? work.url : slug && ctx.scan ? `https://capibaratraductor.com/${ctx.scan}/manga/${slug}` : null
+    return base ? `${base}${one != null ? `/chapters/${one}` : ''}` : ''
+  }
+  if (platform === 'lectorxd' && slug) {
+    return `https://lectorxd.com/manga/${slug}${one != null ? `/leer/${one}${ctx.group ? `?g=${ctx.group}` : ''}` : ''}`
+  }
+  return ''
+}
+
+/** Junta portada, enlaces y datos de la obra. `lookup(platform, workId)` → { work, scan, group }. */
+async function compose(item, lookup) {
+  const chapters = [...new Map(item.entries.map((e) => [`${e.extra ? 'x' : ''}${Number(e.number)}`, { number: Number(e.number), extra: Boolean(e.extra) }])).values()]
+  const links = []
+  const data = { workTitle: item.workTitle, note: item.note, chapters, links, cover: '', format: '', status: '' }
+  for (const platform of Object.keys(NAMES)) {
+    const own = item.entries.filter((e) => e.platform === platform)
+    if (!own.length) continue
+    const ctx = await lookup(platform, own[0].workId).catch(() => ({}))
+    const numbers = own.filter((e) => !e.extra).map((e) => Number(e.number))
+    // Si en esta plataforma no quedaron todos, el enlace dice cuáles.
+    const partial = own.length < chapters.length && numbers.length ? ` (Cap. ${discord.joinNumbers(numbers)})` : ''
+    links.push({ name: NAMES[platform] + partial, url: linkFor(platform, ctx.work, own.some((e) => e.extra) ? [] : numbers, ctx) })
+    data.cover ||= /^https:/.test(ctx.work?.coverUrl || '') ? ctx.work.coverUrl : ''
+    data.format ||= FORMATS[String(ctx.work?.type || '').toLowerCase()] || ''
+    data.status ||= STATUSES[String(ctx.work?.status || '').toLowerCase()] || ''
+  }
+  return data
+}
+
+async function deliver(data) {
+  await discord.send(store().get('discordWebhookUrl'), discord.buildMessage(data, store().get('discordStyle')))
+}
+
+/** Al terminar la subida: envía o programa lo anotado. */
+async function flush(lookup) {
+  const entries = uploaded
+  uploaded = []
+  const result = { sent: 0, scheduled: 0, failed: 0 }
+  for (const item of group(entries)) {
+    const pending = { id: crypto.randomUUID(), sendAt: item.sendAt || Date.now(), data: null }
+    try {
+      pending.data = await compose(item, lookup)
+      if (item.sendAt) {
+        save([...queue(), pending])
+        result.scheduled++
+      } else {
+        await deliver(pending.data)
+        result.sent++
+      }
+    } catch (err) {
+      diagnostics.warn('webhook', `No se pudo avisar de «${item.workTitle}»: ${err.message}`)
+      if (pending.data) save([...queue(), { ...pending, error: err.message }])
+      result.failed++
+    }
+  }
+  return result
+}
+
+const isLate = (a, now = Date.now()) => Boolean(a.error) || now - a.sendAt > LATE_MS
+
+const list = () => queue().map((a) => ({
+  id: a.id, sendAt: a.sendAt, workTitle: a.data.workTitle, chapters: discord.joinNumbers(a.data.chapters.map((c) => c.number)),
+  late: isLate(a), error: a.error || '',
+})).sort((a, b) => a.sendAt - b.sendAt)
+
+const cancel = (id) => save(queue().filter((a) => a.id !== id))
+
+/** Se quita de la lista antes de enviar (no se manda dos veces); si falla, vuelve con el error. */
+async function sendNow(id) {
+  const item = queue().find((a) => a.id === id)
+  if (!item) return
+  cancel(id)
+  try {
+    await deliver(item.data)
+  } catch (err) {
+    save([...queue(), { ...item, error: err.message }])
+    throw err
+  }
+}
+
+async function tick(now = Date.now()) {
+  for (const a of queue()) {
+    if (a.sendAt > now || isLate(a, now)) continue
+    await sendNow(a.id).catch((err) => diagnostics.warn('webhook', `No se pudo enviar el aviso programado: ${err.message}`))
+  }
+}
+
+function start() {
+  setInterval(() => tick(), TICK_MS).unref?.()
+  tick()
+}
+
+module.exports = { record, flush, list, cancel, sendNow, tick, start, group, compose, setDeps }

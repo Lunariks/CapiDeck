@@ -15,6 +15,13 @@ contextBridge.exposeInMainWorld('capi', {
     onThemeChanged: (cb) => ipcRenderer.on('theme:changed', (_e, t) => cb(t)),
     // Webhook de Discord
     setDiscordWebhookUrl: (url) => invoke('settings:setDiscordWebhookUrl', url),
+    setDiscordStyle: (style) => invoke('settings:setDiscordStyle', style),
+  },
+  discord: {
+    flush: () => invoke('discord:flush'),
+    pending: () => invoke('discord:pending'),
+    cancel: (id) => invoke('discord:cancel', id),
+    sendNow: (id) => invoke('discord:sendNow', id),
   },
   // Scans registrados: la interfaz nunca recibe las claves, solo sus datos públicos.
   profiles: {

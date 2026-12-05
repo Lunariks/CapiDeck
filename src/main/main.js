@@ -53,6 +53,7 @@ function openMainWindow() {
 }
 
 app.whenReady().then(async () => {
+  require('./announce').start()
   const userData = app.getPath('userData')
   psd.init(userData).catch(() => {})
   archives.init(userData).catch(() => {})

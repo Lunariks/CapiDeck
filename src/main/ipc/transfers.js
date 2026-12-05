@@ -6,6 +6,7 @@
 const path = require('node:path')
 const { app, dialog, shell } = require('electron')
 const store = require('../store')
+const announce = require('../announce')
 const importer = require('../importer')
 const mainWindow = require('../window')
 const { keepOnly } = require('../upload')
@@ -26,9 +27,19 @@ function registerUpload() {
     const main = { platform: platforms.isId(payload.platform) ? payload.platform : 'capibara', workId: payload.workId }
     const also = (Array.isArray(payload.also) ? payload.also : []).filter((t) => platforms.isId(t?.platform) && t.platform !== main.platform && t.workId != null)
     return tasks.upload.run((signal) => platforms.upload(
-      { chapter: payload.chapter, files: payload.files, targets: [main, ...also], workTitle: String(payload.workTitle || '') },
+      { chapter: payload.chapter, files: payload.files, targets: [main, ...also], workTitle: String(payload.workTitle || ''), announce: Boolean(payload.announce), note: String(payload.note || '') },
       { key: requireKey, signal, onProgress: (p) => mainWindow.send('upload:progress', p) }))
   })
+  // Al terminar una tanda se envían (o programan) los avisos de Discord.
+  handle('discord:flush', () => announce.flush(async (platform, workId) => {
+    const work = (await platforms.works(platform, requireKey)).find((w) => String(w.id) === String(workId))
+    if (platform === 'capibara') return { work, scan: store.getProfile(store.get('activeScanId'))?.slug }
+    const user = platform === 'lectorxd' ? platforms.sessions().lectorxd?.user : null
+    return { work, group: user?.groups?.find((g) => g.slug === user.activeGroup)?.id }
+  }))
+  handle('discord:pending', () => announce.list())
+  handle('discord:cancel', (id) => announce.cancel(String(id)))
+  handle('discord:sendNow', (id) => announce.sendNow(String(id)))
   handle('chapter:cancel', async () => tasks.upload.cancel())
   // Al terminar una tanda: se olvidan las claves subidas salvo las de estos archivos (capítulos por reintentar).
   handle('upload:keepOnly', async (paths) => keepOnly(Array.isArray(paths) ? paths : []))

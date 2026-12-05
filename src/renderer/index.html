@@ -270,6 +270,19 @@
           <label class="switch"><input type="checkbox" id="notifyToggle" checked /><span></span></label>
         </div>
 
+        <div class="divider"></div>
+        <div class="option">
+          <div class="option-text">
+            <span class="option-title">Anunciar en Discord</span>
+            <span class="option-desc">Con tu webhook (Ajustes → Discord). Al subir 2 o más, sale un solo aviso por obra.</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="discordToggle" checked /><span></span></label>
+        </div>
+        <label class="field">
+          <input type="text" id="discordNote" maxlength="500" placeholder="Nota corta (opcional): Nuevo cap X!!!" />
+          <span class="hint warn" id="discordScheduleHint" hidden></span>
+        </label>
+
         <div class="divider" data-cap="announce"></div>
 
         <label class="field" data-cap="announce">
@@ -846,16 +859,28 @@
           <option value="png">PNG</option>
         </select>
       </div>
-      <div class="option">
-        <div class="option-text">
-          <span class="option-title">Webhook de Discord</span>
-          <span class="option-desc">URL del webhook para notificaciones de capítulos subidos.</span>
-        </div>
+      <div class="divider"></div>
+      <div class="discord-prefs">
+        <span class="option-title">Discord</span>
         <label class="field">
-          <input type="text" id="prefDiscordWebhook" placeholder="https://discord.com/api/webhooks/..." />
-          <span class="hint">Deja vacío para desactivar notificaciones.</span>
+          <span class="label">URL del webhook</span>
+          <div class="discord-row">
+            <input type="password" id="prefDiscordWebhook" placeholder="https://discord.com/api/webhooks/..." autocomplete="off" />
+            <button type="button" class="btn secondary small" id="showDiscordWebhookBtn">Ver</button>
+          </div>
+          <span class="hint">Es secreta: no la compartas. Déjala vacía para desactivar los avisos.</span>
         </label>
-        <button type="button" class="btn secondary small" id="testDiscordWebhookBtn" title="Probar webhook">Probar webhook</button>
+        <div class="discord-grid">
+          <label class="field"><span class="label">Nombre del scan</span><input type="text" id="prefDiscordName" maxlength="80" /></label>
+          <label class="field"><span class="label">Avatar (URL https)</span><input type="text" id="prefDiscordAvatar" placeholder="https://..." /></label>
+          <label class="field"><span class="label">ID del rol a mencionar</span><input type="text" id="prefDiscordRole" inputmode="numeric" placeholder="Opcional" /></label>
+          <label class="field"><span class="label">Color del borde</span><input type="color" id="prefDiscordColor" /></label>
+        </div>
+        <label class="field"><span class="label">Texto del pie</span><input type="text" id="prefDiscordFooter" maxlength="200" /></label>
+        <button type="button" class="btn secondary small" id="testDiscordWebhookBtn">Probar webhook</button>
+        <span class="label">Avisos pendientes</span>
+        <span class="hint">Los programados solo se envían con CapiDeck abierto.</span>
+        <div id="discordPending"></div>
       </div>
       <div class="divider"></div>
       <div class="option">
@@ -1157,6 +1182,7 @@
   <script src="js/also.js"></script>
   <script src="js/update.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/discord.js"></script>
   <script src="js/diagnostics.js"></script>
   <script src="js/views.js"></script>
   <script src="js/boot.js"></script>
