@@ -12,6 +12,8 @@ const BUSY = 'Espera a que termine la subida, la descarga o la importación en c
 async function sendDiscordWebhook(webhookUrl, chapterData) {
   if (!webhookUrl) return { ok: false, error: 'URL de webhook vacía' }
   try {
+    // Construye el embed omitiendo el campo 'url' si no es una URL válida.
+    // Discord rechaza la petición (400) si el campo url del embed está vacío o no empieza con http:// o https://
     const embed = {
       title: '📖 Nuevo capítulo subido',
       description: `${chapterData.workTitle} — Capítulo ${chapterData.chapterNumber}`,
@@ -19,8 +21,12 @@ async function sendDiscordWebhook(webhookUrl, chapterData) {
         { name: 'Grupo', value: chapterData.group || '—', inline: true },
         { name: 'Número', value: String(chapterData.chapterNumber), inline: true },
       ],
-      url: chapterData.chapterUrl || undefined,
       timestamp: new Date().toISOString(),
+    }
+    // Solo añadimos el campo 'url' si chapterData.chapterUrl es una cadena no vacía
+    // que empiece con http:// o https://
+    if (chapterData.chapterUrl && typeof chapterData.chapterUrl === 'string' && (chapterData.chapterUrl.startsWith('http://') || chapterData.chapterUrl.startsWith('https://'))) {
+      embed.url = chapterData.chapterUrl
     }
     const payload = { embeds: [embed] }
     const res = await fetch(webhookUrl, {
@@ -30,6 +36,10 @@ async function sendDiscordWebhook(webhookUrl, chapterData) {
     })
     if (!res.ok) {
       const errText = await res.text()
+      // Si Discord devolvió 400, incluye el mensaje de error de Discord para depuración
+      if (res.status === 400) {
+        return { ok: false, error: `Error 400 de Discord: ${errText}. Verifica que la URL del webhook sea válida y el embed no tenga campos inválidos.` }
+      }
       return { ok: false, error: `Discord respondió ${res.status}: ${errText}` }
     }
     return { ok: true }
