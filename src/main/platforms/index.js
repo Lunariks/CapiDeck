@@ -190,8 +190,8 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
   const mixer = progressMixer(targets, entries.length, pages.reduce((n, f) => n + f.size, 0), onProgress)
   let conversion = null
   const converted = () => {
-    // Si todas ya son WebP no hace falta abrir el convertidor.
-    if (!conversion && pages.every((f) => f.type === 'image/webp')) {
+    // Si todas ya están en el formato elegido no hace falta abrir el convertidor.
+    if (!conversion && pages.every((f) => f.type === `image/${webp().outputFormat()}`)) {
       conversion = Promise.resolve(pages.map((f) => {
         const original = { path: f.path, name: f.name, type: f.type, size: f.size }
         return { ...original, converted: false, original, smaller: true }

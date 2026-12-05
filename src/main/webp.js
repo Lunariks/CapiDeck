@@ -18,14 +18,7 @@ const { prepareCache, cancelled } = require('./util')
 const diagnostics = require('./diagnostics')
 
 const QUALITY = 0.9
-/** Formato de conversión por defecto: 'webp' o 'png' */
-const DEFAULT_CONVERSION_FORMAT = 'webp'
 const THREADS = Math.max(1, Math.min(3, os.cpus().length - 1))
-
-/** IPC handler for conversion format setting */
-ipcMain.handle('webp:getConversionFormat', async () => {
-  return { ok: true, data: store.get('conversionFormat') || 'webp' }
-})
 const IDLE_MS = 60e3
 const JOB_TIMEOUT_MS = 90e3
 const PROFILE = 'v1' // cambia si cambian los ajustes, para no reutilizar conversiones viejas
@@ -107,7 +100,7 @@ async function encode(bytes, type, opts, signal) {
     return await new Promise((resolve, reject) => {
       const timer = setTimeout(() => { waiting.delete(id); reject(new Error('La conversión tardó demasiado.')) }, JOB_TIMEOUT_MS)
       waiting.set(id, { resolve, reject, timer })
-      w.webContents.send('webp:job', { id, bytes, type, quality: opts.quality ?? QUALITY, maxWidth: opts.maxWidth || 0, threads: THREADS })
+      w.webContents.send('webp:job', { id, bytes, type, quality: opts.quality ?? QUALITY, format: opts.format, maxWidth: opts.maxWidth || 0, threads: THREADS })
     })
   } finally {
     active--
@@ -115,8 +108,10 @@ async function encode(bytes, type, opts, signal) {
   }
 }
 
-const webpName = (name) => name.replace(/\.[^.]+$/, '') + '.webp'
-const cacheKey = (f, opts) => crypto.createHash('sha1').update(`${PROFILE}|${f.path}|${f.size}|${f.mtime}|${opts.quality ?? QUALITY}|${opts.maxWidth || 0}`).digest('hex')
+/** Formato elegido en Ajustes: 'webp' (por defecto) o 'png'. */
+const outputFormat = () => (require('./store').get('conversionFormat') === 'png' ? 'png' : 'webp')
+const outputName = (name, format) => `${name.replace(/\.[^.]+$/, '')}.${format}`
+const cacheKey = (f, opts, format) => crypto.createHash('sha1').update(`${PROFILE}|${format}|${f.path}|${f.size}|${f.mtime}|${opts.quality ?? QUALITY}|${opts.maxWidth || 0}`).digest('hex')
 
 /**
  * Versión WebP de un archivo { path, name, type, size, mtime }. Devuelve
@@ -125,27 +120,25 @@ const cacheKey = (f, opts) => crypto.createHash('sha1').update(`${PROFILE}|${f.p
  */
 async function toWebp(f, opts = {}, signal) {
   const original = { path: f.path, name: f.name, type: f.type, size: f.size }
-  if (f.type === 'image/webp') return { ...original, converted: false, original, smaller: true }
-  const key = cacheKey(f, opts)
+  const format = opts.format || outputFormat()
+  const type = `image/${format}`
+  if (f.type === type) return { ...original, converted: false, original, smaller: true }
+  const key = cacheKey(f, opts, format)
   if (inFlight.has(key)) return inFlight.get(key)
-  
-  // Obtener el formato de conversión preferido
-  const formatRes = await window.capi.settings.getConversionFormat ? await window.capi.settings.getConversionFormat() : { ok: true, data: store.get('conversionFormat') || 'webp' }
-  const format = formatRes.ok ? formatRes.data : 'webp'
-  
   const job = (async () => {
-    const outPath = path.join(await dir(), `${key}.${format === 'png' ? 'png' : 'webp'}`)
+    const outPath = path.join(await dir(), `${key}.${format}`)
     const hit = await fs.stat(outPath).catch(() => null)
     if (hit?.size > 0) {
       fs.utimes(outPath, new Date(), new Date()).catch(() => {}) // que la limpieza no la borre mientras se usa
-      return { path: outPath, name: f.name.replace(/\\.[^.]+$/, '') + '.' + format, type: 'image/' + format, size: hit.size, converted: true, original, smaller: hit.size < f.size }
+      return { path: outPath, name: outputName(f.name, format), type, size: hit.size, converted: true, original, smaller: format === 'png' || hit.size < f.size }
     }
-    const res = await encode(await fs.readFile(f.path), f.type, opts, signal)
+    const res = await encode(await fs.readFile(f.path), f.type, { ...opts, format }, signal)
     const tmp = `${outPath}.${process.pid}.tmp`
     await fs.writeFile(tmp, res.bytes)
     await fs.rename(tmp, outPath)
     if (res.resized) diagnostics.info('webp', `${f.name}: ${res.srcWidth}×${res.srcHeight} px pasa del máximo de WebP; se redujo a ${res.width}×${res.height}.`)
-    return { path: outPath, name: f.name.replace(/\\.[^.]+$/, '') + '.' + format, type: 'image/' + format, size: res.bytes.length, converted: true, original, smaller: res.bytes.length < f.size }
+    // Con PNG se sube siempre el convertido, aunque pese más: se eligió por compatibilidad.
+    return { path: outPath, name: outputName(f.name, format), type, size: res.bytes.length, converted: true, original, smaller: format === 'png' || res.bytes.length < f.size }
   })()
   inFlight.set(key, job)
   try {
@@ -163,16 +156,17 @@ async function convertAll(files, { signal, onFile = () => {}, opts = {} } = {}) 
   const out = new Array(files.length)
   let next = 0
   const started = Date.now()
+  const format = opts.format || outputFormat() // el mismo para todo el capítulo
   let converted = 0
   await Promise.all(Array.from({ length: Math.min(THREADS + 1, files.length) }, async () => {
     while (next < files.length) {
       if (signal?.aborted) throw cancelled('Subida cancelada.')
       const i = next++
       try {
-        out[i] = await toWebp(files[i], opts, signal)
+        out[i] = await toWebp(files[i], { ...opts, format }, signal)
       } catch (err) {
         if (err.code === 'cancelled') throw err
-        throw Object.assign(new Error(`No se pudo convertir a WebP la página ${i + 1} (${files[i].name}): ${err.message}`), { code: 'webp.failed' })
+        throw Object.assign(new Error(`No se pudo convertir a ${format.toUpperCase()} la página ${i + 1} (${files[i].name}): ${err.message}`), { code: 'webp.failed' })
       }
       if (out[i].converted) converted++
       onFile(i, out[i])
@@ -181,9 +175,9 @@ async function convertAll(files, { signal, onFile = () => {}, opts = {} } = {}) 
   if (converted) {
     const before = files.reduce((s, f) => s + f.size, 0)
     const after = out.reduce((s, f) => s + f.size, 0)
-    diagnostics.info('webp', `${converted} páginas a WebP en ${((Date.now() - started) / 1000).toFixed(1)} s (${Math.round(before / 1024)} → ${Math.round(after / 1024)} KB).`)
+    diagnostics.info('webp', `${converted} páginas a ${format.toUpperCase()} en ${((Date.now() - started) / 1000).toFixed(1)} s (${Math.round(before / 1024)} → ${Math.round(after / 1024)} KB).`)
   }
   return out
 }
 
-module.exports = { toWebp, convertAll, close, THREADS }
+module.exports = { toWebp, convertAll, close, outputFormat, THREADS }

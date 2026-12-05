@@ -65,6 +65,8 @@ async function openAltWork({ title = '', onCreated = null } = {}) {
   $('#altWorkModal').hidden = false
   $('#altSearchContainer').hidden = p !== 'lectorxd'
   $('#altLectorXDFields').hidden = p !== 'lectorxd'
+  // LectorXD no recibe este interruptor: allí se usa «Contenido / Edad».
+  $('#awAdult').closest('.option').hidden = p === 'lectorxd'
   $('#altSearchResults').replaceChildren()
   $('#altSearchResults').style.display = 'none'
   $('#altSearchQuery').value = ''
@@ -271,9 +273,11 @@ async function awLink(m, button) {
   button.disabled = true
   button.textContent = 'Enviando…'
   let error = ''
+  let reply = null
   try {
     const res = await window.capi.platform.linkWork('lectorxd', { mangaId: m.id })
     if (!res.ok) error = res.error.message
+    else reply = res.data
   } catch (ex) {
     error = ex.message
   }
@@ -282,8 +286,11 @@ async function awLink(m, button) {
     button.textContent = 'Vincular'
     return toast('error', `No se pudo vincular «${m.title}»`, error, 9000)
   }
-  button.textContent = 'Solicitado'
-  toast('success', 'Solicitud enviada', `Se pidió permiso para «${m.title}». Revisa su estado en LectorXD.`, 9000)
+  const approved = reply?.status === 'approved'
+  button.textContent = approved ? 'Con acceso' : 'Solicitado'
+  toast('success', approved ? `Acceso aprobado a «${m.title}»` : `Solicitud enviada: «${m.title}»`,
+    reply?.message || 'Revisa su estado en LectorXD.', 9000)
+  if (approved && state.platform === 'lectorxd') await loadWorks()
 }
 
 function initAltWork() {

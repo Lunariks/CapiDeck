@@ -16,7 +16,7 @@ self.onmessage = async ({ data: job }) => {
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(bitmap, 0, 0, w, h)
     // Determinar el formato de salida
-    const format = job.conversionFormat || 'webp'
+    const format = job.format || 'webp'
     let blob
     if (format === 'png') {
       blob = await canvas.convertToBlob({ type: 'image/png', quality: job.quality })

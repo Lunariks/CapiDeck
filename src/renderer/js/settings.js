@@ -39,6 +39,13 @@ async function setGpu(on) {
   renderPrefs()
 }
 
+async function setConversionFormat(format) {
+  const res = await window.capi.settings.setConversionFormat(format)
+  if (!res.ok) toast('error', 'No se pudo guardar el ajuste', res.error.message)
+  else prefs.conversionFormat = format
+  renderPrefs()
+}
+
 async function relaunchApp() {
   const res = await window.capi.settings.relaunch()
   if (!res.ok) toast('warn', 'Todavía no se puede reiniciar', res.error.message, 7000)
@@ -51,14 +58,6 @@ function initSettings() {
   $('#prefGpu').addEventListener('change', (e) => setGpu(e.target.checked))
   $('#prefsRelaunch').addEventListener('click', relaunchApp)
   $('#prefsNews').addEventListener('click', () => { closePrefs(); window.capi.settings.openWhatsNew() })
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#prefsModal').hidden) closePrefs() }
-  // Formato de conversión
-  const conversionFormatInput = $('#prefConversionFormat')
-  if (conversionFormatInput) {
-    conversionFormatInput.addEventListener('change', (e) => {
-      try {
-        window.capi.settings.setConversionFormat(e.target.value)
-      } catch (_) {}
-    })
-  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#prefsModal').hidden) closePrefs() })
+  $('#prefConversionFormat').addEventListener('change', (e) => setConversionFormat(e.target.value))
 }

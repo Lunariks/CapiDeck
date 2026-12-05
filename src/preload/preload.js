@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('capi', {
     get: () => invoke('settings:get'),
     setHardwareAcceleration: (on) => invoke('settings:setHardwareAcceleration', on),
     relaunch: () => invoke('app:relaunch'),
+    setConversionFormat: (format) => invoke('settings:setConversionFormat', format),
     // Ventana aparte con las notas de la versión instalada.
     openWhatsNew: () => invoke('whatsnew:open'),
     // Cambios hechos en otra ventana de la app.

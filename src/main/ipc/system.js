@@ -22,19 +22,16 @@ function register() {
     hardwareAcceleration: store.get('hardwareAcceleration') !== false,
     gpu: app.isHardwareAccelerationEnabled(),
     version: app.getVersion(),
+    conversionFormat: store.get('conversionFormat') === 'png' ? 'png' : 'webp',
   }))
   handle('settings:setHardwareAcceleration', async (on) => {
     store.set('hardwareAcceleration', Boolean(on))
     return true
   })
-/** Formato de conversión por defecto: 'webp' o 'png' */
-  handle('settings:getConversionFormat', async () => {
-    return { ok: true, data: store.get('conversionFormat') || 'webp' }
-  })
+  /** Formato de las páginas convertidas: 'webp' o 'png'. */
   handle('settings:setConversionFormat', async (format) => {
-    const valid = ['webp', 'png'].includes(format) ? format : 'webp'
-    store.set('conversionFormat', valid)
-    return { ok: true }
+    store.set('conversionFormat', format === 'png' ? 'png' : 'webp')
+    return true
   })
   // Reinicia la app (p. ej. para aplicar la aceleración gráfica), nunca a mitad de un trabajo.
   handle('app:relaunch', async () => {
