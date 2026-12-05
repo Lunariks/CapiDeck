@@ -17,6 +17,31 @@ const RENDERER = path.join(__dirname, '..', 'renderer')
 const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
 
 const LOCAL_NOTES = {
+  '1.5.0': {
+    title: 'CapiDeck v1.5.0: LectorXD completo',
+    publishedAt: '2026-12-04T00:00:00Z',
+    body: [
+      '### LectorXD dentro de CapiDeck',
+      '- **Inicio de sesión y grupos:** entra con Discord o Google, elige tu grupo y publica desde la app, solo o con «También a…».',
+      '- **Subida de capítulos:** de uno en uno o varios a la vez, con publicación programada.',
+      '',
+      '### Crear y vincular obras',
+      '- **Nueva obra desde la app:** con portada, sinopsis, tipo y demografía. Se crea como borrador, en emisión y para todo público; lo demás se cambia en la web.',
+      '- **Géneros de LectorXD:** el catálogo de la web, con buscador (hasta 30 por obra).',
+      '- **Vincular obras existentes:** búscalas por nombre y pide acceso. La app muestra si quedó aprobado.',
+      '',
+      '### Conversión de imágenes',
+      '- **Elige WebP o PNG** en Ajustes. WebP es el recomendado: PNG pesa más y algunas webs pueden volver a convertirlo.',
+      '',
+      '### Correcciones',
+      '- Crear una obra en LectorXD ya no falla con «El título es obligatorio» ni con «Internal Server Error».',
+      '- Las portadas del buscador ya no se ven gigantes.',
+      '- La barra de progreso de «Varios capítulos» ya no pasa del 100 %.',
+      '',
+      '### Apariencia',
+      '- Nuevo icono de CapiDeck.',
+    ].join('\n'),
+  },
   '1.4.4': {
     title: 'CapiUploader v1.4.4: LectorXD, programación y mejoras completas',
     publishedAt: '2026-12-03T00:00:00Z',
