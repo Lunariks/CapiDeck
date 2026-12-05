@@ -8,6 +8,36 @@ const { handle, tasks } = require('./core')
 
 const BUSY = 'Espera a que termine la subida, la descarga o la importación en curso.'
 
+/** Envía un mensaje a un webhook de Discord con un Embed notificando el capítulo subido. */
+async function sendDiscordWebhook(webhookUrl, chapterData) {
+  if (!webhookUrl) return { ok: false, error: 'URL de webhook vacía' }
+  try {
+    const embed = {
+      title: '📖 Nuevo capítulo subido',
+      description: `${chapterData.workTitle} — Capítulo ${chapterData.chapterNumber}`,
+      fields: [
+        { name: 'Grupo', value: chapterData.group || '—', inline: true },
+        { name: 'Número', value: String(chapterData.chapterNumber), inline: true },
+      ],
+      url: chapterData.chapterUrl || undefined,
+      timestamp: new Date().toISOString(),
+    }
+    const payload = { embeds: [embed] }
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const errText = await res.text()
+      return { ok: false, error: `Discord respondió ${res.status}: ${errText}` }
+    }
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err.message }
+  }
+}
+
 function register() {
   handle('settings:setTheme', async (theme, resolved) => {
     store.set('theme', theme)
@@ -23,6 +53,7 @@ function register() {
     gpu: app.isHardwareAccelerationEnabled(),
     version: app.getVersion(),
     conversionFormat: store.get('conversionFormat') === 'png' ? 'png' : 'webp',
+    discordWebhookUrl: store.get('discordWebhookUrl') || '',
   }))
   handle('settings:setHardwareAcceleration', async (on) => {
     store.set('hardwareAcceleration', Boolean(on))
@@ -32,6 +63,24 @@ function register() {
   handle('settings:setConversionFormat', async (format) => {
     store.set('conversionFormat', format === 'png' ? 'png' : 'webp')
     return true
+  })
+
+  handle('settings:setDiscordWebhookUrl', async (url) => {
+    store.set('discordWebhookUrl', url)
+    return true
+  })
+
+  handle('system:sendDiscordWebhook', async (_, webhookUrl, chapterData) => {
+    return await sendDiscordWebhook(webhookUrl, chapterData)
+  })
+
+  handle('system:testDiscordWebhook', async (_, webhookUrl) => {
+    return await sendDiscordWebhook(webhookUrl, {
+      workTitle: 'Prueba',
+      chapterNumber: 0,
+      chapterUrl: undefined,
+      group: 'Prueba de integración'
+    })
   })
   // Reinicia la app (p. ej. para aplicar la aceleración gráfica), nunca a mitad de un trabajo.
   handle('app:relaunch', async () => {
@@ -60,4 +109,4 @@ function register() {
   handle('update:install', async () => updater.install())
 }
 
-module.exports = { register }
+module.exports = { register, sendDiscordWebhook }

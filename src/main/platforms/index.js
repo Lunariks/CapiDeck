@@ -18,6 +18,7 @@ const webp = () => require('../webp')
 const { describeFile } = require('../files')
 const diagnostics = require('../diagnostics')
 
+
 const IDS = ['capibara', 'mangation', 'lectorxd']
 const LABELS = { capibara: 'Capibara', mangation: 'Mangation', lectorxd: 'LectorXD' }
 const remote = { mangation, lectorxd }
@@ -215,6 +216,21 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
       // Capibara usa ids numéricos; un joint llega como «joint:<id>».
       const workId = joints.isJointId(t.workId) ? t.workId : Number(t.workId)
       const data = await capibaraUpload.uploadChapter(key(), { workId, chapter, files: entries }, { signal, onProgress: report })
+      // 🔔 Enviar webhook de Discord después de subir exitosamente
+      try {
+        const webhookUrl = store.get('discordWebhookUrl')
+        if (webhookUrl) {
+          await sendDiscordWebhook(webhookUrl, {
+            workTitle: workById(workId)?.title || '',
+            chapterNumber: chapter.number,
+            chapterUrl: data?.url || undefined,
+            group: /* grupo del scan activo */ ''
+          })
+        }
+      } catch (err) {
+        // Fallo aislado: no afecta la subida principal
+        diagnostics.warn('webhook', `Error al enviar webhook de Discord: ${err.message}`)
+      }
       return data
     }
     if (chapter.extra) {
@@ -236,6 +252,21 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
       const data = await mod.uploadChapter(session, { user, workId: String(t.workId), chapter: chapterFor(platform, chapter), files, signal, onProgress: report })
       markUploaded(platform, t.workId, chapter.number)
       diagnostics.info(platform, `${label} → obra ${t.workId}: subido (id ${data.id}).`)
+      // 🔔 Enviar webhook de Discord después de subir exitosamente
+      try {
+        const webhookUrl = store.get('discordWebhookUrl')
+        if (webhookUrl) {
+          await sendDiscordWebhook(webhookUrl, {
+            workTitle: workById(t.workId)?.title || '',
+            chapterNumber: chapter.number,
+            chapterUrl: data?.id ? `${plat().label}/works/${t.workId}/chapters/${chapter.number}` : undefined,
+            group: /* grupo del scan activo */ ''
+          })
+        }
+      } catch (err) {
+        // Fallo aislado: no afecta la subida principal
+        diagnostics.warn('webhook', `Error al enviar webhook de Discord: ${err.message}`)
+      }
       return data
     })
   }

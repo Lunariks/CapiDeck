@@ -846,6 +846,17 @@
           <option value="png">PNG</option>
         </select>
       </div>
+      <div class="option">
+        <div class="option-text">
+          <span class="option-title">Webhook de Discord</span>
+          <span class="option-desc">URL del webhook para notificaciones de capítulos subidos.</span>
+        </div>
+        <label class="field">
+          <input type="text" id="prefDiscordWebhook" placeholder="https://discord.com/api/webhooks/..." />
+          <span class="hint">Deja vacío para desactivar notificaciones.</span>
+        </label>
+        <button type="button" class="btn secondary small" id="testDiscordWebhookBtn" title="Probar webhook">Probar webhook</button>
+      </div>
       <div class="divider"></div>
       <div class="option">
         <div class="option-text">

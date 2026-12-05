@@ -5,11 +5,12 @@
    La aceleración gráfica se aplica al reiniciar: Electron solo
    deja cambiarla al arrancar.
    ========================================================= */
-const prefs = { gpu: true, gpuActive: true, conversionFormat: 'webp' }
+const prefs = { gpu: true, gpuActive: true, conversionFormat: 'webp', discordWebhookUrl: '' }
 
 function renderPrefs() {
   $('#prefGpu').checked = prefs.gpu
   $('#prefConversionFormat').value = prefs.conversionFormat
+  $('#prefDiscordWebhook').value = prefs.discordWebhookUrl || ''
   const pending = prefs.gpu !== prefs.gpuActive
   $('#prefGpuState').className = `hint${pending ? ' warn' : ''}`
   $('#prefGpuState').textContent = pending
@@ -24,6 +25,7 @@ async function openPrefs() {
   prefs.gpu = res.data.hardwareAcceleration
   prefs.gpuActive = res.data.gpu
   prefs.conversionFormat = res.data.conversionFormat || 'webp'
+  prefs.discordWebhookUrl = res.data.discordWebhookUrl || ''
   // La versión instalada: sirve para reportar fallas.
   if (res.data.version) $('#prefsNewsDesc').textContent = `Qué trae la versión que tienes instalada: ${res.data.version}.`
   renderPrefs()
@@ -62,4 +64,28 @@ function initSettings() {
   $('#prefsNews').addEventListener('click', () => { closePrefs(); window.capi.settings.openWhatsNew() })
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#prefsModal').hidden) closePrefs() })
   $('#prefConversionFormat').addEventListener('change', (e) => setConversionFormat(e.target.value))
+  $('#prefDiscordWebhook').addEventListener('input', (e) => {
+    prefs.discordWebhookUrl = e.target.value.trim()
+    window.capi.settings.setDiscordWebhookUrl(prefs.discordWebhookUrl)
+      .then(res => { if (!res.ok) toast('error', 'No se pudo guardar el webhook', res.error.message) }
+    )
+  })
+
+  $('#testDiscordWebhookBtn').addEventListener('click', async () => {
+    const webhookUrl = $('#prefDiscordWebhook').value.trim()
+    if (!webhookUrl) {
+      toast('warn', 'No hay URL de webhook', 'Por favor ingresa una URL de webhook de Discord primero.', 5000)
+      return
+    }
+    try {
+      const res = await window.capi.system.testDiscordWebhook(webhookUrl)
+      if (res.ok) {
+        toast('success', 'Webhook de prueba', '¡Mensaje enviado exitosamente a Discord!', 5000)
+      } else {
+        toast('error', 'Error en webhook', `Discord respondió ${res.error || 'desconocido'}`, 5000)
+      }
+    } catch (err) {
+      toast('error', 'Error al probar webhook', err.message, 5000)
+    }
+  })
 }
