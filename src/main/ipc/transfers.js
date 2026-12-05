@@ -26,7 +26,7 @@ function registerUpload() {
     const main = { platform: platforms.isId(payload.platform) ? payload.platform : 'capibara', workId: payload.workId }
     const also = (Array.isArray(payload.also) ? payload.also : []).filter((t) => platforms.isId(t?.platform) && t.platform !== main.platform && t.workId != null)
     return tasks.upload.run((signal) => platforms.upload(
-      { chapter: payload.chapter, files: payload.files, targets: [main, ...also] },
+      { chapter: payload.chapter, files: payload.files, targets: [main, ...also], workTitle: String(payload.workTitle || '') },
       { key: requireKey, signal, onProgress: (p) => mainWindow.send('upload:progress', p) }))
   })
   handle('chapter:cancel', async () => tasks.upload.cancel())

@@ -17,7 +17,9 @@ const lectorxd = require('./lectorxd')
 const webp = () => require('../webp')
 const { describeFile } = require('../files')
 const diagnostics = require('../diagnostics')
-
+const discord = require('../discord')
+// El almacén usa Electron: se carga solo al subir.
+const webhookUrl = () => require('../store').get('discordWebhookUrl')
 
 const IDS = ['capibara', 'mangation', 'lectorxd']
 const LABELS = { capibara: 'Capibara', mangation: 'Mangation', lectorxd: 'LectorXD' }
@@ -208,6 +210,17 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
     return conversion
   }
 
+  // Sin «await»: el aviso no retrasa la subida.
+  const notify = (platform, data) => {
+    try {
+      discord.notifyChapter(webhookUrl(), {
+        workTitle: payload.workTitle, chapter, platform: LABELS[platform], url: data?.url, scheduled: Boolean(chapter.publishAt),
+      })
+    } catch (err) {
+      diagnostics.warn('webhook', `No se pudo avisar a Discord: ${err.message}`)
+    }
+  }
+
   const run = async (t) => {
     const { platform } = t
     const report = mixer.for(platform, { convertShare: convertShareOf(platform) })
@@ -216,21 +229,7 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
       // Capibara usa ids numéricos; un joint llega como «joint:<id>».
       const workId = joints.isJointId(t.workId) ? t.workId : Number(t.workId)
       const data = await capibaraUpload.uploadChapter(key(), { workId, chapter, files: entries }, { signal, onProgress: report })
-      // 🔔 Enviar webhook de Discord después de subir exitosamente
-      try {
-        const webhookUrl = store.get('discordWebhookUrl')
-        if (webhookUrl) {
-          await sendDiscordWebhook(webhookUrl, {
-            workTitle: workById(workId)?.title || '',
-            chapterNumber: chapter.number,
-            chapterUrl: data?.url || undefined,
-            group: /* grupo del scan activo */ ''
-          })
-        }
-      } catch (err) {
-        // Fallo aislado: no afecta la subida principal
-        diagnostics.warn('webhook', `Error al enviar webhook de Discord: ${err.message}`)
-      }
+      notify(platform, data)
       return data
     }
     if (chapter.extra) {
@@ -252,21 +251,7 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
       const data = await mod.uploadChapter(session, { user, workId: String(t.workId), chapter: chapterFor(platform, chapter), files, signal, onProgress: report })
       markUploaded(platform, t.workId, chapter.number)
       diagnostics.info(platform, `${label} → obra ${t.workId}: subido (id ${data.id}).`)
-      // 🔔 Enviar webhook de Discord después de subir exitosamente
-      try {
-        const webhookUrl = store.get('discordWebhookUrl')
-        if (webhookUrl) {
-          await sendDiscordWebhook(webhookUrl, {
-            workTitle: workById(t.workId)?.title || '',
-            chapterNumber: chapter.number,
-            chapterUrl: data?.id ? `${plat().label}/works/${t.workId}/chapters/${chapter.number}` : undefined,
-            group: /* grupo del scan activo */ ''
-          })
-        }
-      } catch (err) {
-        // Fallo aislado: no afecta la subida principal
-        diagnostics.warn('webhook', `Error al enviar webhook de Discord: ${err.message}`)
-      }
+      notify(platform, data)
       return data
     })
   }

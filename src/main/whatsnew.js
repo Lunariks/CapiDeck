@@ -17,6 +17,16 @@ const RENDERER = path.join(__dirname, '..', 'renderer')
 const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
 
 const LOCAL_NOTES = {
+  '1.5.1': {
+    title: 'CapiDeck v1.5.1: avisos en Discord',
+    publishedAt: '2026-12-05T00:00:00Z',
+    body: [
+      '### Avisos en Discord',
+      '- **Webhook de Discord:** pega la URL en Ajustes y recibe un aviso cuando un capítulo se suba o quede programado en Capibara, Mangation o LectorXD.',
+      '- **Botón «Probar webhook»** para comprobar la configuración.',
+      '- Si Discord falla, la subida del capítulo sigue con normalidad.',
+    ].join('\n'),
+  },
   '1.5.0': {
     title: 'CapiDeck v1.5.0: LectorXD completo',
     publishedAt: '2026-12-04T00:00:00Z',

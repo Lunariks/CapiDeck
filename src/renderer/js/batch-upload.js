@@ -81,6 +81,7 @@ async function batchStart() {
     alsoProgressStart(targets)
     const res = !targets ? { ok: true, data: { skipped: true } } : await window.capi.upload.start({
       ...targets,
+      workTitle: work.title,
       files: it.files.map((f) => ({ path: f.path, single: Boolean(f.single) })),
       chapter: {
         number: it.number,

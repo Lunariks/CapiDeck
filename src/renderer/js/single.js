@@ -551,6 +551,7 @@ async function startUpload() {
 
   const res = await window.capi.upload.start({
     ...targets,
+    workTitle: work.title,
     files: state.files.map((f) => ({ path: f.path, single: Boolean(f.single) })),
     chapter: {
       number: form.number,

@@ -82,7 +82,7 @@ function initSettings() {
       if (res.ok) {
         toast('success', 'Webhook de prueba', '¡Mensaje enviado exitosamente a Discord!', 5000)
       } else {
-        toast('error', 'Error en webhook', `Discord respondió ${res.error || 'desconocido'}`, 5000)
+        toast('error', 'Error en webhook', res.error.message, 8000)
       }
     } catch (err) {
       toast('error', 'Error al probar webhook', err.message, 5000)
