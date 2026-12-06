@@ -122,7 +122,7 @@ async function signIn({ username, password, clientId: cid, clientSecret: csecret
     diagnostics.warn(ID, `Sesión iniciada pero no se pudo leer el perfil: ${err.message}`)
   }
 
-  diagnostics.info(ID, `Sesión iniciada en MangaDex como ${user?.username || user?.id || 'usuario'}.`)
+  diagnostics.info(ID, `Sesión iniciada en MangaDex iniciada en MangaDex como${user?.username || user?.id || (user?.email ? user.email.split('@')[0] : '')}}.`)
   return status()
 }
 
@@ -162,18 +162,26 @@ async function withSession(fn) {
  * Obtiene el perfil del usuario autenticado (GET /me?includes=...).
  */
 async function getMe(accessToken) {
-  const res = await fetch(`${API_BASE}/user/me`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: 'application/json',
-      'User-Agent': 'CapiDeck (+https://github.com/Lunariks/CapiDeck)',
-    },
-  })
-  if (!res.ok) {
-    throw new PlatformError(`No se pudo leer el perfil de MangaDex (HTTP ${res.status}).`, `${ID}.session_expired`, res.status)
+  try {
+    const res = await fetch(`${API_BASE}/user/me`, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: 'application/json',
+        'User-Agent': 'CapiDeck (+https://github.com/Lunariks/CapiDeck)',
+      },
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      const attrs = json?.data?.attributes || json || {}
+      return { id: attrs.id || null, username: attrs.username || null, email: attrs.email || null }
+    }
+    const userData = json?.data || json || {}
+    const attrs = userData.attributes || {}
+    return { id: userData.id || null, username: attrs.username || null, email: attrs.email || null }
+  } catch (err) {
+    diagnostics.warn(ID, `Error obteniendo perfil de MangaDex: ${err.message}`)
+    return { id: null, username: null, email: null }
   }
-  const data = await res.json()
-  return data?.data || data || null
 }
 
 /* ---------- Búsqueda de obras ---------- */

@@ -166,7 +166,37 @@ main[data-pane="upload"] .step::before { counter-increment: paso; content: count
   display: none !important;
 }
 
-/* Evita que labels, notas y controles ensanchen las tarjetas de MangaDex. */
+
+/* ----- Tema MangaDex (naranja característico) ----- */
+body[data-platform="mangadex"] .mangadex-only .accent,
+body[data-platform="mangadex"] .mangadex-only .btn-primary,
+body[data-platform="mangadex"] .mangadex-only .button-primary,
+body[data-platform="mangadex"] .mangadex-only .btn:focus,
+body[data-platform="mangadex"] .mangadex-only .button:focus {
+  background-color: #ff6740 !important;
+  border-color: #ff6740 !important;
+  color: #ff6740 !important;
+}
+body[data-platform="mangadex"] .mangadex-only .accent:hover,
+body[data-platform="mangadex"] .mangadex-only .btn-primary:hover,
+body[data-platform="mangadex"] .mangadex-only .button-primary:hover {
+  background-color: #e65a3a !important;
+}
+body[data-platform="mangadex"] .mangadex-only .grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: start !important;
+}
+body[data-platform="mangadex"] .mangadex-only .label {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  color: #ff6740 !important;
+}
+body[data-platform="mangadex"] .mangadex-only .option,
+body[data-platform="mangadex"] .mangadex-only .option-title,
+body[data-platform="mangadex"] .mangadex-only .option-desc {
+  color: #ff6740 !important;
+}
+/* ----- Fin tema MangaDex ----- *//* Evita que labels, notas y controles ensanchen las tarjetas de MangaDex. */
 body[data-platform="mangadex"] .mangadex-only .grid-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
