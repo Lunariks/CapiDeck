@@ -25,11 +25,6 @@ store.init(app.getPath('userData'))
 store.migrateConfig()
 if (store.get('hardwareAcceleration') === false) app.disableHardwareAcceleration()
 
-// ScanCrimson (la web cerró) y la subida a MangaDex se quitaron: se borran sus sesiones guardadas.
-// Si una de ellas era la plataforma activa, la app vuelve sola a Capibara (ver ipc/platforms.js).
-store.forget(['crimsonUser', 'mangadexUser', 'mangadexSettings', 'mangadexWorks', 'mangadexUploadSession'], ['crimsonToken', 'mangadexAuth'])
-if (['crimson', 'mangadex'].includes(store.get('platform'))) store.set('platform', 'capibara')
-
 // Registro de diagnóstico: lo que pasa y lo que falla, también lo que nadie atrapó.
 diagnostics.init(app.getPath('userData'))
 diagnostics.info('app', `CapiUploader ${app.getVersion()} iniciado (Electron ${process.versions.electron}, ${process.platform} ${process.arch})`)

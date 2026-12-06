@@ -19,22 +19,31 @@ const { describeFile } = require('../files')
 const diagnostics = require('../diagnostics')
 const announce = require('../announce')
 
-const IDS = ['capibara', 'mangation', 'lectorxd']
-const LABELS = { capibara: 'Capibara', mangation: 'Mangation', lectorxd: 'LectorXD' }
-const remote = { mangation, lectorxd }
+const IDS = ['capibara', 'mangation', 'lectorxd', 'mangadex']
+const LABELS = { capibara: 'Capibara', mangation: 'Mangation', lectorxd: 'LectorXD', mangadex: 'MangaDex' }
+const remote = { mangation, lectorxd, mangadex: require('./mangadex') }
 const EXISTING_TTL = 2 * 60e3
 
 const isId = (p) => IDS.includes(p)
 const isRemote = (p) => Boolean(remote[p])
 const assertId = (p) => { if (!isId(p)) throw new Error('Plataforma no válida.'); return p }
 
-/** Lo que la interfaz necesita saber de Mangation (opciones de sus formularios). */
+/** Lo que la interfaz necesita saber de cada plataforma. */
 function info() {
   return {
+    capibara: {
+      types: [], statuses: [], demographies: [],
+      maxGenres: 0, maxTitle: 0, maxDescription: 0,
+      maxCoverBytes: 0, maxChapterBytes: 0,
+    },
     mangation: {
       types: mangation.TYPES, statuses: mangation.STATUSES, demographies: mangation.DEMOGRAPHIES,
       maxGenres: mangation.MAX_GENRES, maxTitle: mangation.MAX_TITLE, maxDescription: mangation.MAX_DESCRIPTION,
       maxCoverBytes: mangation.MAX_COVER_BYTES, maxChapterBytes: mangation.MAX_CHAPTER_BYTES,
+    },
+    lectorxd: {},
+    mangadex: {
+      maxChapterBytes: 300 * 1024 * 1024, // 300MB límite total por capítulo
     },
   }
 }

@@ -68,6 +68,13 @@ function chapterBody(chapter, keys, singles) {
   if (chapter.notify === false) body.notify = false
   // Extra: number es el N de «Extra N» (numeración aparte de los capítulos).
   if (chapter.extra === true) body.extra = true
+  // MangaDex campos específicos
+  if (chapter.chapterNumber != null) body.chapterNumber = chapter.chapterNumber
+  if (chapter.translationLanguage) body.translationLanguage = chapter.translationLanguage
+  if (chapter.oneshot !== undefined) body.oneshot = chapter.oneshot
+  if (chapter.mangaTerms1 !== undefined) body.mangaTerms1 = chapter.mangaTerms1
+  if (chapter.mangaTerms2 !== undefined) body.mangaTerms2 = chapter.mangaTerms2
+  if (chapter.mangaAnnounce !== undefined) body.mangaAnnounce = chapter.mangaAnnounce
   return body
 }
 

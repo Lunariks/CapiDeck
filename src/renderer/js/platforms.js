@@ -37,6 +37,21 @@ const PLATFORMS = {
     authMode: 'oauth',
     account: 'Inicia sesión con Google o Discord en la ventana de LectorXD.',
   },
+  mangadex: {
+    label: 'MangaDex',
+    full: 'MangaDex',
+    mark: 'MD',
+    heroSub: 'Sube capítulos a MangaDex directo desde tu escritorio.',
+    kana: '',
+    caps: ['volume', 'extras', 'publish', 'languages'],
+    // MangaDex no tiene panel de creación de obras en la app
+    // Los campos específicos:
+    // - oneshot: checkbox
+    // - volume/chapter: números enteros sin ceros a la izquierda, decimales para omake
+    // - translationLanguage: selector obligatorio
+    // - chapterTitle: campo opcional
+    // - acceptance: 2 checkboxes obligatorias (TOS + autorización de grupo)
+  },
 }
 const PLATFORM_IDS = Object.keys(PLATFORMS)
 
@@ -93,6 +108,21 @@ function renderPlatform() {
   if (!hasCap('volume')) { $('#chVolume').value = ''; $('#batchVolume').value = '' }
   if (!hasCap('schedule') && $('#scheduleToggle').checked) { $('#scheduleToggle').checked = false; $('#scheduleToggle').dispatchEvent(new Event('change')) }
   if (!hasCap('download') && state.view === 'download' && !isImportWindow) setView('upload')
+  
+  // Mostrar/ocultar formulario MangaDex según la plataforma activa
+  const isMangadex = state.platform === 'mangadex'
+  $('#mangaWorkCombo').toggle(isMangadex)
+  $('#mangaWorkInfo').toggle(isMangadex)
+  $('#mangaWorkCombo ~ .mangadex-only[data-cap="mangadex-chapter"]').toggle(isMangadex)
+  
+  // Para plataformas que no son MangaDex, ocultar el formulario MangaDex
+  $$('.mangadex-only').forEach(el => {
+    if (state.platform !== 'mangadex') el.style.display = 'none'
+  })
+  if (isMangadex) {
+    $$('.mangadex-only').forEach(el => el.style.display = 'block')
+  }
+  
   renderPlatformMenu()
 }
 

@@ -332,6 +332,35 @@ function readForm() {
   }
 }
 
+function readMangaDexForm() {
+  const oneshot = $('#mangaOneshot').checked
+  const volumeRaw = $('#mangaVolume').value.trim()
+  const chapterRaw = $('#mangaChapter').value.trim()
+  const langRaw = $('#mangaTranslationLanguage').value
+  const titleRaw = $('#mangaChapterTitle').value.trim()
+  const terms1 = $('#mangaTerms1').checked
+  const terms2 = $('#mangaTerms2').checked
+  const announce = $('#mangaAnnounceDefault').value
+  
+  // Validación de ceros a la izquierda
+  const volumeWarning = volumeRaw.startsWith('0') && volumeRaw !== '0' ? 'Número de tomo no debe tener ceros a la izquierda' : ''
+  const chapterWarning = chapterRaw.startsWith('0') && chapterRaw !== '0' ? 'Número de capítulo no debe tener ceros a la izquierda' : ''
+  
+  if (volumeWarning) setHint('#mangaVolumeHint', volumeWarning, 'error')
+  if (chapterWarning) setHint('#mangaChapterHint', chapterWarning, 'error')
+  
+  return {
+    oneshot,
+    volumeNumber: volumeRaw === '' ? null : parseInt(volumeRaw, 10),
+    chapterNumber: chapterRaw === '' ? null : parseFloat(chapterRaw.replace(',', '.')),
+    translationLanguage: langRaw || null,
+    chapterTitle: titleRaw || null,
+    mangaTerms1: terms1,
+    mangaTerms2: terms2,
+    mangaAnnounce: announce,
+  }
+}
+
 function setHint(id, text, kind = '') {
   const h = $(id)
   h.textContent = text || ''
