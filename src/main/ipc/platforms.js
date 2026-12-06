@@ -129,6 +129,10 @@ function register() {
     if (platform === 'mangadex') {
       return mangadex.searchManga(query)
     }
+    if (platform === 'manhwaweb') {
+      // ManhwaWeb search requires authenticated session
+      return []
+    }
     const res = await lectorxd.searchCatalog(query)
     return res
   }))

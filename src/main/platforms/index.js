@@ -14,6 +14,7 @@ const capibaraUpload = require('../upload')
 const mangation = require('./mangation')
 const lectorxd = require('./lectorxd')
 const mangadex = require('./mangadex')
+const manhwaweb = require('./manhwaweb')
 const fs = require('node:fs')
 const { imageSize, TYPES } = require('../utils/mangadex-validator')
 // El convertidor usa Electron: se carga solo cuando hace falta (y las pruebas no lo necesitan).
@@ -22,9 +23,9 @@ const { describeFile } = require('../files')
 const diagnostics = require('../diagnostics')
 const announce = require('../announce')
 
-const IDS = ['capibara', 'mangation', 'lectorxd', 'mangadex']
-const LABELS = { capibara: 'Capibara', mangation: 'Mangation', lectorxd: 'LectorXD', mangadex: 'MangaDex' }
-const remote = { mangation, lectorxd, mangadex }
+const IDS = ['capibara', 'mangation', 'lectorxd', 'mangadex', 'manhwaweb']
+const LABELS = { capibara: 'Capibara', mangation: 'Mangation', lectorxd: 'LectorXD', mangadex: 'MangaDex', manhwaweb: 'ManhwaWeb' }
+const remote = { mangation, lectorxd, mangadex, manhwaweb }
 const EXISTING_TTL = 2 * 60e3
 
 const isId = (p) => IDS.includes(p)
@@ -48,10 +49,11 @@ function info() {
     mangadex: {
       maxChapterBytes: 300 * 1024 * 1024,
     },
+    manhwaweb: {},
   }
 }
 
-const sessions = () => ({ mangation: mangation.status(), lectorxd: lectorxd.status(), mangadex: mangadex.status() })
+const sessions = () => ({ mangation: mangation.status(), lectorxd: lectorxd.status(), mangadex: mangadex.status(), manhwaweb: manhwaweb.status() })
 
 /* ---------- Lecturas ---------- */
 

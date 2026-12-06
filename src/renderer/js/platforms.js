@@ -47,6 +47,16 @@ const PLATFORMS = {
     userLabel: 'Usuario',
     account: 'Usa tu usuario de MangaDex y un Personal Client (Ajustes de tu cuenta → API Clients).',
   },
+  manhwaweb: {
+    label: 'ManhwaWeb',
+    full: 'ManhwaWeb',
+    mark: 'MW',
+    heroSub: 'Sube capítulos a ManhwaWeb directo desde tu escritorio.',
+    kana: '',
+    caps: ['volume'],
+    userLabel: 'Usuario',
+    account: 'Inicia sesión con la ventana embebida de ManhwaWeb.',
+  },
 }
 const PLATFORM_IDS = Object.keys(PLATFORMS)
 
