@@ -174,7 +174,7 @@ test('MangaDex: el aviso de Discord enlaza el capítulo (o el oneshot) y lleva p
   assert.match(one.cover, /512\.jpg$/)
   const shot = await announce.compose({ workTitle: 'Obra', entries: [{ ...entry, number: null, oneshot: true }] }, lookup)
   const message = require('../src/main/discord').buildMessage(shot, {})
-  assert.equal(message.embeds[0].fields[0].value, '`Oneshot`')
+  assert.match(message.embeds[0].description, /Oneshot · ya disponible/)
   assert.doesNotMatch(JSON.stringify(message), /NaN/)
   assert.ok(mangadex.mangaCard)
 })

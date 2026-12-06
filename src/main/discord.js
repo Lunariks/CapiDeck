@@ -48,7 +48,8 @@ function buildMessage(data, saved, { ping = true } = {}) {
   const s = style(saved)
   const label = chapterLabel(data.chapters)
   const avatar = s.avatar || undefined
-  const links = data.links.map((l) => (isHttps(l.url) ? `[${l.name}](${l.url.replace(/\)/g, '%29')})` : l.name)).join(' • ')
+  // Una línea por plataforma: así se ven todas las opciones para leer.
+  const links = data.links.map((l) => `${isHttps(l.url) ? '📖' : '▫️'} ${isHttps(l.url) ? `[**Leer en ${l.name}** →](${l.url.replace(/\)/g, '%29')})` : `**${l.name}**`}`).join('\n')
   const note = cut(data.note?.trim() || label.note, 500).replace(/\n+/g, ' ')
   const field = (name, value) => value && { name, value: `\`${cut(value, 1000)}\``, inline: true }
   const many = data.chapters.length > 1
@@ -63,10 +64,11 @@ function buildMessage(data, saved, { ping = true } = {}) {
     embeds: [{
       ...(s.name ? { author: { name: cut(`${s.name.toUpperCase()} • ACTUALIZACIÓN`, 256), icon_url: avatar } } : {}),
       title: cut(data.workTitle || 'Obra sin título', 256),
-      description: `> *${note}*\n\n🔗 **Léelo en tu plataforma favorita:**\n👉 ${links}`,
+      ...(isHttps(data.links[0]?.url) ? { url: data.links[0].url } : {}),
+      description: `> *${note}*\n\n**${label.short} · ya disponible**\n${links}`,
       color: parseInt(s.color.slice(1), 16),
       ...(avatar ? { thumbnail: { url: avatar } } : {}),
-      fields: [field(many ? '📄 Capítulos' : '📄 Capítulo', label.short), field('📚 Formato', data.format), field('🌐 Estado', data.status)].filter(Boolean),
+      fields: [field('📚 Formato', data.format), field('🌐 Estado', data.status)].filter(Boolean),
       ...(isHttps(data.cover) ? { image: { url: data.cover } } : {}),
       ...(s.name || s.footer ? { footer: { text: [s.name, s.footer].filter(Boolean).join(' • '), icon_url: avatar } } : {}),
     }],

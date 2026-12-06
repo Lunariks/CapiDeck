@@ -13,7 +13,7 @@ const diagnostics = require('./diagnostics')
 const KEY = 'announcements'
 const LATE_MS = 10 * 60e3
 const TICK_MS = 30e3
-const NAMES = { capibara: 'CapibaraTraductor', lectorxd: 'LectorXD', mangation: 'Mangation', mangadex: 'MangaDex' }
+const NAMES = { capibara: 'CapibaraTraductor', lectorxd: 'LectorXD', mangation: 'Mangation', mangadex: 'MangaDex', manhwaweb: 'ManhwaWeb' }
 const FORMATS = { manga: 'Manga', manhwa: 'Manhwa', manhua: 'Manhua', oneshot: 'Oneshot' }
 const STATUSES = { ongoing: 'En emisión', en_emision: 'En emisión', completed: 'Finalizado', finalizado: 'Finalizado', hiatus: 'En pausa' }
 
@@ -53,6 +53,8 @@ function linkFor(platform, work, numbers, ctx, own = []) {
     const base = work?.joint ? work.url : slug && ctx.scan ? `https://capibaratraductor.com/${ctx.scan}/manga/${slug}` : null
     return base ? `${base}${one != null ? `/chapters/${one}` : ''}` : ''
   }
+  // ManhwaWeb: enlace a la ficha de la obra (no hay un enlace de capítulo conocido).
+  if (platform === 'manhwaweb' && work?.id) return `https://manhwaweb.com/manhwa/${encodeURIComponent(work.id)}`
   if (platform === 'lectorxd' && slug) {
     return `https://lectorxd.com/manga/${slug}${one != null ? `/leer/${one}${ctx.group ? `?g=${ctx.group}` : ''}` : ''}`
   }
@@ -68,7 +70,7 @@ async function compose(item, lookup) {
   for (const platform of Object.keys(NAMES)) {
     const own = item.entries.filter((e) => e.platform === platform)
     if (!own.length) continue
-    const ctx = await lookup(platform, own[0].workId).catch(() => ({}))
+    const ctx = await lookup(platform, own[0].workId, item.workTitle).catch(() => ({}))
     const numbers = own.filter((e) => !e.extra && !e.oneshot).map((e) => Number(e.number))
     // Si en esta plataforma no quedaron todos, el enlace dice cuáles.
     const partial = own.length < chapters.length && numbers.length ? ` (Cap. ${discord.joinNumbers(numbers)})` : ''

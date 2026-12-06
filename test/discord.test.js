@@ -51,7 +51,8 @@ test('Discord: un capítulo en dos plataformas es un solo aviso con sus enlaces'
   assert.match(embed.description, /https:\/\/capibaratraductor\.com\/scan\/manga\/mi-obra\/chapters\/19/)
   assert.match(embed.description, /https:\/\/lectorxd\.com\/manga\/mi-obra\/leer\/19\?g=7/)
   assert.equal(embed.image.url, 'https://img/c.webp')
-  assert.deepEqual(embed.fields.map((f) => f.value), ['`Cap. 19`', '`Manga`', '`En emisión`'])
+  assert.match(embed.description, /Cap\. 19 · ya disponible/)
+  assert.deepEqual(embed.fields.map((f) => f.value), ['`Manga`', '`En emisión`'])
 })
 
 test('Discord: varios capítulos salen juntos y enlazan a la obra', async (t) => {
@@ -61,7 +62,7 @@ test('Discord: varios capítulos salen juntos y enlazan a la obra', async (t) =>
   await announce.flush(lookup)
   assert.equal(sent.length, 1)
   assert.match(sent[0].embeds[0].description, /manga\/mi-obra\)/)
-  assert.equal(sent[0].embeds[0].fields[0].value, '`Cap. 3 al 5`')
+  assert.match(sent[0].embeds[0].description, /Cap\. 3 al 5/)
 })
 
 test('Discord: los programados esperan su hora, uno por fecha, y los atrasados no salen solos', async (t) => {
@@ -83,4 +84,15 @@ test('Discord: los programados esperan su hora, uno por fecha, y los atrasados n
   assert.equal(announce.list()[0].late, true)
   announce.cancel(data.announcements[0].id)
   assert.equal(announce.list().length, 0)
+})
+
+test('Discord: Capibara, LectorXD y ManhwaWeb salen como tres enlaces, uno por línea', async (t) => {
+  const { sent } = fakeDiscord(t)
+  fakeStore()
+  const three = async (platform) => (platform === 'manhwaweb' ? { work: { id: 'obra_123', coverUrl: 'https://img1mw.xyz/c.webp' } } : lookup(platform))
+  for (const p of ['capibara', 'lectorxd', 'manhwaweb']) announce.record(entry(p, 5))
+  await announce.flush(three)
+  const lines = sent[0].embeds[0].description.split('\n').filter((l) => l.startsWith('📖'))
+  assert.equal(lines.length, 3)
+  assert.match(lines[2], /Leer en ManhwaWeb.*https:\/\/manhwaweb\.com\/manhwa\/obra_123/)
 })

@@ -53,7 +53,7 @@ const PLATFORMS = {
     mark: 'MW',
     heroSub: 'Sube capítulos a ManhwaWeb directo desde tu escritorio.',
     kana: '',
-    caps: ['volume'],
+    caps: ['volume', 'publish'],
     authMode: 'oauth',
     account: 'Inicia sesión con la ventana embebida de ManhwaWeb.',
   },
