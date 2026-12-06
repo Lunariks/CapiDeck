@@ -13,6 +13,10 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const { net } = require('electron')
+// Usar la pila de red de Chromium (net.fetch) para evitar errores de certificados/DNS en Windows.
+globalThis.fetch = net.fetch
+
 const { PlatformError, createClient, createPacer, multipart, filePart } = require('./http')
 const diagnostics = require('../diagnostics')
 const store = () => require('../store')
@@ -86,7 +90,8 @@ async function signIn({ username, password, clientId: cid, clientSecret: csecret
     data = await res.json().catch(() => ({}))
   } catch (err) {
     console.error('MangaDex Auth Error details:', err.message, err.cause, err.stack)
-    throw new PlatformError(`No se pudo conectar con MangaDex para iniciar sesión: ${err.message}`, 'network', 0)
+    const detail = err.cause?.code || err.cause?.message || err.message
+    throw new PlatformError(`No se pudo conectar con MangaDex para iniciar sesión: ${detail}`, 'network', 0)
   }
 
   if (!res.ok) {
