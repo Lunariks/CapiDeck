@@ -116,6 +116,11 @@ function renderPlatform() {
   renderPlatformMenu()
 }
 
+/** Plataformas en pausa: se ven en el menú pero no se pueden elegir. Poner en true para reactivar MangaDex. */
+const PLATFORM_PAUSED = { mangadex: 'No disponible por el momento' }
+const isPaused = (id) => Boolean(PLATFORM_PAUSED[id])
+const usable = (id) => (PLATFORMS[id] && !isPaused(id) ? id : 'capibara')
+
 function renderPlatformMenu() {
   const list = $('#platformList')
   list.innerHTML = ''
@@ -123,19 +128,21 @@ function renderPlatformMenu() {
     const p = PLATFORMS[id]
     const active = id === state.platform
     const ok = isConnected(id)
-    const sub = isCapibara(id)
+    const paused = isPaused(id)
+    const sub = paused ? PLATFORM_PAUSED[id] : isCapibara(id)
       ? (state.profiles.length ? (state.profiles.find((x) => x.id === state.activeScanId)?.name || 'Elige un scan') : 'Agrega la API key de tu scan')
       : ok ? `Conectado: ${accountName(id)}` : 'Sin iniciar sesión'
     list.append(el('li', {},
       el('button', {
         type: 'button', role: 'menuitemradio', 'aria-checked': String(active),
-        class: `scan-item platform-item${active ? ' active' : ''}`, dataset: { platform: id },
+        class: `scan-item platform-item${active ? ' active' : ''}${paused ? ' paused' : ''}`, dataset: { platform: id },
+        disabled: paused, 'aria-disabled': String(paused), title: paused ? PLATFORM_PAUSED[id] : '',
         onclick: () => switchPlatform(id),
       },
       el('span', { class: 'platform-mark', text: p.mark }),
       el('span', { class: 'scan-item-text' },
         el('span', { class: 'scan-item-name', text: p.full }),
-        el('span', { class: `scan-item-sub ${ok ? 'ok' : 'warn'}`, text: sub })),
+        el('span', { class: `scan-item-sub ${ok && !paused ? 'ok' : 'warn'}`, text: sub })),
       active ? el('span', { class: 'scan-item-check', html: ICON_CHECK_SM }) : null)))
   }
 }
@@ -153,6 +160,7 @@ function closePlatformMenu() {
 
 async function switchPlatform(id) {
   closePlatformMenu()
+  if (isPaused(id)) return toast('info', `${plat(id).full}: ${PLATFORM_PAUSED[id]}`)
   if (id === state.platform) return
   if (state.uploading) return toast('warn', 'Hay una subida en curso', 'Espera a que termine para cambiar de plataforma.')
   const res = await window.capi.platform.setActive(id)
@@ -170,7 +178,7 @@ function applyActivePlatform(id, { animate = false } = {}) {
     document.body.classList.add('theme-anim')
     setTimeout(() => document.body.classList.remove('theme-anim'), 350)
   }
-  state.platform = PLATFORMS[id] ? id : 'capibara'
+  state.platform = usable(id)
   refreshConnected()
   renderPlatform()
   emit('platformChanged', state.platform)
@@ -320,7 +328,7 @@ function onSessionExpired(error) {
 async function initPlatforms() {
   const res = await window.capi.platform.state()
   if (res.ok) {
-    state.platform = PLATFORMS[res.data.active] ? res.data.active : 'capibara'
+    state.platform = usable(res.data.active)
     state.sessions = res.data.sessions || {}
     state.platformInfo = res.data.info || null
     for (const p of PLATFORM_IDS) appliedSession[p] = sessionSig(state.sessions[p])

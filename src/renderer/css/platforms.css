@@ -189,3 +189,7 @@ body[data-platform="mangadex"] #alsoWrap { display: none !important; }
 .md-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .md-fields[hidden] { display: none; }
 .md-fields .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* Plataforma en pausa */
+.platform-item.paused { opacity: .55; cursor: not-allowed; }
+.platform-item.paused:hover { background: transparent; }
