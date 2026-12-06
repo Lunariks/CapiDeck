@@ -1023,7 +1023,7 @@ function initBatchDrop() {
 
 function setMode(mode) {
   if (state.uploading) return
-  state.mode = mode === 'batch' ? 'batch' : 'single'
+  state.mode = mode === 'batch' && state.platform !== 'mangadex' ? 'batch' : 'single'
   localStorage.setItem('mode', state.mode)
   document.body.classList.toggle('mode-batch', state.mode === 'batch')
   $$('#modeSwitch button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === state.mode)))

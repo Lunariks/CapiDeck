@@ -173,93 +173,19 @@ body[data-platform="mangadex"] {
   --accent: #ff6740;
   --on-accent: #212121;
 }
-
-body[data-platform="mangadex"] .mangadex-only .accent,
-body[data-platform="mangadex"] .mangadex-only .btn-primary,
-body[data-platform="mangadex"] .mangadex-only .button-primary,
-body[data-platform="mangadex"] .mangadex-only .btn:focus,
-body[data-platform="mangadex"] .mangadex-only .button:focus {
-  background-color: var(--accent) !important;
-  border-color: var(--accent) !important;
-  color: var(--accent) !important;
-}
-body[data-platform="mangadex"] .mangadex-only .accent:hover,
-body[data-platform="mangadex"] .mangadex-only .btn-primary:hover,
-body[data-platform="mangadex"] .mangadex-only .button-primary:hover {
-  background-color: #e65a3a !important;
-}
-/* ----- Fin tema MangaDex ----- */
-/* ----- Tema MangaDex (naranja característico) ----- */
-body[data-platform="mangadex"] .mangadex-only .accent,
-body[data-platform="mangadex"] .mangadex-only .btn-primary,
-body[data-platform="mangadex"] .mangadex-only .button-primary,
-body[data-platform="mangadex"] .mangadex-only .btn:focus,
-body[data-platform="mangadex"] .mangadex-only .button:focus {
-  background-color: #ff6740 !important;
-  border-color: #ff6740 !important;
-  color: #ff6740 !important;
-}
-body[data-platform="mangadex"] .mangadex-only .accent:hover,
-body[data-platform="mangadex"] .mangadex-only .btn-primary:hover,
-body[data-platform="mangadex"] .mangadex-only .button-primary:hover {
-  background-color: #e65a3a !important;
-}
-body[data-platform="mangadex"] .mangadex-only .grid-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  align-items: start !important;
-}
-body[data-platform="mangadex"] .mangadex-only .label {
-  min-width: 0 !important;
-  max-width: 100% !important;
-  color: #ff6740 !important;
-}
-body[data-platform="mangadex"] .mangadex-only .option,
-body[data-platform="mangadex"] .mangadex-only .option-title,
-body[data-platform="mangadex"] .mangadex-only .option-desc {
-  color: #ff6740 !important;
-}
-/* ----- Fin tema MangaDex ----- *//* Evita que labels, notas y controles ensanchen las tarjetas de MangaDex. */
-body[data-platform="mangadex"] .mangadex-only .grid-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-}
-
-body[data-platform="mangadex"] .mangadex-only .field,
-body[data-platform="mangadex"] .mangadex-only .option,
-body[data-platform="mangadex"] .mangadex-only .card-head,
-body[data-platform="mangadex"] .mangadex-only .card-head > div {
-  min-width: 0;
-  max-width: 100%;
-}
-
-body[data-platform="mangadex"] .mangadex-only .label {
-  min-width: 0;
-  max-width: 100%;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  overflow-wrap: anywhere;
-}
-
-body[data-platform="mangadex"] .mangadex-only .hint,
-body[data-platform="mangadex"] .mangadex-only .option-title,
-body[data-platform="mangadex"] .mangadex-only .option-desc {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: normal;
-}
-
-body[data-platform="mangadex"] .mangadex-only input:not([type="checkbox"]):not([type="radio"]),
-body[data-platform="mangadex"] .mangadex-only select {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-}
-
-@media (max-width: 520px) {
-  body[data-platform="mangadex"] .mangadex-only .grid-2 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
+/* MangaDex usa sus propias tarjetas y sube de a un capítulo. */
+body[data-platform="mangadex"] [data-pane="upload"] .column-form .card:not(.mangadex-only),
+body[data-platform="mangadex"] #modeSwitch,
+body[data-platform="mangadex"] #alsoWrap { display: none !important; }
+.md-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.md-chips:not(:empty) { margin-bottom: 10px; }
+.md-search { display: flex; gap: 8px; }
+.md-search input { flex: 1; min-width: 0; }
+.md-results { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.md-results:empty { margin: 4px 0; }
+.md-results button { width: 100%; justify-content: flex-start; }
+.md-check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; line-height: 1.4; }
+.md-check input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
+.md-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.md-fields[hidden] { display: none; }
+.md-fields .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

@@ -14,6 +14,8 @@ const capibaraUpload = require('../upload')
 const mangation = require('./mangation')
 const lectorxd = require('./lectorxd')
 const mangadex = require('./mangadex')
+const fs = require('node:fs')
+const { imageSize, TYPES } = require('../utils/mangadex-validator')
 // El convertidor usa Electron: se carga solo cuando hace falta (y las pruebas no lo necesitan).
 const webp = () => require('../webp')
 const { describeFile } = require('../files')
@@ -44,7 +46,7 @@ function info() {
     },
     lectorxd: {},
     mangadex: {
-      maxChapterBytes: 300 * 1024 * 1024, // 300MB límite total por capítulo
+      maxChapterBytes: 300 * 1024 * 1024,
     },
   }
 }
@@ -232,6 +234,17 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
     }
   }
 
+  /** MangaDex no admite WebP: lo que no sea JPEG, PNG o GIF se pasa a PNG. */
+  const mangadexPages = async () => {
+    const out = []
+    for (const [i, f] of pages.entries()) {
+      const page = TYPES.includes(f.type) ? f : await webp().toWebp(f, { format: 'png' }, signal)
+      out.push({ ...page, ...imageSize(await fs.promises.readFile(page.path)) })
+      onProgress({ phase: 'convert', done: i + 1, total: pages.length })
+    }
+    return out
+  }
+
   const run = async (t) => {
     const { platform } = t
     const report = mixer.for(platform, { convertShare: convertShareOf(platform) })
@@ -241,6 +254,15 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
       const workId = joints.isJointId(t.workId) ? t.workId : Number(t.workId)
       const data = await capibaraUpload.uploadChapter(key(), { workId, chapter, files: entries }, { signal, onProgress: report })
       notify(platform)
+      return data
+    }
+    if (platform === 'mangadex') {
+      // Va sola: tiene su propio formulario (grupos, idioma y condiciones).
+      if (targets.length > 1) throw new Error('MangaDex se sube por separado.')
+      const data = await mangadex.withSession(async (session) => mangadex.uploadChapter(session, {
+        workId: String(t.workId), chapter: chapter.mangadex || {}, files: await mangadexPages(), signal, onProgress: report,
+      }))
+      diagnostics.info(platform, `Capítulo → obra ${t.workId}: subido (id ${data.id}).`)
       return data
     }
     if (chapter.extra) {

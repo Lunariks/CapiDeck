@@ -182,85 +182,49 @@
               <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
               <input type="text" id="mangaWorkSearch" placeholder="Buscar o pegar UUID/URL...>" autocomplete="off" spellcheck="false" />
             </div>
-            <div class="chips" id="mangaLangChips" data-cap="languages">
-              <button type="button" class="chip active" data-lang="">Todas</button>
-              <button type="button" class="chip" data-lang="es">ES</button>
-              <button type="button" class="chip" data-lang="en">EN</button>
-            </div>
             <ul class="combo-list" id="mangaWorkList" role="listbox"></ul>
           </div>
         </div>
-        <div class="work-info" id="mangaWorkInfo" hidden></div>
       </div>
 
-      <!-- Formulario de capítulo MangaDex -->
-      <div class="card mangadex-only" data-cap="mangadex-chapter">
+      <!-- MangaDex: primero el grupo, como en su web -->
+      <div class="card mangadex-only">
         <div class="card-head">
           <span class="step">2</span>
           <div>
+            <h2><span class="hl">Grupo</span></h2>
+            <p class="muted">Busca tu grupo (puedes elegir varios) o marca que no pertenece a ninguno.</p>
+          </div>
+        </div>
+        <div class="md-chips" id="mdGroupChips"></div>
+        <div class="md-search">
+          <input type="text" id="mdGroupSearch" placeholder="Nombre del grupo" autocomplete="off" spellcheck="false" />
+          <button type="button" class="btn secondary" id="mdGroupFind">Buscar</button>
+        </div>
+        <ul class="md-results" id="mdGroupResults"></ul>
+        <label class="md-check"><input type="checkbox" id="mdNoGroup" /><span>No afiliado a ningún grupo</span></label>
+      </div>
+
+      <div class="card mangadex-only" id="mdDetails">
+        <div class="card-head">
+          <span class="step">3</span>
+          <div>
             <h2>Detalles del <span class="hl">capítulo</span></h2>
-            <p class="muted">Completa los campos obligatorios para la subida a MangaDex.</p>
+            <p class="muted">Sin ceros a la izquierda (6, no 06). Decimales para extras u omake (1.5).</p>
           </div>
         </div>
-        <div class="grid-2">
-          <label class="field" data-cap="oneshot">
-            <span class="label"><input type="checkbox" id="mangaOneshot" />Esta es una Oneshot</span>
-            <span class="hint">Marca si es una historia única (no tiene capítulos posteriores).</span>
-          </label>
-          <label class="field" data-cap="volume">
-            <span class="label">Número de <span id="mangaVolumeLabel">Tomo</span> <em>*</em></span>
-            <input type="number" id="mangaVolume" step="1" min="0" placeholder="Ej. 1" />
-            <span class="hint">No uses ceros a la izquierda (usa `1` no `01`). Admite decimales para omake (ej. `1.5`).</span>
-          </label>
-          <div class="field">
-            <span class="label">Número de <span id="mangaChapterLabel">Capítulo</span> <em>*</em></span>
-            <input type="number" id="mangaChapter" step="any" min="0" placeholder="Ej. 1 o 1.5" />
-            <span class="hint" id="mangaChapterHint"></span>
+        <p class="muted" id="mdLocked">Elige primero el grupo.</p>
+        <fieldset class="md-fields" id="mdFields">
+          <label class="md-check"><input type="checkbox" id="mdOneshot" /><span>Es un Oneshot</span></label>
+          <div class="grid-2">
+            <label class="field"><span class="label">Tomo</span><input type="text" id="mdVolume" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></label>
+            <label class="field"><span class="label">Capítulo <em>*</em></span><input type="text" id="mdChapter" inputmode="decimal" placeholder="Ej. 6 o 1.5" autocomplete="off" /></label>
           </div>
-          <label class="field" data-cap="language">
-            <span class="label">Idioma de <span id="mangaLangChapter">Traducción</span> <em>*</em></span>
-            <select id="mangaTranslationLanguage" required>
-              <option value="">Selecciona un idioma</option>
-              <!-- Opciones se cargarán dinámicamente -->
-            </select>
-          </label>
-          <label class="field">
-            <span class="label">Título del capítulo</span>
-            <input type="text" id="mangaChapterTitle" maxlength="256" placeholder="Opcional — p. ej. «Primer episodio»" />
-          </label>
-        </div>
-        <div class="option" data-cap="extras">
-          <div class="option-text">
-            <span class="option-title">Es un extra (arte, ilustración, contenido fuera de capítulos)</span>
-            <span class="option-desc">Se muestra como «Extra N» y no cuenta como capítulo. Los extras llevan su propia numeración.</span>
-          </div>
-          <label class="switch"><input type="checkbox" id="mangaExtraToggle" /><span></span></label>
-        </div>
-        <div class="divider"></div>
-        <div class="option" data-cap="acceptance">
-          <div class="option-text">
-            <span class="option-title">Acepto los Términos de Servicio y Política de Contenido de MangaDex</span>
-            <span class="option-desc">Requerido para subir capítulos.</span>
-          </div>
-          <label class="switch"><input type="checkbox" id="mangaTerms1" /><span></span></label>
-        </div>
-        <div class="divider"></div>
-        <div class="option" data-cap="acceptance">
-          <div class="option-text">
-            <span class="option-title">Autorización como grupo de scanlation</span>
-            <span class="option-desc">Autorizo que este capítulo se suba como parte de mi grupo de scanlation.</span>
-          </div>
-          <label class="switch"><input type="checkbox" id="mangaTerms2" /><span></span></label>
-        </div>
-        <div class="divider"></div>
-        <label class="field" data-cap="announce">
-          <span class="label">Avisar en Discord <span class="badge featured">★</span></span>
-          <select id="mangaAnnounceDefault">
-            <option value="default" selected>Si no marco ninguna ★: la del scan por defecto</option>
-            <option value="cover">Si no marco ninguna ★: la portada de la obra</option>
-          </select>
-          <span class="hint" id="mangaAnnounceHint">Sale en grande en los avisos de los webhooks.</span>
-        </label>
+          <label class="field"><span class="label">Idioma de traducción <em>*</em></span><select id="mdLanguage"></select></label>
+          <label class="field"><span class="label">Nombre del capítulo</span><input type="text" id="mdTitle" maxlength="255" placeholder="Opcional, sin número ni tomo" autocomplete="off" /></label>
+          <label class="md-check"><input type="checkbox" id="mdAccept" /><span>Al subir confirmo que: he leído y acepto los Términos de Servicio; he leído y acepto la Política de Contenido; y estoy autorizado por el titular de los derechos para subir este contenido a MangaDex.</span></label>
+          <span class="hint error" id="mdError"></span>
+        </fieldset>
       </div>
 
       <!-- Numeración (varios capítulos) -->
@@ -1286,6 +1250,7 @@
   <script src="js/names.js"></script>
   <script src="js/picker.js"></script>
   <script src="js/single.js"></script>
+  <script src="js/mangadex.js"></script>
   <script src="js/batch.js"></script>
   <script src="js/uploaded.js"></script>
   <script src="js/batch-upload.js"></script>

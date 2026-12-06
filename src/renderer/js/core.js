@@ -252,7 +252,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
    Errores de la API
    ========================================================= */
 function handleApiError(error, title) {
-  if (/^mangation\.session_expired$/.test(error.code || '')) return onSessionExpired(error)
+  if (/^(mangation|mangadex)\.session_expired$/.test(error.code || '')) return onSessionExpired(error)
   if (error.code === 'api.key_missing' || error.code === 'api.key_invalid') {
     toast('error', `${activeProfile()?.name || 'Scan'}: API key no válida`, error.message, 8000)
     state.me = null

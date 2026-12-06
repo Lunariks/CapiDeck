@@ -43,14 +43,9 @@ const PLATFORMS = {
     mark: 'MD',
     heroSub: 'Sube capítulos a MangaDex directo desde tu escritorio.',
     kana: '',
-    caps: ['volume', 'extras', 'publish', 'languages'],
-    // MangaDex no tiene panel de creación de obras en la app
-    // Los campos específicos:
-    // - oneshot: checkbox
-    // - volume/chapter: números enteros sin ceros a la izquierda, decimales para omake
-    // - translationLanguage: selector obligatorio
-    // - chapterTitle: campo opcional
-    // - acceptance: 2 checkboxes obligatorias (TOS + autorización de grupo)
+    caps: ['volume'],
+    userLabel: 'Usuario',
+    account: 'Usa tu usuario de MangaDex y un Personal Client (Ajustes de tu cuenta → API Clients).',
   },
 }
 const PLATFORM_IDS = Object.keys(PLATFORMS)
@@ -116,6 +111,7 @@ function renderPlatform() {
   const isMangadex = state.platform === 'mangadex'
   $('#platformWorkCard').hidden = isMangadex
   $$('.mangadex-only').forEach((el) => { el.hidden = !isMangadex })
+  if (isMangadex && state.mode === 'batch' && typeof setMode === 'function') setMode('single')
   
   renderPlatformMenu()
 }

@@ -35,6 +35,7 @@ async function boot() {
   initLightbox()
   initForm()
   initUpload()
+  initMangaDex()
   renderThumbs()
   renderWorkTrigger()
 

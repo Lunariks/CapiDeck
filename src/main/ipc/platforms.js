@@ -123,6 +123,8 @@ function register() {
     return res
   }))
 
+  handle('mangadex:groups', (query) => mangadex.findGroups(String(query || '')))
+
   handle('platform:searchCatalog', withSessions(async (platform, query) => {
     if (platform === 'mangadex') {
       return mangadex.searchManga(query)
