@@ -127,6 +127,9 @@ async function signIn({ username, password, clientId: cid, clientSecret: csecret
   store().setSecret(SECRET_CLIENT_SECRET, csecret)
 
   // El perfil es opcional: si no responde, queda el usuario escrito en el formulario.
+  const claims = (() => { try { return JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString()) } catch { return {} } })()
+  // Solo la forma, nunca el valor: sirve para diagnosticar «Invalid token sub format».
+  diagnostics.info(ID, `Token recibido: sub ${/^[0-9a-f-]{36}$/i.test(claims.sub || '') ? 'UUID' : `«${String(claims.sub || '').replace(/[0-9a-f]/gi, 'x').slice(0, 60)}»`}, azp ${claims.azp ? 'sí' : 'no'}, usuario ${claims.preferred_username ? 'sí' : 'no'}.`)
   const profile = await getMe(accessToken)
   if (profile.rejected) {
     // Un token que la API no acepta no sirve para subir: mejor decirlo ahora que al subir.
