@@ -127,7 +127,7 @@ function renderPlatform() {
 }
 
 /** Plataformas en pausa: se ven en el menú pero no se pueden elegir. Poner en true para reactivar MangaDex. */
-const PLATFORM_PAUSED = { mangadex: 'No disponible por el momento' }
+const PLATFORM_PAUSED = { mangadex: 'No disponible por el momento', manhwaweb: 'No disponible por el momento' }
 const isPaused = (id) => Boolean(PLATFORM_PAUSED[id])
 const usable = (id) => (PLATFORMS[id] && !isPaused(id) ? id : 'capibara')
 
