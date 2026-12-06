@@ -101,7 +101,7 @@ sessionHolder.save = (session) => {
 
 function extractProjectOptions(html) {
   const searchBlock = /id=['"]mangaSearchResults['"][^>]*>([\s\S]*?)(?:<\/div>\s*(?:<\/div>|<script|<section|$)|<form\b)/i.exec(html)?.[1] || html
-  const optionRe = /<div\([^>]*class=['"][^"]*\project-option\[^"]*['"][^>]*)>([\\]*?)(?=<div\[^>]*class=['"][^"]*\project-option\|<\section>|<script|<form\|$)/gi
+  const optionRe = /<div\b([^>]*class=['"][^'"]*project-option[^'"]*['"][^>]*)>([\s\S]*?)(?=<div\b[^>]*class=['"][^'"]*project-option|<\/section>|<script|<form\b|$)/gi
   const items = []
   const coversByTitle = new Map()
   let m
@@ -330,13 +330,13 @@ const listGenres = () =>
    'Parodia', 'Shojo', 'Shonen', 'Slice of Life', 'Supernatural', 
    'Tragedia', 'Yuri', 'Yaoi']
     const inner = m[2]
-    const btnMatch = /<button\([^>]*class=['"][^"]*\project-select\['"][^>]*)>([\\]*?)<\button>/i.exec(inner)
+    const btnMatch = /<button\b([^>]*class=['"][^'"]*project-select[^'"]*['"][^>]*)>([\s\S]*?)<\/button>/i.exec(inner)
     const allAttrs = `${attrs} ${btnMatch?.[1] || ''}`
     const id = /(?:data-manga-id|data-id|data-value|value)=['"](\d+)['"]/i.exec(allAttrs)?.[1]
-      || /onclick=[''][^'']*?(\d+)/i.exec(allAttrs)?.[1] || null
+      || /onclick=['"][^'"]*?(\d+)/i.exec(allAttrs)?.[1] || null
     const rawTitle = /(?:data-title|data-name)=['"]([^'"]+)['"]/i.exec(allAttrs)?.[1] || btnMatch?.[2] || ''
     const cleanTitle = decodeHtml(rawTitle).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
-    const imgSrc = /<img\[^>]*\src=['"]([^'"]+)['"]/i.exec(inner)?.[1] || null
+    const imgSrc = /<img\b[^>]*\bsrc=['"]([^'"]+)['"]/i.exec(inner)?.[1] || null
     const coverUrl = imgSrc ? decodeHtml(imgSrc) : null
     if (cleanTitle && coverUrl) coversByTitle.set(cleanTitle.toLowerCase(), coverUrl)
     if (id && cleanTitle) items.push({ id, title: cleanTitle, coverUrl })
@@ -366,7 +366,7 @@ function parseWorksFromHtml(html) {
     })
   }
 
-  const attrMatch = /\bdata-default-mangas=(?:"([^"]*)"'|'([^']*)')/i.exec(html)
+  const attrMatch = /\bdata-default-mangas=(?:"([^"]*)"|'([^']*)')/i.exec(html)
   if (attrMatch) {
     const rawJson = decodeHtml(attrMatch[1] ?? attrMatch[2] ?? '')
     try {
@@ -446,7 +446,7 @@ const client = createClient({
 const request = client.request
 
 function decodeHtml(str) {
-  return String(str || '').replace(/&(quot|#34|#x22|apos|#39|#x27|amp|lt|gt|#(\d+);/gi, (_, ent, dec) => {
+  return String(str || '').replace(/&(quot|#34|#x22|apos|#39|#x27|amp|lt|gt|#(\d+));/gi, (_, ent, dec) => {
     if (dec) return String.fromCharCode(Number(dec))
     switch (ent.toLowerCase()) {
       case 'quot': case '#34': case '#x22': return '"'
