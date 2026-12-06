@@ -90,7 +90,6 @@ async function signIn({ username, password, clientId: cid, clientSecret: csecret
   body.append('password', String(password))
   body.append('client_id', String(cid))
   body.append('client_secret', String(csecret))
-  body.append('scope', 'openid')
 
   let res, data
   try {
@@ -129,6 +128,11 @@ async function signIn({ username, password, clientId: cid, clientSecret: csecret
 
   // El perfil es opcional: si no responde, queda el usuario escrito en el formulario.
   const profile = await getMe(accessToken)
+  if (profile.rejected) {
+    // Un token que la API no acepta no sirve para subir: mejor decirlo ahora que al subir.
+    signOut()
+    throw new PlatformError(`MangaDex no aceptó el token de esta sesión (${profile.rejected}). Revisa que el usuario, la contraseña, el client_id y el client_secret sean los de tu Personal Client.`, `${ID}.invalid_credentials`, 400)
+  }
   const name = profile.username || String(username).trim()
   store().set(USER_KEY, { id: profile.id || null, username: name })
 
@@ -223,7 +227,8 @@ async function getMe(accessToken) {
     })
     const json = await res.json().catch(() => ({}))
     if (!res.ok) {
-      diagnostics.warn(ID, `MangaDex respondió ${res.status} al pedir el perfil.`)
+      diagnostics.warn(ID, `MangaDex respondió ${res.status} al pedir el perfil: ${json?.errors?.[0]?.detail || json?.errors?.[0]?.title || ''}`)
+      if (res.status === 400 || res.status === 401) return { id: null, username: null, email: null, rejected: json?.errors?.[0]?.detail || `HTTP ${res.status}` }
       const attrs = json?.data?.attributes || json || {}
       return { id: attrs.id || null, username: attrs.username || null, email: attrs.email || null }
     }
@@ -385,7 +390,12 @@ async function uploadChapter(session, { workId, chapter, files, signal, onProgre
   const call = async (opts) => {
     if (signal?.aborted) throw cancelled()
     session.accessToken = await accessToken() // una subida larga puede pasar de los 15 minutos
-    return client.request({ session, signal, ...opts })
+    try {
+      return await client.request({ session, signal, ...opts })
+    } catch (err) {
+      diagnostics.warn(ID, `${opts.method || 'GET'} ${String(opts.path).replace(/[0-9a-f-]{36}/g, ':id')} → ${err.status || ''} ${err.message}`)
+      throw err
+    }
   }
   const abandon = async (id) => {
     try {
