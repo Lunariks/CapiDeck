@@ -13,6 +13,7 @@ const joints = require('../joints')
 const capibaraUpload = require('../upload')
 const mangation = require('./mangation')
 const lectorxd = require('./lectorxd')
+const mangadex = require('./mangadex')
 // El convertidor usa Electron: se carga solo cuando hace falta (y las pruebas no lo necesitan).
 const webp = () => require('../webp')
 const { describeFile } = require('../files')

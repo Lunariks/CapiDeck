@@ -79,7 +79,7 @@ async function signIn({ username, password, clientId: cid, clientSecret: csecret
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
         Accept: 'application/json',
-        'User-Agent': 'CapiDeck (+https://github.com/Lunariks/CapiDeck)',
+        'User-Agent': 'CapiDeck/1.6.0',
       },
       body,
     })
