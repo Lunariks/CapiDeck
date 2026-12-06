@@ -7,6 +7,7 @@ const path = require('node:path')
 const { app, dialog, shell } = require('electron')
 const store = require('../store')
 const announce = require('../announce')
+const mangadex = require('../platforms/mangadex')
 const importer = require('../importer')
 const mainWindow = require('../window')
 const { keepOnly } = require('../upload')
@@ -32,6 +33,8 @@ function registerUpload() {
   })
   // Al terminar una tanda se envían (o programan) los avisos de Discord.
   handle('discord:flush', () => announce.flush(async (platform, workId) => {
+    // La obra de MangaDex puede no estar entre las seguidas: se pide por su id.
+    if (platform === 'mangadex') return { work: await mangadex.mangaCard(workId) }
     const work = (await platforms.works(platform, requireKey)).find((w) => String(w.id) === String(workId))
     if (platform === 'capibara') return { work, scan: store.getProfile(store.get('activeScanId'))?.slug }
     const user = platform === 'lectorxd' ? platforms.sessions().lectorxd?.user : null

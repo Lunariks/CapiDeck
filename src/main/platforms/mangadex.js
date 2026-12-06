@@ -27,6 +27,8 @@ const SECRET_CLIENT_ID = 'mangadexClientId'
 const SECRET_CLIENT_SECRET = 'mangadexClientSecret'
 const USER_KEY = 'mangadexUser'
 const DRAFT_KEY = 'mangadexUploadSession'
+// MangaDex rechaza peticiones sin identificación propia (net.fetch pondría la de un navegador).
+const USER_AGENT = 'CapiDeck/1.6.0 (+https://github.com/Lunariks/CapiDeck)'
 const BATCH_FILES = 10
 const BATCH_BYTES = 40 * 1024 * 1024
 
@@ -97,7 +99,7 @@ async function signIn({ username, password, clientId: cid, clientSecret: csecret
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
         Accept: 'application/json',
-        'User-Agent': 'CapiDeck/1.6.0',
+        'User-Agent': USER_AGENT,
       },
       body,
     })
@@ -168,7 +170,7 @@ async function refresh() {
   try {
     res = await fetch(`${AUTH_BASE}/token`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': USER_AGENT },
       body: new URLSearchParams({
         grant_type: 'refresh_token',
         refresh_token: refreshToken,
@@ -183,7 +185,11 @@ async function refresh() {
   }
   // Solo un rechazo cierra la sesión; un fallo del servidor se puede reintentar.
   if (res.status === 400 || res.status === 401) { signOut(); throw expired() }
-  if (!res.ok || !data.access_token) throw new PlatformError(`MangaDex no renovó la sesión (HTTP ${res.status}).`, 'http_error', res.status)
+  if (!res.ok || !data.access_token) {
+    const detail = data.error_description || data.error || ''
+    diagnostics.warn(ID, `La renovación de la sesión falló: HTTP ${res.status} ${detail}`)
+    throw new PlatformError(`MangaDex no renovó la sesión (HTTP ${res.status}). Cierra sesión y vuelve a entrar.`, 'http_error', res.status)
+  }
   store().setSecret(SECRET_ACCESS_TOKEN, data.access_token)
   if (data.refresh_token) store().setSecret(SECRET_REFRESH_TOKEN, data.refresh_token)
   return data.access_token
@@ -212,7 +218,7 @@ async function getMe(accessToken) {
       headers: {
         Authorization: `Bearer ${accessToken}`,
         Accept: 'application/json',
-        'User-Agent': 'CapiDeck (+https://github.com/Lunariks/CapiDeck)',
+        'User-Agent': USER_AGENT,
       },
     })
     const json = await res.json().catch(() => ({}))
@@ -314,6 +320,18 @@ function normalizeManga(data) {
     coverArtFileName: attrs.coverArt?.fileName || null,
     originalLanguage: attrs.originalLanguage || null,
     lastChapter: attrs.latestUploadedChapter || null,
+  }
+}
+
+/** Datos de la obra para el aviso de Discord (portada, formato y estado). */
+async function mangaCard(workId) {
+  const { data } = await client.request({ path: `/manga/${encodeURIComponent(workId)}?includes[]=cover_art` })
+  const file = data?.relationships?.find((r) => r.type === 'cover_art')?.attributes?.fileName
+  return {
+    id: data.id,
+    type: { ja: 'manga', ko: 'manhwa', zh: 'manhua', 'zh-hk': 'manhua' }[data.attributes?.originalLanguage] || '',
+    status: data.attributes?.status || '',
+    coverUrl: file ? `https://uploads.mangadex.org/covers/${data.id}/${file}.512.jpg` : '',
   }
 }
 
@@ -443,6 +461,7 @@ async function uploadChapter(session, { workId, chapter, files, signal, onProgre
 module.exports = {
   ID, LABEL,
   findGroups,
+  mangaCard,
   status,
   signIn,
   signOut,

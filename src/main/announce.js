@@ -13,7 +13,7 @@ const diagnostics = require('./diagnostics')
 const KEY = 'announcements'
 const LATE_MS = 10 * 60e3
 const TICK_MS = 30e3
-const NAMES = { capibara: 'CapibaraTraductor', lectorxd: 'LectorXD', mangation: 'Mangation' }
+const NAMES = { capibara: 'CapibaraTraductor', lectorxd: 'LectorXD', mangation: 'Mangation', mangadex: 'MangaDex' }
 const FORMATS = { manga: 'Manga', manhwa: 'Manhwa', manhua: 'Manhua', oneshot: 'Oneshot' }
 const STATUSES = { ongoing: 'En emisión', en_emision: 'En emisión', completed: 'Finalizado', finalizado: 'Finalizado', hiatus: 'En pausa' }
 
@@ -44,7 +44,9 @@ function group(entries, now = Date.now()) {
 }
 
 /** Enlace al capítulo (si es uno) o a la obra (si son varios). Sin datos suficientes, solo el nombre. */
-function linkFor(platform, work, numbers, ctx) {
+function linkFor(platform, work, numbers, ctx, own = []) {
+  // MangaDex: la subida devuelve el enlace del capítulo; con varios, el de la obra.
+  if (platform === 'mangadex') return (own.length === 1 && own[0].url) || `https://mangadex.org/title/${encodeURIComponent(own[0]?.workId)}`
   const one = numbers.length === 1 ? numbers[0] : null
   const slug = work?.slug && !/^\d+$/.test(work.slug) ? encodeURIComponent(work.slug) : null
   if (platform === 'capibara') {
@@ -59,17 +61,18 @@ function linkFor(platform, work, numbers, ctx) {
 
 /** Junta portada, enlaces y datos de la obra. `lookup(platform, workId)` → { work, scan, group }. */
 async function compose(item, lookup) {
-  const chapters = [...new Map(item.entries.map((e) => [`${e.extra ? 'x' : ''}${Number(e.number)}`, { number: Number(e.number), extra: Boolean(e.extra) }])).values()]
+  const chapters = [...new Map(item.entries.map((e) => [`${e.extra ? 'x' : ''}${Number(e.number)}`,
+    { number: Number(e.number), extra: Boolean(e.extra), ...(e.oneshot ? { oneshot: true } : {}) }])).values()]
   const links = []
   const data = { workTitle: item.workTitle, note: item.note, chapters, links, cover: '', format: '', status: '' }
   for (const platform of Object.keys(NAMES)) {
     const own = item.entries.filter((e) => e.platform === platform)
     if (!own.length) continue
     const ctx = await lookup(platform, own[0].workId).catch(() => ({}))
-    const numbers = own.filter((e) => !e.extra).map((e) => Number(e.number))
+    const numbers = own.filter((e) => !e.extra && !e.oneshot).map((e) => Number(e.number))
     // Si en esta plataforma no quedaron todos, el enlace dice cuáles.
     const partial = own.length < chapters.length && numbers.length ? ` (Cap. ${discord.joinNumbers(numbers)})` : ''
-    links.push({ name: NAMES[platform] + partial, url: linkFor(platform, ctx.work, own.some((e) => e.extra) ? [] : numbers, ctx) })
+    links.push({ name: NAMES[platform] + partial, url: linkFor(platform, ctx.work, own.some((e) => e.extra) ? [] : numbers, ctx, own) })
     data.cover ||= /^https:/.test(ctx.work?.coverUrl || '') ? ctx.work.coverUrl : ''
     data.format ||= FORMATS[String(ctx.work?.type || '').toLowerCase()] || ''
     data.status ||= STATUSES[String(ctx.work?.status || '').toLowerCase()] || ''
@@ -109,7 +112,7 @@ async function flush(lookup) {
 const isLate = (a, now = Date.now()) => Boolean(a.error) || now - a.sendAt > LATE_MS
 
 const list = () => queue().map((a) => ({
-  id: a.id, sendAt: a.sendAt, workTitle: a.data.workTitle, chapters: discord.joinNumbers(a.data.chapters.map((c) => c.number)),
+  id: a.id, sendAt: a.sendAt, workTitle: a.data.workTitle, chapters: a.data.chapters.every((c) => c.oneshot) ? 'Oneshot' : discord.joinNumbers(a.data.chapters.map((c) => c.number)),
   late: isLate(a), error: a.error || '',
 })).sort((a, b) => a.sendAt - b.sendAt)
 

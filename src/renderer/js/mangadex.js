@@ -107,11 +107,14 @@ async function mdUpload() {
     platform: 'mangadex',
     workId: work.id,
     workTitle: work.title,
+    announce: $('#mdDiscord').checked,
+    note: $('#mdDiscordNote').value.trim(),
     files: state.files.map((f) => ({ path: f.path })),
     chapter: { number: form.oneshot ? 'Oneshot' : form.chapter, mangadex: form },
   })
   unsubscribe()
   setUploadingUI(false)
+  announceDiscord()
 
   if (!res.ok) {
     state.files.forEach((f) => { f.status = null })
@@ -132,6 +135,7 @@ async function mdUpload() {
   $('#mdAccept').checked = false
   $('#mdTitle').value = ''
   $('#mdChapter').value = ''
+  $('#mdDiscordNote').value = ''
   state.attempted = false
   loadChapters()
 }

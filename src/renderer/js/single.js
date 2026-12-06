@@ -465,7 +465,7 @@ function resetForm(full) {
   state.attempted = false
   $('#chTitle').value = ''
   // MangaDex: se conservan grupo e idioma.
-  ;['#mdVolume', '#mdChapter', '#mdTitle'].forEach((id) => { $(id).value = '' })
+  ;['#mdVolume', '#mdChapter', '#mdTitle', '#mdDiscordNote'].forEach((id) => { $(id).value = '' })
   $('#mdOneshot').checked = $('#mdAccept').checked = false
   if (full) {
     $('#scheduleToggle').checked = false

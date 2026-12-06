@@ -222,12 +222,12 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
 
   // Se anota lo subido; el aviso sale al terminar la tanda (announce.flush).
   const targetOf = Object.fromEntries(targets.map((t) => [t.platform, t.workId]))
-  const notify = (platform) => {
+  const notify = (platform, extra = {}) => {
     if (!payload.announce) return
     try {
       announce.record({
         platform, workId: targetOf[platform], workTitle: payload.workTitle, note: payload.note,
-        number: chapter.number, extra: Boolean(chapter.extra), publishAt: chapter.publishAt || null,
+        number: chapter.number, extra: Boolean(chapter.extra), publishAt: chapter.publishAt || null, ...extra,
       })
     } catch (err) {
       diagnostics.warn('webhook', `No se pudo anotar el aviso: ${err.message}`)
@@ -263,6 +263,7 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
         workId: String(t.workId), chapter: chapter.mangadex || {}, files: await mangadexPages(), signal, onProgress: report,
       }))
       diagnostics.info(platform, `Capítulo → obra ${t.workId}: subido (id ${data.id}).`)
+      notify(platform, { number: data.number, oneshot: data.number == null, url: data.url })
       return data
     }
     if (chapter.extra) {

@@ -29,6 +29,7 @@ function joinNumbers(numbers) {
 }
 
 function chapterLabel(chapters) {
+  if (chapters.every((c) => c.oneshot)) return { short: 'Oneshot', note: '¡Nuevo oneshot!' }
   const normal = chapters.filter((c) => !c.extra).map((c) => c.number)
   const extra = chapters.filter((c) => c.extra).map((c) => c.number)
   return {

@@ -154,3 +154,27 @@ test('MangaDex: reglas del capítulo y de las páginas', () => {
   const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0x05, 0x00, 0x03, 0x20, 0])
   assert.deepEqual(imageSize(jpg), { width: 800, height: 1280 })
 })
+
+test('MangaDex: la renovación se identifica con su User-Agent', async (t) => {
+  const data = fakeStore(t)
+  Object.assign(data, { 'secret:mangadexAccessToken': jwt(-5), 'secret:mangadexRefreshToken': 'r1' })
+  let agent
+  t.mock.method(global, 'fetch', async (url, opts) => { agent = opts.headers['User-Agent']; return json({ access_token: jwt(900) }) })
+  await require('../src/main/platforms/mangadex').withSession(async () => 1)
+  assert.match(agent, /^CapiDeck\//)
+})
+
+test('MangaDex: el aviso de Discord enlaza el capítulo (o el oneshot) y lleva portada', async () => {
+  const announce = require('../src/main/announce')
+  const mangadex = require('../src/main/platforms/mangadex')
+  const lookup = async () => ({ work: { type: 'manga', status: 'ongoing', coverUrl: 'https://uploads.mangadex.org/covers/a/b.512.jpg' } })
+  const entry = { platform: 'mangadex', workId: UUID, workTitle: 'Obra', number: 1, url: 'https://mangadex.org/chapter/CAP' }
+  const one = await announce.compose({ workTitle: 'Obra', entries: [entry] }, lookup)
+  assert.deepEqual(one.links, [{ name: 'MangaDex', url: 'https://mangadex.org/chapter/CAP' }])
+  assert.match(one.cover, /512\.jpg$/)
+  const shot = await announce.compose({ workTitle: 'Obra', entries: [{ ...entry, number: null, oneshot: true }] }, lookup)
+  const message = require('../src/main/discord').buildMessage(shot, {})
+  assert.equal(message.embeds[0].fields[0].value, '`Oneshot`')
+  assert.doesNotMatch(JSON.stringify(message), /NaN/)
+  assert.ok(mangadex.mangaCard)
+})
