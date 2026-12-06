@@ -134,10 +134,31 @@ sessionHolder.save = (session) => {
   else store().setSecret(SECRET, encodeSession(session))
 }
 
+/**
+ * Red de Chromium (net.fetch) en vez del fetch de Node: en algunas redes (proxy, antivirus, VPN) Node
+ * no llega a ManhwaWeb («No se pudo conectar») y Chromium sí, igual que el navegador del usuario.
+ * net.fetch calcula solo el Content-Length y no admite cuerpos en flujo: el formulario se junta en memoria
+ * (son tandas de pocas páginas).
+ */
+async function chromiumFetch(url, { headers = {}, body, duplex, ...opts } = {}) {
+  let net = null
+  try { ({ net } = require('electron')) } catch { /* sin Electron (pruebas) */ }
+  if (!net?.fetch) return fetch(url, { ...opts, headers, body, ...(duplex ? { duplex } : {}) })
+  const { 'Content-Length': _length, ...rest } = headers
+  let payload = body
+  if (payload && typeof payload !== 'string' && !Buffer.isBuffer(payload)) {
+    const chunks = []
+    for await (const chunk of payload) chunks.push(Buffer.from(chunk))
+    payload = Buffer.concat(chunks)
+  }
+  return net.fetch(url, { ...opts, headers: rest, body: payload })
+}
+
 const client = createClient({
   id: ID,
   label: LABEL,
   base: () => base,
+  fetch: chromiumFetch,
   origin: ORIGIN,
   pacer: createPacer({ concurrency: 3, minGapMs: 120 }),
   auth: (session) => ({
