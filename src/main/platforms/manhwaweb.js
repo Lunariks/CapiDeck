@@ -234,8 +234,13 @@ function normUser(body = {}, prevActiveGroup = null) {
 function normWork(item) {
   const id = String(item?._id ?? item?.real_id ?? item?.id ?? item?.slug ?? '').trim()
   const title = String(item?.name_esp || item?.the_real_name || item?.title || item?.name || '').trim()
-  const cover = item?._imagen || item?.cover || item?.coverUrl || item?.imagen || null
-  const lastChapter = pickNumber(item?._numero_cap, item?.lastChapter)
+  const rawCover = [item?._imagen, item?.cover, item?.coverUrl, item?.imagen, item?.image, item?.img, item?.portada, item?._portada, item?.foto, item?.thumbnail]
+    .find((v) => typeof v === 'string' && v.trim())
+  let cover = rawCover ? rawCover.trim() : null
+  if (cover && cover.startsWith('//')) cover = `https:${cover}`
+  if (cover && !/^https?:\/\//i.test(cover)) cover = null // ruta relativa: sin dominio conocido no se puede mostrar
+  const lastChapter = pickNumber(item?._numero_cap, item?.numero_cap, item?.numero, item?.ultimo_cap, item?._ultimo_cap,
+    item?.ultimoCap, item?.last_chapter, item?.lastChapter, item?.chapters, item?.total_caps, item?.caps)
   return {
     id,
     slug: id,
@@ -314,8 +319,10 @@ async function queryCatalog(session, query, signal) {
 
   const seen = new Set()
   const out = []
+  let sampled = false
   for (const item of raw) {
     const w = normWork(item)
+    if (!sampled) { sampled = true; diagnostics.info(ID, `Campos de una obra: ${Object.keys(item || {}).slice(0, 25).join(', ')}${w.coverUrl ? '' : ' · sin portada utilizable'}.`) }
     if (!w.id || !w.title || seen.has(w.id)) continue
     seen.add(w.id)
     out.push(w)

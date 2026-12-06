@@ -199,8 +199,7 @@ body[data-platform="mangadex"] #alsoWrap { display: none !important; }
 
 /* ----- Tema ManhwaWeb (fondo #24292f, barra pizarra #2c3e50, turquesa #5ad3d1, índigo #3f48cc) ----- */
 body[data-platform="manhwaweb"],
-[data-theme="dark"] body[data-platform="manhwaweb"],
-[data-theme="light"] body[data-platform="manhwaweb"] {
+[data-theme="dark"] body[data-platform="manhwaweb"] {
   --bg: #24292f;
   --grid-line: rgba(90, 211, 209, .03);
   --grid-glow: rgba(90, 211, 209, .08);
@@ -220,6 +219,29 @@ body[data-platform="manhwaweb"],
   --glass: rgba(36, 41, 47, .92);
   --overlay: rgba(15, 18, 22, .76);
 }
+
+/* Modo claro: mismos acentos (turquesa e índigo), superficies claras con tinte pizarra */
+[data-theme="light"] body[data-platform="manhwaweb"] {
+  --bg: #eef2f6;
+  --grid-line: rgba(44, 62, 80, .05);
+  --grid-glow: rgba(90, 211, 209, .12);
+  --surface: #ffffff;
+  --surface-2: #f3f6fa;
+  --surface-3: #e5ebf2;
+  --border: #d8e0ea;
+  --border-strong: #c0cddb;
+  --text: #1b2733;
+  --text-2: #3d5066;
+  --text-3: #6f8196;
+  --accent: #1fb5b2;
+  --accent-2: #2cc6c3;
+  --accent-soft: rgba(31, 181, 178, .14);
+  --accent-text: #0e8a88;
+  --on-accent: #ffffff;
+  --glass: rgba(255, 255, 255, .92);
+  --overlay: rgba(44, 62, 80, .5);
+}
+[data-theme="light"] body[data-platform="manhwaweb"] .brand-logo { background: #2c3e50; border-color: #2c3e50; color: #5ad3d1; }
 
 body[data-platform="manhwaweb"] .brand-logo {
   background: #2c3e50;
