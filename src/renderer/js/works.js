@@ -6,7 +6,7 @@
 
 function coverImg(work, cls = 'cover') {
   return work.coverUrl
-    ? el('img', { class: cls, src: work.coverUrl, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(el('div', { class: cls })) })
+    ? el('img', { class: cls, src: work.coverUrl, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: state.platform === 'manhwaweb' ? 'origin' : 'no-referrer', onerror: (e) => e.target.replaceWith(el('div', { class: cls })) })
     : el('div', { class: cls })
 }
 

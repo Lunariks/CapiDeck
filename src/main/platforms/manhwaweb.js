@@ -239,7 +239,7 @@ function normWork(item) {
   let cover = rawCover ? rawCover.trim() : null
   if (cover && cover.startsWith('//')) cover = `https:${cover}`
   if (cover && !/^https?:\/\//i.test(cover)) cover = null // ruta relativa: sin dominio conocido no se puede mostrar
-  const lastChapter = pickNumber(item?._numero_cap, item?.numero_cap, item?.numero, item?.ultimo_cap, item?._ultimo_cap,
+  const lastChapter = pickNumber(item?._numero_cap, item?.numero_cap_esp, item?.numero_cap, item?.numero, item?.ultimo_cap, item?._ultimo_cap,
     item?.ultimoCap, item?.last_chapter, item?.lastChapter, item?.chapters, item?.total_caps, item?.caps)
   return {
     id,

@@ -2,7 +2,7 @@
  * Arranque de CapiUploader: carpeta de datos, una sola instancia, canales IPC, ventana principal y
  * los servicios de fondo (PSD, importación, actualizaciones).
  */
-const { app, BrowserWindow } = require('electron')
+const { app, BrowserWindow, session } = require('electron')
 const store = require('./store')
 const psd = require('./psd')
 const archives = require('./archives')
@@ -48,6 +48,13 @@ function openMainWindow() {
 }
 
 app.whenReady().then(async () => {
+  // Las portadas de ManhwaWeb (imgNmw.xyz) solo se sirven si la petición dice venir de su web.
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://*.xyz/*'] }, (details, cb) => {
+    let host = ''
+    try { host = new URL(details.url).hostname } catch { /* URL inválida */ }
+    if (!/^img\d*mw\.xyz$/i.test(host)) return cb({ cancel: false })
+    cb({ cancel: false, requestHeaders: { ...details.requestHeaders, Referer: 'https://manhwaweb.com/' } })
+  })
   require('./announce').start()
   const userData = app.getPath('userData')
   psd.init(userData).catch(() => {})
