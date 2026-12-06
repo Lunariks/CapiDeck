@@ -85,6 +85,7 @@ async function signIn({ username, password, clientId: cid, clientSecret: csecret
     })
     data = await res.json().catch(() => ({}))
   } catch (err) {
+    console.error('MangaDex Auth Error details:', err.message, err.cause, err.stack)
     throw new PlatformError(`No se pudo conectar con MangaDex para iniciar sesión: ${err.message}`, 'network', 0)
   }
 
