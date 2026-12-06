@@ -22,7 +22,7 @@ const announce = require('../announce')
 
 const IDS = ['capibara', 'mangation', 'lectorxd', 'mangadex']
 const LABELS = { capibara: 'Capibara', mangation: 'Mangation', lectorxd: 'LectorXD', mangadex: 'MangaDex' }
-const remote = { mangation, lectorxd, mangadex: require('./mangadex') }
+const remote = { mangation, lectorxd, mangadex }
 const EXISTING_TTL = 2 * 60e3
 
 const isId = (p) => IDS.includes(p)

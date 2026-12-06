@@ -384,34 +384,33 @@ async function initPlatforms() {
     if (!$('#mangaWorkCombo').contains(e.target)) closeMangaWorkPop()
   })
 
+  let mangaSearchSeq = 0
+  const mangaMessage = (text) => mangaWorkList.replaceChildren(el('li', { class: 'empty', text }))
+
   mangaWorkSearch.addEventListener('input', (e) => {
     if (state.platform !== 'mangadex') return
     clearTimeout(mangaSearchTimer)
     const q = e.target.value.trim()
-    mangaWorkList.innerHTML = ''
-    if (!q) { mangaWorkList.hidden = true; return }
+    const seq = ++mangaSearchSeq // una respuesta vieja no pisa a la nueva
+    mangaWorkList.replaceChildren()
+    if (!q) return
     mangaSearchTimer = setTimeout(async () => {
-      try {
-        const res = await window.capi.platform.searchCatalog(state.platform, q)
-        const works = res.ok ? res.data : []
-        mangaWorkList.innerHTML = ''
-        mangaWorkList.hidden = works.length === 0
-        for (const w of works) {
-          const li = el('li', { role: 'option', class: 'combo-item' },
-            el('span', { class: 'combo-item-title', text: w.title || '(sin título)' }),
-            el('span', { class: 'combo-item-id', text: w.id, style: 'font-size:0.75rem;opacity:0.6;' }))
-          li.addEventListener('click', () => {
-            mangaWorkValue.innerHTML = ''
-            mangaWorkValue.append(el('span', { class: 'placeholder', text: w.title || w.id }))
-            mangaWorkValue.dataset.workId = w.id
-            closeMangaWorkPop()
-            selectWork({ id: w.id, title: w.title || w.id }, { refreshChapters: false })
-          })
-          mangaWorkList.append(li)
-        }
-      } catch (err) {
-        diagnostics.warn('mangadex', `Búsqueda de obras falló: ${err.message}`)
-      }
+      mangaMessage('Buscando…')
+      const res = await window.capi.platform.searchCatalog('mangadex', q)
+      if (seq !== mangaSearchSeq) return
+      if (!res.ok) return mangaMessage(res.error.message)
+      if (!res.data.length) return mangaMessage('Sin resultados.')
+      mangaWorkList.replaceChildren(...res.data.map((w) => el('li', {
+        role: 'option',
+        onclick: () => {
+          const title = w.title || w.id
+          mangaWorkValue.replaceChildren(el('span', { class: 'work-title', text: title }))
+          closeMangaWorkPop()
+          selectWork({ id: w.id, title }, { refreshChapters: false })
+        },
+      }, el('div', { class: 'work-text' },
+        el('span', { class: 'work-title', text: w.title || '(sin título)', title: w.title }),
+        el('small', { class: 'muted', text: w.id })))))
     }, 300)
   })
 

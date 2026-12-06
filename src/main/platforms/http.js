@@ -180,7 +180,7 @@ function createClient(conf) {
       let res
       let body
       try {
-        res = await fetch(base() + path, {
+        res = await (conf.fetch || fetch)(base() + path, {
           method,
           signal: withTimeout(signal, form ? Math.max(timeoutMs, 10 * 60e3) : timeoutMs),
           headers: {

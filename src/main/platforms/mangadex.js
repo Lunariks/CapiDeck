@@ -14,8 +14,9 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { net } = require('electron')
-// Usar la pila de red de Chromium (net.fetch) para evitar errores de certificados/DNS en Windows.
-globalThis.fetch = net.fetch
+// Pila de red de Chromium (evita errores de certificados/DNS en Windows), solo para MangaDex:
+// cambiar el fetch global afectaba a las demás plataformas. http.js usa el global, ver abajo.
+const fetch = (...args) => (net?.fetch ? net.fetch(...args) : globalThis.fetch(...args))
 
 const { PlatformError, createClient, createPacer, multipart, filePart } = require('./http')
 const diagnostics = require('../diagnostics')
@@ -43,18 +44,32 @@ const client = createClient({
   id: ID,
   label: LABEL,
   base: () => API_BASE,
+  fetch: (...args) => fetch(...args),
   pacer: createPacer({ concurrency: 3, minGapMs: 200 }),
   auth: (session) => ({ Authorization: `Bearer ${session.accessToken}` }),
 })
 
 /* ---------- Sesión (OAuth2 con MangaDex) ---------- */
 
+/** Nombre de usuario que viaja dentro del token (sirve para sesiones ya guardadas sin nombre). */
+function tokenUsername(token) {
+  try {
+    return JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString()).preferred_username || null
+  } catch {
+    return null
+  }
+}
+
 function status() {
   const accessToken = store().getSecret(SECRET_ACCESS_TOKEN)
-  const user = store().get(USER_KEY)
-  // Strict check: user must have at least a username or id to be considered valid
-  const validUser = user && (user.username || user.id || user.email) ? user : null
-  return { loggedIn: Boolean(accessToken), user: validUser, expiresAt: null }
+  if (!accessToken) return { loggedIn: false, user: null, expiresAt: null }
+  let user = store().get(USER_KEY)
+  if (!user?.username) {
+    // Limpia lo que quedó guardado con «null».
+    user = { id: user?.id || null, username: tokenUsername(accessToken) || 'usuario de MangaDex' }
+    store().set(USER_KEY, user)
+  }
+  return { loggedIn: true, user, expiresAt: null }
 }
 
 /**
@@ -115,16 +130,12 @@ async function signIn({ username, password, clientId: cid, clientSecret: csecret
   clientId = cid
   clientSecret = csecret
 
-  // Obtener perfil del usuario autenticado
-  let user = null
-  try {
-    user = await getMe(accessToken)
-    store().set(USER_KEY, user)
-  } catch (err) {
-    diagnostics.warn(ID, `Sesión iniciada pero no se pudo leer el perfil: ${err.message}`)
-  }
+  // El perfil es opcional: si no responde, queda el usuario escrito en el formulario.
+  const profile = await getMe(accessToken)
+  const name = profile.username || String(username).trim()
+  store().set(USER_KEY, { id: profile.id || null, username: name })
 
-  diagnostics.info(ID, `Sesión iniciada en MangaDex iniciada en MangaDex como${user?.username || user?.id || (user?.email ? user.email.split('@')[0] : '')}}.`)
+  diagnostics.info(ID, `Sesión iniciada en MangaDex como ${name}.`)
   return status()
 }
 
@@ -174,6 +185,7 @@ async function getMe(accessToken) {
     })
     const json = await res.json().catch(() => ({}))
     if (!res.ok) {
+      diagnostics.warn(ID, `MangaDex respondió ${res.status} al pedir el perfil.`)
       const attrs = json?.data?.attributes || json || {}
       return { id: attrs.id || null, username: attrs.username || null, email: attrs.email || null }
     }
@@ -188,26 +200,31 @@ async function getMe(accessToken) {
 
 /* ---------- Búsqueda de obras ---------- */
 
+/** El catálogo es público: buscar no depende de la sesión (el token de MangaDex dura 15 minutos). */
 async function searchManga(query) {
-  return withSession(async ({ accessToken }) => {
-    const q = String(query || '').trim()
-    if (!q) return []
-    if (UUID_RE.test(q)) {
-      const manga = await client.request({
-        session: { accessToken },
-        method: 'GET',
-        path: `/manga/${encodeURIComponent(q)}`,
-      })
-      return [normalizeManga(manga?.data)]
-    }
-    const body = await client.request({
-      session: { accessToken },
-      method: 'GET',
-      path: `/manga?title=${encodeURIComponent(q)}&limit=10&order[relevance]=desc`,
-    })
-    const results = Array.isArray(body?.data) ? body.data : []
-    return results.map(normalizeManga).filter(Boolean)
-  })
+  const q = String(query || '').trim()
+  if (!q) return []
+  const uuid = /\/title\/([0-9a-f-]{36})/i.exec(q)?.[1] || (UUID_RE.test(q) ? q : null)
+  if (uuid) {
+    const manga = await client.request({ path: `/manga/${encodeURIComponent(uuid)}` })
+    return [normalizeManga(manga?.data)].filter(Boolean)
+  }
+  const body = await client.request({ path: `/manga?title=${encodeURIComponent(q)}&limit=10&order[relevance]=desc` })
+  return (Array.isArray(body?.data) ? body.data : []).map(normalizeManga).filter(Boolean)
+}
+
+/** Capítulos publicados de una obra (para sugerir número y avisar duplicados). */
+async function listChapters(session, workId) {
+  const ratings = ['safe', 'suggestive', 'erotica', 'pornographic'].map((r) => `&contentRating[]=${r}`).join('')
+  const body = await client.request({ path: `/manga/${encodeURIComponent(workId)}/feed?limit=500&order[chapter]=desc${ratings}` })
+  return (Array.isArray(body?.data) ? body.data : [])
+    .filter((c) => c.attributes?.chapter != null && c.attributes.chapter !== '')
+    .map((c) => ({
+      id: c.id,
+      number: Number(c.attributes.chapter),
+      title: c.attributes.title || '',
+      volumeNumber: c.attributes.volume ? Number(c.attributes.volume) : null,
+    }))
 }
 
 /**
@@ -408,6 +425,7 @@ module.exports = {
   withSession,
   listWorks,
   searchManga,
+  listChapters,
   validateMangaUuid,
   uploadChapter,
 }

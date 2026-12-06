@@ -7,6 +7,7 @@ const { dialog } = require('electron')
 const store = require('../store')
 const platforms = require('../platforms')
 const lectorxd = require('../platforms/lectorxd')
+const mangadex = require('../platforms/mangadex')
 const mainWindow = require('../window')
 const { describeFile, MAX_IMAGE_BYTES, IMAGE_EXTS } = require('../files')
 const { handle, requireKey, tasks } = require('./core')
@@ -124,8 +125,7 @@ function register() {
 
   handle('platform:searchCatalog', withSessions(async (platform, query) => {
     if (platform === 'mangadex') {
-      const works = await platforms.mangadex.searchManga(query)
-      return { ok: true, data: works }
+      return mangadex.searchManga(query)
     }
     const res = await lectorxd.searchCatalog(query)
     return res
