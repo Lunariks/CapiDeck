@@ -109,19 +109,13 @@ function renderPlatform() {
   if (!hasCap('schedule') && $('#scheduleToggle').checked) { $('#scheduleToggle').checked = false; $('#scheduleToggle').dispatchEvent(new Event('change')) }
   if (!hasCap('download') && state.view === 'download' && !isImportWindow) setView('upload')
   
-  // Mostrar/ocultar formulario MangaDex según la plataforma activa
+  // Aislar los formularios por plataforma.
+  // MangaDex tiene su propio selector de obra y sus propias tarjetas.
+  // Las demás plataformas conservan su selector/creación de obras.
+  // Usar hidden evita sobrescribir el display (grid/flex/block) definido por CSS.
   const isMangadex = state.platform === 'mangadex'
-  $('#mangaWorkCombo').toggle(isMangadex)
-  $('#mangaWorkInfo').toggle(isMangadex)
-  $('#mangaWorkCombo ~ .mangadex-only[data-cap="mangadex-chapter"]').toggle(isMangadex)
-  
-  // Para plataformas que no son MangaDex, ocultar el formulario MangaDex
-  $$('.mangadex-only').forEach(el => {
-    if (state.platform !== 'mangadex') el.style.display = 'none'
-  })
-  if (isMangadex) {
-    $$('.mangadex-only').forEach(el => el.style.display = 'block')
-  }
+  $('#platformWorkCard').hidden = isMangadex
+  $$('.mangadex-only').forEach((el) => { el.hidden = !isMangadex })
   
   renderPlatformMenu()
 }

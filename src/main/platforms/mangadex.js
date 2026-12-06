@@ -91,9 +91,32 @@ function prepareMangaDexPayload(chapterData, files) {
   return payload
 }
 
+/* ---------- Sesión (MangaDex no requiere login de credenciales) ---------- */
+
+function status() {
+  return { loggedIn: false, user: null, expiresAt: null }
+}
+
+/**
+ * MangaDex no usa inicio de sesión con usuario y contraseña en esta aplicación:
+ * las obras se gestionan directamente en mangadex.org. Se lanza un error
+ * descriptivo en lugar de dejar `signIn` como `undefined` (que provocaba
+ * "signIn is not a function" al abrir el modal de cuenta de MangaDex).
+ */
+async function signIn() {
+  throw new Error('MangaDex no requiere iniciar sesión con usuario y contraseña en esta aplicación. Las obras se gestionan directamente en mangadex.org.')
+}
+
+function signOut() {
+  return true
+}
+
 module.exports = {
   getUploadUrl,
   prepareMangaDexUpload,
   findGroups,
   prepareMangaDexPayload,
+  status,
+  signIn,
+  signOut,
 }

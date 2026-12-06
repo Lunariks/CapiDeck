@@ -158,3 +158,56 @@ main[data-pane="upload"] .step::before { counter-increment: paso; content: count
 .discord-pending > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .discord-pending small { color: var(--text-3); }
 .discord-pending small.late { color: #ef4444; }
+
+/* PATCH: aislamiento de vistas y layout MangaDex (v1.6.0) */
+/* hidden debe prevalecer sobre las reglas display de .card, .grid y otros componentes. */
+#platformWorkCard[hidden],
+.mangadex-only[hidden] {
+  display: none !important;
+}
+
+/* Evita que labels, notas y controles ensanchen las tarjetas de MangaDex. */
+body[data-platform="mangadex"] .mangadex-only .grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+body[data-platform="mangadex"] .mangadex-only .field,
+body[data-platform="mangadex"] .mangadex-only .option,
+body[data-platform="mangadex"] .mangadex-only .card-head,
+body[data-platform="mangadex"] .mangadex-only .card-head > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
+body[data-platform="mangadex"] .mangadex-only .label {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  overflow-wrap: anywhere;
+}
+
+body[data-platform="mangadex"] .mangadex-only .hint,
+body[data-platform="mangadex"] .mangadex-only .option-title,
+body[data-platform="mangadex"] .mangadex-only .option-desc {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+body[data-platform="mangadex"] .mangadex-only input:not([type="checkbox"]):not([type="radio"]),
+body[data-platform="mangadex"] .mangadex-only select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 520px) {
+  body[data-platform="mangadex"] .mangadex-only .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
