@@ -91,18 +91,29 @@ async function signIn({ username, password, clientId: cid, clientSecret: csecret
   body.append('client_id', String(cid))
   body.append('client_secret', String(csecret))
 
+  const hasSub = (token) => {
+    try { return Boolean(JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString()).sub) } catch { return false }
+  }
+  const requestToken = async (params) => {
+    const r = await fetch(`${AUTH_BASE}/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': USER_AGENT },
+      body: params,
+    })
+    return { res: r, data: await r.json().catch(() => ({})) }
+  }
+
   let res, data
   try {
-    res = await fetch(`${AUTH_BASE}/token`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Accept: 'application/json',
-        'User-Agent': USER_AGENT,
-      },
-      body,
-    })
-    data = await res.json().catch(() => ({}))
+    ;({ res, data } = await requestToken(body))
+    // Un token sin «sub» (identificador de usuario) lo rechaza la API: se prueba pidiendo el scope openid.
+    if (res.ok && data.access_token && !hasSub(data.access_token)) {
+      const retry = new URLSearchParams(body)
+      retry.append('scope', 'openid')
+      const second = await requestToken(retry)
+      diagnostics.info(ID, `El token no traía «sub»; con scope openid: ${second.res.ok && hasSub(second.data.access_token) ? 'sí lo trae' : 'tampoco'}.`)
+      if (second.res.ok && hasSub(second.data.access_token)) ({ res, data } = second)
+    }
   } catch (err) {
     console.error('MangaDex Auth Error details:', err.message, err.cause, err.stack)
     const detail = err.cause?.code || err.cause?.message || err.message
