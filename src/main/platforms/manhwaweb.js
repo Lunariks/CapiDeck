@@ -552,11 +552,16 @@ async function signIn() {
     let checking = false
     let capturedToken = null
     let timer = null
+    let poll = null
+    const seenHosts = new Set()
+    let lastNote = ''
+    const note = (msg) => { if (msg !== lastNote) { lastNote = msg; diagnostics.info(ID, msg) } }
 
     const cleanup = () => {
       clearTimeout(timer)
+      clearInterval(poll)
       try {
-        ses.webRequest.onBeforeSendHeaders({ urls: ['https://api.manhwaweb.com/*'] }, null)
+        ses.webRequest.onBeforeSendHeaders({ urls: ['https://*.manhwaweb.com/*'] }, null)
       } catch { /* noop */ }
       if (authWin && !authWin.isDestroyed()) {
         const w = authWin
@@ -586,6 +591,7 @@ async function signIn() {
               true,
             )
             token = parseJwtFromLocalStorage(storage)
+            if (!token) note(`Sesión: sin token en localStorage (claves: ${Object.keys(storage).slice(0, 12).join(', ') || 'ninguna'}).`)
           } catch { /* ventana aún cargando */ }
         }
         if (!token) return
@@ -597,9 +603,8 @@ async function signIn() {
         diagnostics.info(ID, `Sesión iniciada como ${user.name || user.username || 'usuario'}.`)
         done(resolve, status())
       } catch (err) {
-        if (err.code !== `${ID}.session_expired` && err.status !== 401 && err.status !== 403) {
-          diagnostics.warn(ID, `Verificación de sesión en espera: ${err.message}`)
-        }
+        // Se registra también el 401/403: antes se ignoraban y no había forma de saber por qué no entraba.
+        note(`Sesión: la verificación con ${DEFAULT_BASE} falló (${err.status || 'sin respuesta'}): ${err.message}`)
       } finally {
         checking = false
       }
@@ -611,9 +616,14 @@ async function signIn() {
       timer = setTimeout(() => tryVerify(), 350)
     }
 
-    ses.webRequest.onBeforeSendHeaders({ urls: ['https://api.manhwaweb.com/*'] }, (details, callback) => {
+    // El token puede viajar a cualquier subdominio de manhwaweb.com, no solo a api.
+    ses.webRequest.onBeforeSendHeaders({ urls: ['https://*.manhwaweb.com/*'] }, (details, callback) => {
       const headers = details.requestHeaders || {}
       const token = extractBearerToken(headers.Authorization || headers.authorization)
+      if (token) {
+        const host = new URL(details.url).host
+        if (!seenHosts.has(host)) { seenHosts.add(host); diagnostics.info(ID, `Sesión: la página envía un token a ${host}.`) }
+      }
       if (token && token !== capturedToken) {
         capturedToken = token
         setImmediate(() => tryVerify(token))
@@ -646,6 +656,8 @@ async function signIn() {
     w.webContents.on('did-finish-load', scheduleCheck)
     w.webContents.on('did-navigate', scheduleCheck)
     w.webContents.on('did-navigate-in-page', scheduleCheck)
+    // Iniciar sesión en una SPA no siempre navega: se revisa cada par de segundos mientras la ventana siga abierta.
+    poll = setInterval(scheduleCheck, 2500)
     w.on('closed', () => {
       authWin = null
       if (!settled) done(reject, cancelled('Inicio de sesión cancelado.'))
