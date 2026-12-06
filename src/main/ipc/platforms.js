@@ -123,6 +123,10 @@ function register() {
   }))
 
   handle('platform:searchCatalog', withSessions(async (platform, query) => {
+    if (platform === 'mangadex') {
+      const works = await platforms.mangadex.searchManga(query)
+      return { ok: true, data: works }
+    }
     const res = await lectorxd.searchCatalog(query)
     return res
   }))

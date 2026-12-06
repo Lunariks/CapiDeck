@@ -358,6 +358,67 @@ async function initPlatforms() {
   $('#accountModal').addEventListener('mousedown', (e) => { if (e.target.id === 'accountModal') closeAccountModal() })
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#accountModal').hidden) closeAccountModal() })
 
+  /* ---------- Selector de obras de MangaDex ---------- */
+  const mangaWorkTrigger = $('#mangaWorkTrigger')
+  const mangaWorkPop = $('#mangaWorkPop')
+  const mangaWorkSearch = $('#mangaWorkSearch')
+  const mangaWorkValue = $('#mangaWorkValue')
+  const mangaWorkList = $('#mangaWorkList')
+  let mangaSearchTimer = null
+
+  function closeMangaWorkPop() {
+    mangaWorkPop.hidden = true
+    mangaWorkTrigger.setAttribute('aria-expanded', 'false')
+  }
+
+  mangaWorkTrigger.addEventListener('click', () => {
+    if (state.platform !== 'mangadex') return
+    const open = !mangaWorkPop.hidden
+    mangaWorkPop.hidden = open
+    mangaWorkTrigger.setAttribute('aria-expanded', String(!open))
+    if (!open) mangaWorkSearch.focus()
+  })
+
+  document.addEventListener('mousedown', (e) => {
+    if (state.platform !== 'mangadex') return
+    if (!$('#mangaWorkCombo').contains(e.target)) closeMangaWorkPop()
+  })
+
+  mangaWorkSearch.addEventListener('input', (e) => {
+    if (state.platform !== 'mangadex') return
+    clearTimeout(mangaSearchTimer)
+    const q = e.target.value.trim()
+    mangaWorkList.innerHTML = ''
+    if (!q) { mangaWorkList.hidden = true; return }
+    mangaSearchTimer = setTimeout(async () => {
+      try {
+        const res = await window.capi.platform.searchCatalog(state.platform, q)
+        const works = res.ok ? res.data : []
+        mangaWorkList.innerHTML = ''
+        mangaWorkList.hidden = works.length === 0
+        for (const w of works) {
+          const li = el('li', { role: 'option', class: 'combo-item' },
+            el('span', { class: 'combo-item-title', text: w.title || '(sin título)' }),
+            el('span', { class: 'combo-item-id', text: w.id, style: 'font-size:0.75rem;opacity:0.6;' }))
+          li.addEventListener('click', () => {
+            mangaWorkValue.innerHTML = ''
+            mangaWorkValue.append(el('span', { class: 'placeholder', text: w.title || w.id }))
+            mangaWorkValue.dataset.workId = w.id
+            closeMangaWorkPop()
+            selectWork({ id: w.id, title: w.title || w.id }, { refreshChapters: false })
+          })
+          mangaWorkList.append(li)
+        }
+      } catch (err) {
+        diagnostics.warn('mangadex', `Búsqueda de obras falló: ${err.message}`)
+      }
+    }, 300)
+  })
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !mangaWorkPop.hidden) closeMangaWorkPop()
+  })
+
   // Cambios hechos en la otra ventana de la app.
   window.capi.platform.onChanged(({ active }) => { if (active !== state.platform) applyActivePlatform(active) })
   window.capi.platform.onSessions((sessions) => {

@@ -162,7 +162,7 @@ async function withSession(fn) {
  * Obtiene el perfil del usuario autenticado (GET /me?includes=...).
  */
 async function getMe(accessToken) {
-  const res = await fetch(`${API_BASE}/me`, {
+  const res = await fetch(`${API_BASE}/user/me`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Accept: 'application/json',
@@ -198,6 +198,26 @@ async function searchManga(query) {
     const results = Array.isArray(body?.data) ? body.data : []
     return results.map(normalizeManga).filter(Boolean)
   })
+}
+
+/**
+ * Lista las obras seguidas por el usuario (manga follows) de MangaDex.
+ * Devuelve [{ id, title }] normalizado, o [] si no hay obras o falla la consulta.
+ */
+async function listWorks(session, user) {
+  return withSession(async ({ accessToken }) => {
+    const body = await client.request({
+      session: { accessToken },
+      method: 'GET',
+      path: '/user/follows/manga?limit=100',
+    })
+    const results = Array.isArray(body?.data) ? body.data : []
+    return results.map((m) => {
+      const attrs = m.attributes || {}
+      const title = attrs.title?.en || attrs.title?.['es-la'] || Object.values(attrs.title || {})[0] || ''
+      return { id: m.id, title }
+    })
+  }).catch(() => [])
 }
 
 async function validateMangaUuid(mangaUuid) {
@@ -376,6 +396,7 @@ module.exports = {
   signIn,
   signOut,
   withSession,
+  listWorks,
   searchManga,
   validateMangaUuid,
   uploadChapter,
