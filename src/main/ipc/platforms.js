@@ -34,7 +34,12 @@ function register() {
   })
 
   handle('platform:signIn', async (platform, creds = {}) => {
-    const res = await platforms.signIn(assertRemote(platform), { username: String(creds.username || ''), password: String(creds.password || '') })
+    const res = await platforms.signIn(assertRemote(platform), {
+      username: String(creds.username || ''),
+      password: String(creds.password || ''),
+      clientId: String(creds.clientId || ''),
+      clientSecret: String(creds.clientSecret || ''),
+    })
     sessionsChanged()
     return res
   })

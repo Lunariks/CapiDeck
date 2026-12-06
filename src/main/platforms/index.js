@@ -48,7 +48,7 @@ function info() {
   }
 }
 
-const sessions = () => ({ mangation: mangation.status(), lectorxd: lectorxd.status() })
+const sessions = () => ({ mangation: mangation.status(), lectorxd: lectorxd.status(), mangadex: mangadex.status() })
 
 /* ---------- Lecturas ---------- */
 

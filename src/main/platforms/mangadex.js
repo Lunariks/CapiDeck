@@ -1,39 +1,328 @@
 /**
- * Módulo para la integración de MangaDex en CapiDeck.
- * 
- * MangaDex no requiere panel de creación de obras en la app.
- * Las fichas se gestionan directamente en su sitio web.
- * El enfoque es exclusivamente automatizar el *uploader* de capítulos.
+ * Módulo para la integración real con la API de MangaDex en CapiDeck.
+ *
+ * Flujo OAuth2 (password grant) para iniciar sesión, búsqueda de obras por
+ * título o UUID, y subida de capítulos siguiendo el flujo oficial de 3 pasos:
+ *   1. POST /upload/begin        → obtiene uploadSessionId
+ *   2. POST /upload/{sessionId}  → sube cada página (multipart)
+ *   3. POST /upload/{sessionId}/commit → confirma con metadatos
+ *
+ * Los tokens (access_token / refresh_token) y client_id / client_secret se
+ * guardan cifrados en el almacén seguro del sistema (igual que las demás plataformas).
  */
 
 const fs = require('node:fs')
 const path = require('node:path')
+const { PlatformError, createClient, multipart, filePart } = require('./http')
+const { cancelled, sleep, withTimeout } = require('./util')
+const diagnostics = require('../diagnostics')
+const store = () => require('../store')
 const { validateChapterInput } = require('../utils/mangadex-validator')
 
+const ID = 'mangadex'
+const LABEL = 'MangaDex'
+const AUTH_BASE = 'https://auth.mangadex.org/realms/mangadex/protocol/openid-connect'
+const API_BASE = 'https://api.mangadex.org'
+
+const SECRET_ACCESS_TOKEN = 'mangadexAccessToken'
+const SECRET_REFRESH_TOKEN = 'mangadexRefreshToken'
+const SECRET_CLIENT_ID = 'mangadexClientId'
+const SECRET_CLIENT_SECRET = 'mangadexClientSecret'
+const USER_KEY = 'mangadexUser'
+
+// UUID regex (MangaDex usa UUID v4 para todo)
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+let clientId = null
+let clientSecret = null
+
+const client = createClient({
+  id: ID,
+  label: LABEL,
+  base: () => API_BASE,
+  pacer: createPacer({ concurrency: 3, minGapMs: 200 }),
+  auth: (session) => ({ Authorization: `Bearer ${session.accessToken}` }),
+})
+
+/* ---------- Sesión (OAuth2 con MangaDex) ---------- */
+
+function status() {
+  const accessToken = store().getSecret(SECRET_ACCESS_TOKEN)
+  const user = store().get(USER_KEY)
+  return { loggedIn: Boolean(accessToken), user: user || null, expiresAt: null }
+}
+
 /**
- * Genera la URL de subida para una obra específica en MangaDex mediante su UUID.
+ * Inicia sesión en MangaDex mediante OAuth2 password grant.
+ * Requiere: username, password, client_id, client_secret.
+ * Guarda access_token y refresh_token cifrados.
  */
+async function signIn({ username, password, clientId: cid, clientSecret: csecret } = {}) {
+  if (!username || !password) {
+    throw new PlatformError('Usuario y contraseña son obligatorios.', `${ID}.invalid_credentials`, 400)
+  }
+  if (!cid || !csecret) {
+    throw new PlatformError('client_id y client_secret de MangaDex son obligatorios (Personal Client en mangadex.org).', `${ID}.invalid_credentials`, 400)
+  }
+
+  const body = new URLSearchParams()
+  body.append('grant_type', 'password')
+  body.append('username', String(username))
+  body.append('password', String(password))
+  body.append('client_id', String(cid))
+  body.append('client_secret', String(csecret))
+  body.append('scope', 'openid')
+
+  let res, data
+  try {
+    res = await fetch(`${AUTH_BASE}/token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+        'User-Agent': 'CapiDeck (+https://github.com/Lunariks/CapiDeck)',
+      },
+      body,
+    })
+    data = await res.json().catch(() => ({}))
+  } catch (err) {
+    throw new PlatformError(`No se pudo conectar con MangaDex para iniciar sesión: ${err.message}`, 'network', 0)
+  }
+
+  if (!res.ok) {
+    const msg = data?.error_description || data?.error || `HTTP ${res.status}`
+    throw new PlatformError(`Error de autenticación en MangaDex: ${msg}`, `${ID}.invalid_credentials`, res.status)
+  }
+
+  const accessToken = data.access_token
+  const refreshToken = data.refresh_token
+  if (!accessToken) {
+    throw new PlatformError('MangaDex no devolvió access_token.', `${ID}.invalid_credentials`, res.status)
+  }
+
+  // Guardar tokens y credenciales del cliente cifrados
+  store().setSecret(SECRET_ACCESS_TOKEN, accessToken)
+  store().setSecret(SECRET_REFRESH_TOKEN, refreshToken || '')
+  store().setSecret(SECRET_CLIENT_ID, cid)
+  store().setSecret(SECRET_CLIENT_SECRET, csecret)
+  clientId = cid
+  clientSecret = csecret
+
+  // Obtener perfil del usuario autenticado
+  let user = null
+  try {
+    user = await getMe(accessToken)
+    store().set(USER_KEY, user)
+  } catch (err) {
+    diagnostics.warn(ID, `Sesión iniciada pero no se pudo leer el perfil: ${err.message}`)
+  }
+
+  diagnostics.info(ID, `Sesión iniciada en MangaDex como ${user?.username || user?.id || 'usuario'}.`)
+  return status()
+}
+
+/**
+ * Cierra la sesión de MangaDex (borra tokens y credenciales cifradas).
+ */
+function signOut() {
+  store().deleteSecret(SECRET_ACCESS_TOKEN)
+  store().deleteSecret(SECRET_REFRESH_TOKEN)
+  store().deleteSecret(SECRET_CLIENT_ID)
+  store().deleteSecret(SECRET_CLIENT_SECRET)
+  store().set(USER_KEY, null)
+  clientId = null
+  clientSecret = null
+  return true
+}
+
+/**
+ * Ejecuta `fn` con una sesión válida. Lanza si no hay sesión iniciada.
+ */
+async function withSession(fn) {
+  const accessToken = store().getSecret(SECRET_ACCESS_TOKEN)
+  if (!accessToken) {
+    throw new PlatformError('Inicia sesión en MangaDex para continuar.', `${ID}.session_expired`, 401)
+  }
+  try {
+    return await fn({ accessToken }, store().get(USER_KEY) || {})
+  } catch (err) {
+    if (err.code === `${ID}.session_expired`) {
+      store().deleteSecret(SECRET_ACCESS_TOKEN)
+    }
+    throw err
+  }
+}
+
+/**
+ * Obtiene el perfil del usuario autenticado (GET /me?includes=...).
+ */
+async function getMe(accessToken) {
+  const res = await fetch(`${API_BASE}/me`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: 'application/json',
+      'User-Agent': 'CapiDeck (+https://github.com/Lunariks/CapiDeck)',
+    },
+  })
+  if (!res.ok) {
+    throw new PlatformError(`No se pudo leer el perfil de MangaDex (HTTP ${res.status}).`, `${ID}.session_expired`, res.status)
+  }
+  const data = await res.json()
+  return data?.data || data || null
+}
+
+/* ---------- Búsqueda de obras ---------- */
+
+async function searchManga(query) {
+  return withSession(async ({ accessToken }) => {
+    const q = String(query || '').trim()
+    if (!q) return []
+    if (UUID_RE.test(q)) {
+      const manga = await client.request({
+        session: { accessToken },
+        method: 'GET',
+        path: `/manga/${encodeURIComponent(q)}`,
+      })
+      return [normalizeManga(manga?.data)]
+    }
+    const body = await client.request({
+      session: { accessToken },
+      method: 'GET',
+      path: `/manga?title=${encodeURIComponent(q)}&limit=10&order[relevance]=desc`,
+    })
+    const results = Array.isArray(body?.data) ? body.data : []
+    return results.map(normalizeManga).filter(Boolean)
+  })
+}
+
+async function validateMangaUuid(mangaUuid) {
+  return withSession(async ({ accessToken }) => {
+    const uuid = String(mangaUuid || '').trim()
+    if (!UUID_RE.test(uuid)) {
+      if (uuid.includes('/title/')) {
+        const parts = uuid.split('/title/')
+        const tail = parts[1].split('/')[0]
+        if (UUID_RE.test(tail)) return validateMangaUuid(tail)
+      }
+      throw new PlatformError('El ID de MangaDex debe ser un UUID válido (ej. 5e0d...).', `${ID}.invalid_uuid`, 400)
+    }
+    const manga = await client.request({
+      session: { accessToken },
+      method: 'GET',
+      path: `/manga/${encodeURIComponent(uuid)}`,
+    })
+    return normalizeManga(manga?.data) || null
+  })
+}
+
+function normalizeManga(data) {
+  if (!data) return null
+  const attrs = data.attributes || {}
+  const title = attrs.title?.en || attrs.title?.['es-la'] || Object.values(attrs.title || {})[0] || ''
+  return {
+    id: data.id,
+    title,
+    description: attrs.description?.en || attrs.description?.['es-la'] || '',
+    status: attrs.status || null,
+    year: attrs.year || null,
+    contentRating: attrs.contentRating || null,
+    tags: (attrs.tags || []).map((t) => ({ id: t.id, name: t.name?.en || t.name?.['es-la'] || '' })),
+    coverArtFileName: attrs.coverArt?.fileName || null,
+    originalLanguage: attrs.originalLanguage || null,
+    lastChapter: attrs.latestUploadedChapter || null,
+  }
+}
+
+/* ---------- Subida de capítulos (flujo oficial de 3 pasos) ---------- */
+
+async function uploadChapter(session, { user, workId, chapter, files, signal, onProgress }) {
+  const accessToken = session.accessToken
+
+  const begin = await client.request({
+    session: { accessToken },
+    method: 'POST',
+    path: '/upload/begin',
+    json: {},
+    signal,
+    timeoutMs: 30e3,
+  })
+  const uploadSessionId = begin?.session?.sessionId
+  if (!uploadSessionId) {
+    throw new PlatformError('MangaDex no devolvió una sesión de subida (uploadSessionId).', `${ID}.upload_failed`, 0, { serverResponse: begin })
+  }
+  diagnostics.info(ID, `Upload session iniciada: ${uploadSessionId}`)
+
+  const pageResults = []
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i]
+    const part = await filePart('file', f)
+    const form = multipart([part])
+    onProgress?.({ phase: 'file', index: i, status: 'uploading', total: files.length })
+
+    const res = await client.request({
+      session: { accessToken },
+      method: 'POST',
+      path: `/upload/${encodeURIComponent(uploadSessionId)}`,
+      form,
+      signal,
+      timeoutMs: 30 * 60e3,
+      quiet: false,
+    })
+    pageResults.push(res)
+    diagnostics.info(ID, `Página ${i + 1}/${files.length} subida a MangaDex.`)
+  }
+
+  const translatedLanguage = chapter.translatedLanguage || 'es'
+  const commitBody = {
+    mangaId: String(workId),
+    chapter: {
+      volume: chapter.volume != null ? String(chapter.volume) : '',
+      chapter: chapter.number != null ? String(chapter.number) : '',
+      title: chapter.title || '',
+      translatedLanguage,
+      publishStatus: chapter.publishStatus || 'public',
+    },
+  }
+  if (chapter.groupId) {
+    commitBody.chapter.groups = [String(chapter.groupId)]
+  }
+
+  const commit = await client.request({
+    session: { accessToken },
+    method: 'POST',
+    path: `/upload/${encodeURIComponent(uploadSessionId)}/commit`,
+    json: commitBody,
+    signal,
+    timeoutMs: 60e3,
+  })
+
+  diagnostics.info(ID, `Capítulo ${chapter.number} commitado en MangaDex (obra ${workId}).`)
+  onProgress?.({ phase: 'done' })
+
+  return {
+    id: commit?.data?.id || commit?.chapter?.id || null,
+    data: commit,
+    chapter: commitBody.chapter,
+  }
+}
+
+/* ---------- Funciones de compatibilidad (mantener API existente) ---------- */
+
 function getUploadUrl(mangaUuid) {
   if (!mangaUuid) throw new Error('Se requiere el UUID o enlace de la obra en MangaDex.')
-
   let uuid = mangaUuid.trim()
   if (uuid.includes('/title/')) {
     const parts = uuid.split('/title/')
     uuid = parts[1].split('/')[0]
   }
-
   return `https://mangadex.org/title/upload/${uuid}`
 }
 
-/**
- * Prepara y valida los datos de un capítulo antes de proceder con el flujo de subida.
- */
 async function prepareMangaDexUpload(chapterData) {
   const validation = validateChapterInput(chapterData)
   if (!validation.isValid) {
     throw new Error(`Validación de MangaDex fallida:\n- ${validation.errors.join('\n- ')}`)
   }
-
   return {
     success: true,
     message: 'Capítulo validado correctamente para MangaDex.',
@@ -41,39 +330,23 @@ async function prepareMangaDexUpload(chapterData) {
   }
 }
 
-/**
- * Obtiene la lista de grupos disponibles en MangaDex.
- * NOTE: Esta es una función placeholder. La búsqueda real de grupos
- * requiere integración con la API pública de MangaDex.
- *
- * @param {string} query - Texto opcional para buscar grupos
- * @returns {Promise<Array>} Lista de grupos con { id, name }
- */
 async function findGroups(query) {
-  // MangaDex API real requiere autenticación y manejo de CORS
-  // Esta función devuelve datos simulados para la estructura de la UI
-  return [
+  return withSession(async ({ accessToken }) => {
+    const body = await client.request({
+      session: { accessToken },
+      method: 'GET',
+      path: `/group?limit=100&order[name]=asc${query ? `&name=${encodeURIComponent(query)}` : ''}`,
+    })
+    const groups = Array.isArray(body?.data) ? body.data : []
+    return groups.map((g) => ({
+      id: g.id,
+      name: g.attributes?.name || g.attributes?.['es-la'] || g.id,
+    }))
+  }).catch(() => [
     { id: 'none', name: 'Not affiliated with any group' },
-    // Los grupos reales se poblarían mediante la API de MangaDex
-  ]
+  ])
 }
 
-/**
- * Prepara el payload de datos para el envío a MangaDex.
- *
- * MangaDex espera los siguientes campos en el cuerpo multipart/form-data:
- * - title: Título del capítulo
- * - volume: Número de tomo (sin ceros a la izquierda)
- * - chapter: Número de capítulo (sin ceros a la izquierda, decimales para omake)
- * - translatedLanguage: Idioma de traducción (obligatorio)
- * - publishStatus: Estado de publicación (public/draft)
- * - files: Los archivos de las páginas (multipart)
- * - uploadType: Tipo de subida
- *
- * @param {Object} chapterData - Datos validados del capítulo
- * @param {Array} files - Lista de archivos de imágenes
- * @returns {Object} Payload preparado para MangaDex
- */
 function prepareMangaDexPayload(chapterData, files) {
   const payload = {
     title: chapterData.chapterTitle || '',
@@ -82,36 +355,14 @@ function prepareMangaDexPayload(chapterData, files) {
     translatedLanguage: chapterData.translatedLanguage,
     publishStatus: chapterData.publishStatus || 'public',
   }
-
-  // Agregar metadatos adicionales si están presentes
   if (chapterData.oneshot) {
     payload.uploadType = 'oneshot'
   }
-
   return payload
 }
 
-/* ---------- Sesión (MangaDex no requiere login de credenciales) ---------- */
-
-function status() {
-  return { loggedIn: false, user: null, expiresAt: null }
-}
-
-/**
- * MangaDex no usa inicio de sesión con usuario y contraseña en esta aplicación:
- * las obras se gestionan directamente en mangadex.org. Se lanza un error
- * descriptivo en lugar de dejar `signIn` como `undefined` (que provocaba
- * "signIn is not a function" al abrir el modal de cuenta de MangaDex).
- */
-async function signIn() {
-  throw new Error('MangaDex no requiere iniciar sesión con usuario y contraseña en esta aplicación. Las obras se gestionan directamente en mangadex.org.')
-}
-
-function signOut() {
-  return true
-}
-
 module.exports = {
+  ID, LABEL,
   getUploadUrl,
   prepareMangaDexUpload,
   findGroups,
@@ -119,4 +370,8 @@ module.exports = {
   status,
   signIn,
   signOut,
+  withSession,
+  searchManga,
+  validateMangaUuid,
+  uploadChapter,
 }

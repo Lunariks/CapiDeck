@@ -203,6 +203,14 @@ function openAccountModal(p = state.platform) {
     $('#accountPass').value = ''
     $('#accountPass').type = 'password'
   }
+  // Campos específicos de MangaDex (client_id / client_secret para OAuth2)
+  const isMangadex = p === 'mangadex'
+  $('#accountClientIdWrap').hidden = !isMangadex
+  $('#accountClientSecretWrap').hidden = !isMangadex
+  if (isMangadex) {
+    $('#accountClientId').value = ''
+    $('#accountClientSecret').value = ''
+  }
   const groups = s?.loggedIn && Array.isArray(s.user?.groups) ? s.user.groups : []
   const groupWrap = $('#accountGroupWrap')
   groupWrap.hidden = groups.length < 2
@@ -215,7 +223,9 @@ function openAccountModal(p = state.platform) {
   }
   $('#accountHint').textContent = oauth
     ? 'Se abrirá una ventana de LectorXD para completar OAuth y Cloudflare. Solo se guarda tu sesión cifrada.'
-    : 'La contraseña no se guarda: solo la sesión, cifrada con el almacén seguro de Windows.'
+    : isMangadex
+      ? 'Ingresa tu usuario, contraseña y el client_id / client_secret de tu Personal Client de MangaDex (mangadex.org). Solo se guarda la sesión cifrada.'
+      : 'La contraseña no se guarda: solo la sesión, cifrada con el almacén seguro de Windows.'
   $('#accountError').textContent = ''
   const status = $('#accountStatus')
   status.hidden = !s?.loggedIn
@@ -246,6 +256,13 @@ async function saveAccount() {
     const password = $('#accountPass').value
     if (!username || !password) { $('#accountError').textContent = `Escribe tu ${meta.userLabel.toLowerCase()} y tu contraseña.`; return }
     creds = { username, password }
+    if (p === 'mangadex') {
+      const clientId = $('#accountClientId').value.trim()
+      const clientSecret = $('#accountClientSecret').value
+      if (!clientId || !clientSecret) { $('#accountError').textContent = 'Ingresa el Client ID y el Client Secret de tu Personal Client de MangaDex.'; return }
+      creds.clientId = clientId
+      creds.clientSecret = clientSecret
+    }
   }
   const btn = $('#accountSave')
   btn.disabled = true
@@ -255,6 +272,7 @@ async function saveAccount() {
   btn.disabled = false
   btn.textContent = oauth ? `Iniciar sesión en ${meta.label}` : 'Iniciar sesión'
   $('#accountPass').value = ''
+  $('#accountClientSecret').value = ''
   if (!res.ok) { $('#accountError').textContent = res.error.message; return }
   state.sessions[p] = res.data
   closeAccountModal()
@@ -331,6 +349,10 @@ async function initPlatforms() {
   })
   $('#accountReveal').addEventListener('click', () => {
     const i = $('#accountPass')
+    i.type = i.type === 'password' ? 'text' : 'password'
+  })
+  $('#accountClientSecretReveal').addEventListener('click', () => {
+    const i = $('#accountClientSecret')
     i.type = i.type === 'password' ? 'text' : 'password'
   })
   $('#accountModal').addEventListener('mousedown', (e) => { if (e.target.id === 'accountModal') closeAccountModal() })

@@ -843,6 +843,19 @@
             </div>
           </label>
         </div>
+        <label class="field" id="accountClientIdWrap" hidden>
+          <span class="label">Client ID (MangaDex)</span>
+          <input type="text" id="accountClientId" autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="field" id="accountClientSecretWrap" hidden>
+          <span class="label">Client Secret (MangaDex)</span>
+          <div class="input-group">
+            <input type="password" id="accountClientSecret" autocomplete="off" spellcheck="false" />
+            <button type="button" class="icon-btn small ghost" id="accountClientSecretReveal" title="Mostrar/ocultar">
+              <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </label>
         <label class="field" id="accountGroupWrap" hidden>
           <span class="label">Grupo / Scan</span>
           <select id="accountGroup"></select>
