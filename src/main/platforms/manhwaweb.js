@@ -286,6 +286,11 @@ function extractWorksArray(body) {
   if (Array.isArray(body?.data)) return body.data
   if (Array.isArray(body?.manhwas)) return body.manhwas
   if (Array.isArray(body?.results)) return body.results
+  for (const key of ['items', 'list', 'mangas', 'obras', 'rows']) if (Array.isArray(body?.[key])) return body[key]
+  if (body && typeof body === 'object') {
+    const first = Object.values(body).find((v) => Array.isArray(v) && v.length && typeof v[0] === 'object')
+    if (first) return first
+  }
   return []
 }
 
@@ -295,6 +300,7 @@ async function queryCatalog(session, query, signal) {
   try {
     const body = await request({ session, method: 'GET', path: `/manhwa/buscar_upload?buscar=${q}`, signal })
     raw = extractWorksArray(body)
+    if (!raw.length) diagnostics.info(ID, `buscar_upload sin obras (respuesta: ${Array.isArray(body) ? 'lista' : Object.keys(body || {}).slice(0, 8).join(', ') || typeof body}).`)
   } catch (err) {
     if (err.code === 'cancelled' || err.code === `${ID}.session_expired`) throw err
     diagnostics.warn(ID, `buscar_upload falló (${err.message}); intentando library.`)
@@ -314,6 +320,7 @@ async function queryCatalog(session, query, signal) {
     seen.add(w.id)
     out.push(w)
   }
+  diagnostics.info(ID, `Obras${q ? ` para «${decodeURIComponent(q)}»` : ''}: ${out.length}${out[0] ? ` · portada ${out[0].coverUrl ? String(out[0].coverUrl).slice(0, 60) : 'sin dato'}` : ''}.`)
   return out
 }
 

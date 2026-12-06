@@ -78,10 +78,39 @@ function renderWorkTrigger() {
   }
 }
 
+/* ManhwaWeb solo lista una parte de las obras: lo que se escribe se busca también en su catálogo. */
+let remoteWorks = []
+let remoteSeq = 0
+let remoteTimer = null
+let remoteBusy = false
+
+function searchesRemote() { return state.platform === 'manhwaweb' }
+
+function scheduleRemoteSearch() {
+  clearTimeout(remoteTimer)
+  const q = $('#workSearch').value.trim()
+  const seq = ++remoteSeq
+  if (!searchesRemote() || q.length < 2) { remoteWorks = []; remoteBusy = false; return }
+  remoteBusy = true
+  remoteTimer = setTimeout(async () => {
+    const res = await window.capi.platform.searchCatalog('manhwaweb', q)
+    if (seq !== remoteSeq) return
+    remoteBusy = false
+    remoteWorks = res.ok && Array.isArray(res.data) ? res.data : []
+    activeIndex = 0
+    renderWorkList()
+  }, 300)
+}
+
 function filteredWorks() {
   const q = $('#workSearch').value.trim().toLowerCase()
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
-  return state.works.filter((w) => {
+  const base = searchesRemote() && q && remoteWorks.length
+    ? [...state.works, ...remoteWorks.filter((r) => !state.works.some((w) => w.id === r.id))]
+    : state.works
+  return base.filter((w) => {
+    // lo que devolvió el servidor ya coincide con la búsqueda aunque el título use otro idioma
+    if (remoteWorks.includes(w)) return !state.langFilter || !w.language || w.language === state.langFilter
     if (state.langFilter && w.language && w.language !== state.langFilter) return false
     if (!q) return true
     const hay = `${w.title} ${w.alternativeTitle || ''} ${w.slug}`.toLowerCase()
@@ -97,7 +126,7 @@ function renderWorkList() {
   const works = filteredWorks()
   activeIndex = Math.min(activeIndex, Math.max(0, works.length - 1))
   if (!works.length) {
-    list.append(el('li', { class: 'empty', text: state.worksLoading ? 'Cargando…' : 'No hay obras que coincidan.' }))
+    list.append(el('li', { class: 'empty', text: state.worksLoading || remoteBusy ? (remoteBusy ? 'Buscando…' : 'Cargando…') : 'No hay obras que coincidan.' }))
     return
   }
   works.forEach((w, i) => {
@@ -129,6 +158,7 @@ function openCombo() {
   $('#workPop').hidden = false
   $('#workTrigger').setAttribute('aria-expanded', 'true')
   $('#workSearch').value = ''
+  remoteWorks = []; remoteBusy = false; remoteSeq++
   const idx = filteredWorks().findIndex((w) => w.id === state.selectedWork?.id)
   activeIndex = Math.max(0, idx)
   renderWorkList()
@@ -144,7 +174,7 @@ function closeCombo() {
 function initCombo() {
   $('#workTrigger').addEventListener('click', () => ($('#workPop').hidden ? openCombo() : closeCombo()))
   $('#reloadWorks').addEventListener('click', () => loadWorks())
-  $('#workSearch').addEventListener('input', () => { activeIndex = 0; renderWorkList() })
+  $('#workSearch').addEventListener('input', () => { activeIndex = 0; scheduleRemoteSearch(); renderWorkList() })
   $('#workSearch').addEventListener('keydown', (e) => {
     const works = filteredWorks()
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.min(works.length - 1, activeIndex + 1)) }
