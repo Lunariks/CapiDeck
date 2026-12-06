@@ -54,7 +54,7 @@ const PLATFORMS = {
     heroSub: 'Sube capítulos a ManhwaWeb directo desde tu escritorio.',
     kana: '',
     caps: ['volume'],
-    userLabel: 'Usuario',
+    authMode: 'oauth',
     account: 'Inicia sesión con la ventana embebida de ManhwaWeb.',
   },
 }
@@ -127,7 +127,7 @@ function renderPlatform() {
 }
 
 /** Plataformas en pausa: se ven en el menú pero no se pueden elegir. Poner en true para reactivar MangaDex. */
-const PLATFORM_PAUSED = { mangadex: 'No disponible por el momento', manhwaweb: 'No disponible por el momento' }
+const PLATFORM_PAUSED = { mangadex: 'No disponible por el momento' }
 const isPaused = (id) => Boolean(PLATFORM_PAUSED[id])
 const usable = (id) => (PLATFORMS[id] && !isPaused(id) ? id : 'capibara')
 
@@ -236,7 +236,7 @@ function openAccountModal(p = state.platform) {
     }
   }
   $('#accountHint').textContent = oauth
-    ? 'Se abrirá una ventana de LectorXD para completar OAuth y Cloudflare. Solo se guarda tu sesión cifrada.'
+    ? `Se abrirá una ventana de ${meta.label} para iniciar sesión. Solo se guarda tu sesión cifrada.`
     : isMangadex
       ? 'Ingresa tu usuario, contraseña y el client_id / client_secret de tu Personal Client de MangaDex (mangadex.org). Solo se guarda la sesión cifrada.'
       : 'La contraseña no se guarda: solo la sesión, cifrada con el almacén seguro de Windows.'

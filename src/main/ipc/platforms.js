@@ -8,6 +8,7 @@ const store = require('../store')
 const platforms = require('../platforms')
 const lectorxd = require('../platforms/lectorxd')
 const mangadex = require('../platforms/mangadex')
+const manhwaweb = require('../platforms/manhwaweb')
 const mainWindow = require('../window')
 const { describeFile, MAX_IMAGE_BYTES, IMAGE_EXTS } = require('../files')
 const { handle, requireKey, tasks } = require('./core')
@@ -130,8 +131,7 @@ function register() {
       return mangadex.searchManga(query)
     }
     if (platform === 'manhwaweb') {
-      // ManhwaWeb search requires authenticated session
-      return []
+      return manhwaweb.searchCatalog(query)
     }
     const res = await lectorxd.searchCatalog(query)
     return res

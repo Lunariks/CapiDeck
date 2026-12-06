@@ -49,7 +49,11 @@ function info() {
     mangadex: {
       maxChapterBytes: 300 * 1024 * 1024,
     },
-    manhwaweb: {},
+    manhwaweb: {
+      types: manhwaweb.TYPES, statuses: manhwaweb.STATUSES, demographies: manhwaweb.DEMOGRAPHIES,
+      maxGenres: 30, maxTitle: 200, maxDescription: 5000,
+      maxCoverBytes: manhwaweb.MAX_COVER_BYTES, maxChapterBytes: manhwaweb.MAX_CHAPTER_BYTES,
+    },
   }
 }
 
@@ -365,7 +369,7 @@ async function deleteChapter(platform, workId, chapterId) {
   return ok
 }
 
-const genres = (platform) => (platform === 'lectorxd' ? remoteOf(platform).listGenres() : mangation.listGenres())
+const genres = (platform) => (platform === 'lectorxd' || platform === 'manhwaweb' ? remoteOf(platform).listGenres() : mangation.listGenres())
 
 module.exports = {
   IDS, LABELS, isId, isRemote, info, sessions, works, chapters, upload, signIn, signOut, setGroup, createWork, deleteChapter, genres,

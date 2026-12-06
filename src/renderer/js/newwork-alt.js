@@ -14,7 +14,7 @@ const aw = {
   busy: false,
 }
 
-const AW_LIMITS = { mangation: { title: 180, desc: 10000, genres: 15 }, lectorxd: { title: 200, desc: 5000, genres: 30 } }
+const AW_LIMITS = { mangation: { title: 180, desc: 10000, genres: 15 }, lectorxd: { title: 200, desc: 5000, genres: 30 }, manhwaweb: { title: 200, desc: 5000, genres: 30 } }
 const LX_LIMITS = { lectorxd: { title: 200, desc: 5000 } }
 
 function awOptions(select, list, value) {
@@ -38,7 +38,9 @@ async function openAltWork({ title = '', onCreated = null } = {}) {
   $('#altWorkTitle').textContent = `Nueva obra en ${meta.full}`
   $('#altWorkSub').textContent = p === 'lectorxd'
     ? 'LectorXD: tipo, demografía, estado, calificación y visibilidad. Portada obligatoria.'
-    : 'Se crea en tu cuenta de creador. Mangation pide portada (hasta 5 MB) y al menos un género.'
+    : p === 'manhwaweb'
+      ? 'Se crea en tu cuenta de ManhwaWeb. Portada opcional (relación 5:7, máx. 1 MB).'
+      : 'Se crea en tu cuenta de creador. Mangation pide portada (hasta 5 MB) y al menos un género.'
   $('#awTitle').value = title
   $('#awDesc').value = ''
   $('#awAdult').checked = false
@@ -51,13 +53,13 @@ async function openAltWork({ title = '', onCreated = null } = {}) {
     awOptions($('#awDemography'), [{ value: '', label: 'Sin demografía' }, { value: 'shounen', label: 'Shounen' }, { value: 'seinen', label: 'Seinen' }, { value: 'shoujo', label: 'Shoujo' }, { value: 'josei', label: 'Josei' }], '')
     awOptions($('#awContentRating'), [{ value: 'safe', label: 'Seguro (Todo público)' }], 'safe')
     awOptions($('#awVisibility'), [{ value: 'draft', label: 'Borrador' }], 'draft')
-    $('#awCoverReq').textContent = 'obligatoria · máx. 5 MB'
+    $('#awCoverReq').textContent = p === 'manhwaweb' ? 'opcional · máx. 1 MB' : 'obligatoria · máx. 5 MB'
     if ($('#awAltTitles')) $('#awAltTitles').value = ''
   } else {
     awOptions($('#awType'), info.types, 'manga')
     awOptions($('#awStatus'), info.statuses, info.statuses?.[0]?.value)
     awOptions($('#awDemography'), [{ value: '', label: 'Sin demografía' }, ...(info.demographies || [])], '')
-    $('#awCoverReq').textContent = 'obligatoria · máx. 5 MB'
+    $('#awCoverReq').textContent = p === 'manhwaweb' ? 'opcional · máx. 1 MB' : 'obligatoria · máx. 5 MB'
   }
   awRenderImage('cover')
   aw.genres = []
@@ -138,6 +140,9 @@ async function awPick(kind) {
   if (!res.data) return
   if (aw.platform === 'mangation' && kind === 'cover' && res.data.size > 5 * 1024 * 1024) {
     return toast('warn', 'La portada pesa más de 5 MB', 'Mangation acepta portadas de hasta 5 MB. Elige otra o redúcela.')
+  }
+  if (aw.platform === 'manhwaweb' && kind === 'cover' && res.data.size > 1 * 1024 * 1024) {
+    return toast('warn', 'La portada pesa más de 1 MB', 'ManhwaWeb acepta portadas de hasta 1 MB (relación 5:7). Elige otra o redúcela.')
   }
   aw.images[kind] = res.data
   awRenderImage(kind)
