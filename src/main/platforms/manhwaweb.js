@@ -100,7 +100,7 @@ sessionHolder.save = (session) => {
 /* ---------- Búsqueda y catálogo de obras ---------- */
 
 function extractProjectOptions(html) {
-  const searchBlock = /id=['"]mangaSearchResults['"][^>]*>([\\]*?)(?:<\div>\*(?:<\div>|<script|<section|$)|<form\)/i.exec(html)?.[1] || html
+  const searchBlock = /id=['"]mangaSearchResults['"][^>]*>([\s\S]*?)(?:<\/div>\s*(?:<\/div>|<script|<section|$)|<form\b)/i.exec(html)?.[1] || html
   const optionRe = /<div\([^>]*class=['"][^"]*\project-option\[^"]*['"][^>]*)>([\\]*?)(?=<div\[^>]*class=['"][^"]*\project-option\|<\section>|<script|<form\|$)/gi
   const items = []
   const coversByTitle = new Map()
