@@ -167,6 +167,28 @@ main[data-pane="upload"] .step::before { counter-increment: paso; content: count
 }
 
 
+
+/* ----- Tema MangaDex (naranja característico #ff6740) ----- */
+body[data-platform="mangadex"] {
+  --accent: #ff6740;
+  --on-accent: #212121;
+}
+
+body[data-platform="mangadex"] .mangadex-only .accent,
+body[data-platform="mangadex"] .mangadex-only .btn-primary,
+body[data-platform="mangadex"] .mangadex-only .button-primary,
+body[data-platform="mangadex"] .mangadex-only .btn:focus,
+body[data-platform="mangadex"] .mangadex-only .button:focus {
+  background-color: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
+body[data-platform="mangadex"] .mangadex-only .accent:hover,
+body[data-platform="mangadex"] .mangadex-only .btn-primary:hover,
+body[data-platform="mangadex"] .mangadex-only .button-primary:hover {
+  background-color: #e65a3a !important;
+}
+/* ----- Fin tema MangaDex ----- */
 /* ----- Tema MangaDex (naranja característico) ----- */
 body[data-platform="mangadex"] .mangadex-only .accent,
 body[data-platform="mangadex"] .mangadex-only .btn-primary,

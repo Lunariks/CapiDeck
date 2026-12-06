@@ -52,7 +52,9 @@ const client = createClient({
 function status() {
   const accessToken = store().getSecret(SECRET_ACCESS_TOKEN)
   const user = store().get(USER_KEY)
-  return { loggedIn: Boolean(accessToken), user: user || null, expiresAt: null }
+  // Strict check: user must have at least a username or id to be considered valid
+  const validUser = user && (user.username || user.id || user.email) ? user : null
+  return { loggedIn: Boolean(accessToken), user: validUser, expiresAt: null }
 }
 
 /**
