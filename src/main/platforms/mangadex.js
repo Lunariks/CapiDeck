@@ -13,8 +13,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { PlatformError, createClient, multipart, filePart } = require('./http')
-const { cancelled, sleep, withTimeout } = require('./util')
+const { PlatformError, createClient, createPacer, multipart, filePart } = require('./http')
 const diagnostics = require('../diagnostics')
 const store = () => require('../store')
 const { validateChapterInput } = require('../utils/mangadex-validator')
