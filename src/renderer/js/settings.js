@@ -5,13 +5,14 @@
    La aceleración gráfica se aplica al reiniciar: Electron solo
    deja cambiarla al arrancar.
    ========================================================= */
-const prefs = { gpu: true, gpuActive: true, conversionFormat: 'webp', discordWebhookUrl: '', closeAction: 'ask' }
+const prefs = { gpu: true, gpuActive: true, conversionFormat: 'webp', discordWebhookUrl: '', closeAction: 'ask', trayWanted: true }
 
 function renderPrefs() {
   $('#prefGpu').checked = prefs.gpu
   $('#prefConversionFormat').value = prefs.conversionFormat
   $('#prefDiscordWebhook').value = prefs.discordWebhookUrl || ''
-  $('#prefCloseAction').value = prefs.closeAction
+  $('#prefCloseAsk').checked = prefs.closeAction === 'ask'
+  $('#prefTray').checked = prefs.closeAction === 'ask' ? prefs.trayWanted : prefs.closeAction === 'tray'
   const pending = prefs.gpu !== prefs.gpuActive
   $('#prefGpuState').className = `hint${pending ? ' warn' : ''}`
   $('#prefGpuState').textContent = pending
@@ -70,11 +71,17 @@ function initCloseChoice() {
   $('#closeQuit').addEventListener('click', () => choose('quit'))
   $('#closeCancel').addEventListener('click', () => { modal.hidden = true })
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) modal.hidden = true })
-  $('#prefCloseAction').addEventListener('change', async (e) => {
-    const res = await window.capi.settings.setCloseAction(e.target.value)
+  // Dos interruptores: «Preguntar» manda; si no, el de segundo plano decide entre bandeja y cerrar.
+  const saveClose = async () => {
+    prefs.trayWanted = $('#prefTray').checked
+    const action = $('#prefCloseAsk').checked ? 'ask' : prefs.trayWanted ? 'tray' : 'quit'
+    const res = await window.capi.settings.setCloseAction(action)
     if (!res.ok) toast('error', 'No se pudo guardar el ajuste', res.error.message)
-    else prefs.closeAction = e.target.value
-  })
+    else prefs.closeAction = action
+    renderPrefs()
+  }
+  $('#prefTray').addEventListener('change', saveClose)
+  $('#prefCloseAsk').addEventListener('change', saveClose)
 }
 
 function initSettings() {

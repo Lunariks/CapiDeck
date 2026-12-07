@@ -152,6 +152,8 @@ main[data-pane="upload"] .step::before { counter-increment: paso; content: count
 
 /* Ajustes → Discord */
 #prefsModal .modal-card { max-height: calc(100vh - 48px); overflow-y: auto; }
+.pref-perks { margin: -4px 0 8px; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-3); }
+.pref-perks li::marker { color: var(--accent); }
 .discord-prefs { display: flex; flex-direction: column; gap: 10px; }
 .discord-row { display: flex; gap: 8px; }
 .discord-row input { flex: 1; min-width: 0; }

@@ -962,14 +962,23 @@
       </div>
       <div class="option">
         <div class="option-text">
-          <span class="option-title">Al cerrar la ventana</span>
-          <span class="option-desc">En segundo plano la app sigue abierta en la bandeja y envía los avisos de Discord programados.</span>
+          <span class="option-title">Seguir en segundo plano al cerrar</span>
+          <span class="option-desc" id="prefTrayDesc">Al cerrar la ventana, CapiDeck queda en la bandeja del sistema. Apagado, cerrar la ventana cierra el programa.</span>
         </div>
-        <select id="prefCloseAction">
-          <option value="ask">Preguntar</option>
-          <option value="tray">Segundo plano</option>
-          <option value="quit">Cerrar el programa</option>
-        </select>
+        <label class="switch"><input type="checkbox" id="prefTray" /><span></span></label>
+      </div>
+      <ul class="pref-perks">
+        <li>Los avisos de Discord programados salen a su hora aunque cierres la ventana.</li>
+        <li>Las subidas e importaciones en curso no se interrumpen.</li>
+        <li>Se abre al instante desde el icono de la bandeja.</li>
+        <li>A cambio, mantiene la app en memoria (unos 100 MB).</li>
+      </ul>
+      <div class="option">
+        <div class="option-text">
+          <span class="option-title">Preguntar al cerrar</span>
+          <span class="option-desc">Muestra la ventana «¿Qué quieres hacer?» cada vez. Si lo apagas, se usa la opción de arriba.</span>
+        </div>
+        <label class="switch"><input type="checkbox" id="prefCloseAsk" /><span></span></label>
       </div>
       <div class="divider"></div>
       <div class="discord-prefs">
