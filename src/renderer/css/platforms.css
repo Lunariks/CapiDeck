@@ -197,27 +197,16 @@ body[data-platform="mangadex"] #alsoWrap { display: none !important; }
 .platform-item.paused { opacity: .55; cursor: not-allowed; }
 .platform-item.paused:hover { background: transparent; }
 
-/* ----- Tema ManhwaWeb (fondo #24292f, barra pizarra #2c3e50, turquesa #5ad3d1, índigo #3f48cc) ----- */
+/* ----- Tema ManhwaWeb: oscuro con el mismo fondo y superficies que Capibara y LectorXD; solo cambia el acento (turquesa #5ad3d1, índigo #3f48cc) ----- */
 body[data-platform="manhwaweb"],
 [data-theme="dark"] body[data-platform="manhwaweb"] {
-  --bg: #24292f;
   --grid-line: rgba(90, 211, 209, .03);
   --grid-glow: rgba(90, 211, 209, .08);
-  --surface: #2c3e50;
-  --surface-2: #2d3f5c;
-  --surface-3: #35496a;
-  --border: #3a4d63;
-  --border-strong: #4b6280;
-  --text: #f1f5f9;
-  --text-2: #cbd5e1;
-  --text-3: #9fb0c3;
   --accent: #5ad3d1;
   --accent-2: #47bfbd;
   --accent-soft: rgba(90, 211, 209, .16);
   --accent-text: #5ad3d1;
   --on-accent: #17323a;
-  --glass: rgba(36, 41, 47, .92);
-  --overlay: rgba(15, 18, 22, .76);
 }
 
 /* Modo claro: mismos acentos (turquesa e índigo), superficies claras con tinte pizarra */

@@ -5,12 +5,13 @@
    La aceleración gráfica se aplica al reiniciar: Electron solo
    deja cambiarla al arrancar.
    ========================================================= */
-const prefs = { gpu: true, gpuActive: true, conversionFormat: 'webp', discordWebhookUrl: '' }
+const prefs = { gpu: true, gpuActive: true, conversionFormat: 'webp', discordWebhookUrl: '', closeAction: 'ask' }
 
 function renderPrefs() {
   $('#prefGpu').checked = prefs.gpu
   $('#prefConversionFormat').value = prefs.conversionFormat
   $('#prefDiscordWebhook').value = prefs.discordWebhookUrl || ''
+  $('#prefCloseAction').value = prefs.closeAction
   const pending = prefs.gpu !== prefs.gpuActive
   $('#prefGpuState').className = `hint${pending ? ' warn' : ''}`
   $('#prefGpuState').textContent = pending
@@ -26,6 +27,7 @@ async function openPrefs() {
   prefs.gpuActive = res.data.gpu
   prefs.conversionFormat = res.data.conversionFormat || 'webp'
   prefs.discordWebhookUrl = res.data.discordWebhookUrl || ''
+  prefs.closeAction = res.data.closeAction || 'ask'
   fillDiscordStyle(res.data.discordStyle || {})
   renderDiscordPending()
   // La versión instalada: sirve para reportar fallas.
@@ -56,7 +58,27 @@ async function relaunchApp() {
   if (!res.ok) toast('warn', 'Todavía no se puede reiniciar', res.error.message, 7000)
 }
 
+/** Al cerrar la ventana (con el ajuste en «Preguntar»): segundo plano o cerrar el programa. */
+function initCloseChoice() {
+  const modal = $('#closeModal')
+  const choose = (action) => {
+    modal.hidden = true
+    window.capi.settings.closeChoice(action, $('#closeRemember').checked)
+  }
+  window.capi.settings.onCloseRequested(() => { $('#closeRemember').checked = false; modal.hidden = false; $('#closeTray').focus() })
+  $('#closeTray').addEventListener('click', () => choose('tray'))
+  $('#closeQuit').addEventListener('click', () => choose('quit'))
+  $('#closeCancel').addEventListener('click', () => { modal.hidden = true })
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) modal.hidden = true })
+  $('#prefCloseAction').addEventListener('change', async (e) => {
+    const res = await window.capi.settings.setCloseAction(e.target.value)
+    if (!res.ok) toast('error', 'No se pudo guardar el ajuste', res.error.message)
+    else prefs.closeAction = e.target.value
+  })
+}
+
 function initSettings() {
+  initCloseChoice()
   // Para que los textos de progreso digan el formato elegido aunque no se abra Ajustes.
   window.capi.settings.get().then((res) => { if (res.ok) prefs.conversionFormat = res.data.conversionFormat || 'webp' })
   $('#prefsBtn').addEventListener('click', openPrefs)

@@ -14,6 +14,10 @@ contextBridge.exposeInMainWorld('capi', {
     // Cambios hechos en otra ventana de la app.
     onThemeChanged: (cb) => ipcRenderer.on('theme:changed', (_e, t) => cb(t)),
     // Webhook de Discord
+    setCloseAction: (action) => invoke('settings:setCloseAction', action),
+    // «X» de la ventana: la app pregunta qué hacer; la respuesta vuelve con closeChoice.
+    onCloseRequested: (cb) => ipcRenderer.on('app:closeRequested', () => cb()),
+    closeChoice: (action, remember) => invoke('app:closeChoice', action, remember),
     setDiscordWebhookUrl: (url) => invoke('settings:setDiscordWebhookUrl', url),
     setDiscordStyle: (style) => invoke('settings:setDiscordStyle', style),
   },

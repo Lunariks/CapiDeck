@@ -6,7 +6,7 @@
  * `send` avisa solo a la principal; `sendAll`, a las dos (progreso de la importación, tema, scan…).
  */
 const path = require('node:path')
-const { BrowserWindow, nativeTheme, shell } = require('electron')
+const { app, BrowserWindow, Menu, Tray, nativeImage, nativeTheme, shell } = require('electron')
 const store = require('./store')
 
 const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
@@ -15,6 +15,13 @@ const RENDERER = path.join(__dirname, '..', 'renderer')
 
 let win = null
 let importWin = null
+let tray = null
+let quitting = false
+app.on('before-quit', () => { quitting = true })
+
+const CLOSE_ACTIONS = ['ask', 'tray', 'quit']
+/** Qué hace la «X» de la ventana principal: preguntar, pasar a segundo plano o cerrar el programa. */
+const closeAction = () => (CLOSE_ACTIONS.includes(store.get('closeAction')) ? store.get('closeAction') : 'ask')
 
 const titleBarColors = (theme) => ({ color: '#00000000', symbolColor: SYMBOLS[theme] || SYMBOLS.light, height: 52 })
 const currentTheme = () => store.get('resolvedTheme') || (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
@@ -49,9 +56,51 @@ function appWindow({ width, height, minWidth, minHeight, query }) {
   return w
 }
 
+/** Icono en la bandeja: mientras la app está en segundo plano sigue enviando los avisos programados. */
+function ensureTray() {
+  if (tray) return
+  const icon = nativeImage.createFromPath(path.join(RENDERER, 'assets', 'icon.png')).resize({ width: 16, height: 16 })
+  tray = new Tray(icon)
+  tray.setToolTip('CapiDeck (en segundo plano)')
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Abrir CapiDeck', click: () => focus() },
+    { type: 'separator' },
+    { label: 'Salir', click: () => quit() },
+  ]))
+  tray.on('click', () => focus())
+}
+
+function hideToTray() {
+  ensureTray()
+  for (const w of [win, importWin]) if (w && !w.isDestroyed()) w.hide()
+}
+
+function quit() {
+  quitting = true
+  tray?.destroy()
+  tray = null
+  app.quit()
+}
+
+/** Respuesta de la ventana «¿Qué quieres hacer?»; `remember` la guarda como ajuste. */
+function resolveClose(action, remember) {
+  if (!['tray', 'quit'].includes(action)) return
+  if (remember) store.set('closeAction', action)
+  if (action === 'tray') hideToTray()
+  else quit()
+}
+
 /** La ventana principal. `onClosed` se llama al cerrarla (la app termina con ella). */
 function createWindow({ onClosed } = {}) {
   win = appWindow({ width: 1320, height: 860, minWidth: 1040, minHeight: 680 })
+  win.on('close', (e) => {
+    if (quitting) return
+    const action = closeAction()
+    if (action === 'quit') return
+    e.preventDefault()
+    if (action === 'tray') hideToTray()
+    else win.webContents.send('app:closeRequested')
+  })
   win.on('closed', () => {
     win = null
     if (importWin && !importWin.isDestroyed()) importWin.close()
@@ -102,7 +151,8 @@ function applyTheme(resolved) {
 function focus() {
   if (!win) return
   if (win.isMinimized()) win.restore()
+  if (!win.isVisible()) win.show()
   win.focus()
 }
 
-module.exports = { createWindow, openImportWindow, closeImportWindow, getWindow, send, sendAll, applyTheme, focus }
+module.exports = { resolveClose, createWindow, openImportWindow, closeImportWindow, getWindow, send, sendAll, applyTheme, focus }

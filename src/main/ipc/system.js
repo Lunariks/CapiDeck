@@ -25,6 +25,7 @@ function register() {
     version: app.getVersion(),
     conversionFormat: store.get('conversionFormat') === 'png' ? 'png' : 'webp',
     discordWebhookUrl: store.get('discordWebhookUrl') || '',
+    closeAction: ['tray', 'quit'].includes(store.get('closeAction')) ? store.get('closeAction') : 'ask',
     discordStyle: discord.style(store.get('discordStyle')),
   }))
   handle('settings:setHardwareAcceleration', async (on) => {
@@ -34,6 +35,16 @@ function register() {
   /** Formato de las páginas convertidas: 'webp' o 'png'. */
   handle('settings:setConversionFormat', async (format) => {
     store.set('conversionFormat', format === 'png' ? 'png' : 'webp')
+    return true
+  })
+
+  /** Qué hace la «X»: 'ask' (preguntar), 'tray' (segundo plano) o 'quit' (cerrar). */
+  handle('settings:setCloseAction', async (action) => {
+    store.set('closeAction', ['tray', 'quit'].includes(action) ? action : 'ask')
+    return true
+  })
+  handle('app:closeChoice', async (action, remember) => {
+    mainWindow.resolveClose(action, Boolean(remember))
     return true
   })
 

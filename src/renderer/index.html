@@ -840,6 +840,25 @@
     </div>
   </div>
 
+  <!-- Al cerrar la ventana -->
+  <div class="modal" id="closeModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="closeTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="closeTitle">¿Qué quieres hacer?</h2>
+          <p class="muted">En segundo plano CapiDeck sigue abierto en la bandeja y envía los avisos de Discord programados.</p>
+        </div>
+      </div>
+      <label class="md-check"><input type="checkbox" id="closeRemember" /><span>Recordar mi elección (se cambia en Ajustes)</span></label>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="closeCancel">Cancelar</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost danger" id="closeQuit">Cerrar el programa</button>
+        <button type="button" class="btn primary" id="closeTray">Segundo plano</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Obra nueva en Mangation -->
   <div class="modal" id="altWorkModal" hidden>
     <div class="modal-card altwork-card" role="dialog" aria-modal="true" aria-labelledby="altWorkTitle">
@@ -939,6 +958,17 @@
         <select id="prefConversionFormat">
           <option value="webp">WebP</option>
           <option value="png">PNG</option>
+        </select>
+      </div>
+      <div class="option">
+        <div class="option-text">
+          <span class="option-title">Al cerrar la ventana</span>
+          <span class="option-desc">En segundo plano la app sigue abierta en la bandeja y envía los avisos de Discord programados.</span>
+        </div>
+        <select id="prefCloseAction">
+          <option value="ask">Preguntar</option>
+          <option value="tray">Segundo plano</option>
+          <option value="quit">Cerrar el programa</option>
         </select>
       </div>
       <div class="divider"></div>
