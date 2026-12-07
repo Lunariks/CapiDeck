@@ -1,7 +1,7 @@
 # CapiDeck
 
 App de escritorio (Electron) para subir capítulos de manga a **Capibara Traductor** con su API v1, así como a
-**Mangation** y **LectorXD** (ver «Plataformas»).
+**Mangation**, **LectorXD** y **ManhwaWeb** (ver «Plataformas»).
 
 ## Reglas y restricciones
 
@@ -44,13 +44,12 @@ Al actualizar desde la 1.0, la clave guardada se convierte sola en el primer sca
 
 ## Plataformas
 
-Junto al chip del scan, arriba a la derecha, el botón de plataforma cambia entre **Capibara**, **Mangation** y **LectorXD**.
+Junto al chip del scan, arriba a la derecha, el botón de plataforma cambia entre **Capibara**, **Mangation**, **LectorXD** y **ManhwaWeb**. El menú muestra 5 a la vez (de la sexta en adelante se desliza) y deja al final las que no están disponibles.
 Cada una tiene sus obras, su lista de «Capítulos subidos», su última obra elegida y su propio estilo (Mangation:
 violeta grisáceo con lavanda y pestañas tipo píldora). La fuente de ese tema va incluida en
 `src/renderer/assets/fonts` (licencia OFL, ver `OFL.txt`).
 
-**Plataformas retiradas.** ScanCrimson se quitó en la 1.4.3 porque esa web cierra, y la subida a MangaDex que
-se probó en la 1.5.0-beta.1 se quitó porque no se usaba. Al abrir la app se borran sus sesiones guardadas; si
+**Plataformas retiradas.** ScanCrimson se quitó en la 1.4.3 porque esa web cierra. Al abrir la app se borran sus sesiones guardadas; si
 una de ellas era la plataforma activa, vuelve sola a Capibara. Importar capítulos *desde* MangaDex («Importar
 de web») sigue igual.
 
@@ -66,6 +65,18 @@ de web») sigue igual.
   y la portada obligatoria (hasta 5 MB).
 - En «Capítulos subidos», Mangation permite borrar (no tiene papelera: se pide confirmación).
 - **LectorXD**: se inicia sesión con la cuenta y el grupo del scan (lectorxd.com), guardando la sesión cifrada con DPAPI. Soporta subida directa por lotes de páginas (en un capítulo y en varios capítulos), numeración automática y **publicación programada** (con conversión automática de fecha y hora a zona America/Mexico_City). El botón **«Nueva obra»** abre el panel de subida del grupo en el navegador para crear o vincular proyectos.
+
+- **ManhwaWeb**: se inicia sesión en la ventana de ManhwaWeb (la sesión se guarda cifrada). El selector de obras
+  busca también en su catálogo. Los capítulos quedan en «Aprobación» hasta que un administrador los revisa. Tiene
+  avisos de Discord, pero no programación ni «Avisar a seguidores». Sus portadas piden el `Referer` de
+  manhwaweb.com (`src/main/main.js`).
+- **MangaDex** (en pausa, «No disponible por el momento»): la subida oficial (usuario, Personal Client, grupo,
+  idioma, validaciones) está implementada en `src/main/platforms/mangadex.js`, pero la API responde 400
+  «Invalid token sub format» porque el token de OAuth no trae `sub`. Para reactivarla se borra su línea en
+  `PLATFORM_PAUSED` (`src/renderer/js/platforms.js`). Importar *desde* MangaDex no cambia.
+
+Los logos de las plataformas están en `src/renderer/assets/` (`logo-capibara.png`, `logo-lectorxd.png`,
+`logo-mangadex.svg`); ManhwaWeb y Mangation usan una marca de texto.
 
 ### Subir también a otras plataformas
 
@@ -254,6 +265,15 @@ El botón de ajustes de la barra superior tiene la **aceleración gráfica**: us
 la ventana. Apagada, la app arranca con unos 150 MB de memoria en lugar de unos 240, pero las animaciones y las
 listas largas de páginas pueden ir menos fluidas en equipos lentos. Electron solo deja cambiarla al arrancar:
 el cambio se aplica con «Reiniciar ahora» (que espera a que no haya una subida, descarga o importación en curso).
+
+**Segundo plano.** Al cerrar la ventana, CapiDeck puede quedarse en la bandeja del sistema: así sigue
+enviando los avisos de Discord programados y no interrumpe subidas en curso (a cambio, mantiene la app en
+memoria). «Ajustes → Seguir en segundo plano al cerrar» lo deja fijo; «Preguntar al cerrar» muestra la ventana
+«¿Qué quieres hacer?» cada vez. Desde el icono de la bandeja se abre la ventana o se sale del programa.
+
+**Avisos de Discord.** Con el webhook de «Ajustes → Discord», cada subida puede anunciarse con el diseño del
+scan (nombre, avatar, color, pie y rol). Sale un solo aviso por obra y fecha, con una línea de lectura por
+plataforma. Los programados salen solo con la app abierta (o en segundo plano).
 
 **Diagnóstico.** «Ajustes → Ver registro» muestra lo que hizo la app y lo que falló: cada petición a la API
 (método, ruta, estado y tiempo), las esperas por límites, los errores de cualquier sección, los del motor y los

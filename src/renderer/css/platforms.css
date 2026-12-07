@@ -301,3 +301,15 @@ body[data-platform="capibara"] .brand-logo svg { display: none; }
 .discord-prefs input[type="color"]:hover, .discord-prefs input[type="color"]:focus-visible { border-color: var(--accent); outline: none; }
 .discord-prefs input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
 .discord-prefs input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+
+[data-platform="mangadex"] > .platform-mark,
+.platform-mark[data-platform="mangadex"],
+.platform-item[data-platform="mangadex"] .platform-mark,
+#accountModal[data-platform="mangadex"] .platform-mark,
+#altWorkModal[data-platform="mangadex"] .platform-mark {
+  background: var(--surface-2) url('../assets/logo-mangadex.svg') center / 74% no-repeat;
+  border: 1px solid var(--border); color: transparent; font-size: 0;
+}
+
+/* Menú de plataformas: se ven 5 a la vez; de la sexta en adelante se desliza. */
+#platformList { max-height: 273px; /* 5 filas de 53 px + separaciones */ }

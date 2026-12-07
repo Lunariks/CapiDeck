@@ -134,7 +134,9 @@ const usable = (id) => (PLATFORMS[id] && !isPaused(id) ? id : 'capibara')
 function renderPlatformMenu() {
   const list = $('#platformList')
   list.innerHTML = ''
-  for (const id of PLATFORM_IDS) {
+  // Las no disponibles van al final.
+  const ordered = [...PLATFORM_IDS].sort((a, b) => Number(isPaused(a)) - Number(isPaused(b)))
+  for (const id of ordered) {
     const p = PLATFORMS[id]
     const active = id === state.platform
     const ok = isConnected(id)

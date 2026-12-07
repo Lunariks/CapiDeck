@@ -17,6 +17,34 @@ const RENDERER = path.join(__dirname, '..', 'renderer')
 const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
 
 const LOCAL_NOTES = {
+  '1.6.0': {
+    title: 'CapiDeck v1.6.0: ManhwaWeb, segundo plano y nuevo aviso de Discord',
+    publishedAt: '2026-12-06T00:00:00Z',
+    body: [
+      '### ManhwaWeb dentro de CapiDeck',
+      '- **Inicio de sesión** con la ventana de ManhwaWeb: la sesión se guarda cifrada y solo se pide de nuevo si vence.',
+      '- **Subida de capítulos** desde la app. ManhwaWeb los deja en «Aprobación» hasta que un administrador los revisa, así que no aparecen al instante.',
+      '- **Obras:** el selector busca también en el catálogo de ManhwaWeb (no solo en la lista cargada) y muestra portadas y el último capítulo.',
+      '- **Avisos de Discord** y bloque de Publicación también en ManhwaWeb.',
+      '',
+      '### Avisos de Discord',
+      '- **Nuevo diseño:** una línea por plataforma («Leer en Capibara →», «Leer en LectorXD →», «Leer en ManhwaWeb →»), con el título de la obra enlazado, formato, estado y portada.',
+      '- ManhwaWeb enlaza a la ficha de la obra.',
+      '',
+      '### Segundo plano',
+      '- **Al cerrar la ventana,** CapiDeck puede quedarse en la bandeja para seguir enviando los avisos programados y no interrumpir subidas en curso.',
+      '- Elige qué hacer en la ventana «¿Qué quieres hacer?» o déjalo fijo en **Ajustes → Seguir en segundo plano al cerrar / Preguntar al cerrar**.',
+      '',
+      '### Apariencia',
+      '- **Logos** de Capibara, LectorXD y MangaDex en el menú de plataformas y en «También a…» (Capibara y LectorXD, también en la barra superior).',
+      '- El menú de plataformas muestra 5 a la vez (de la sexta en adelante se desliza) y deja las no disponibles al final.',
+      '- Tema de ManhwaWeb con su paleta (modo oscuro como el de Capibara, y modo claro propio).',
+      '- Selector de color del borde del aviso, más claro.',
+      '',
+      '### MangaDex',
+      '- La subida a MangaDex está lista, pero **no disponible por el momento**: el servidor de MangaDex no entrega todavía credenciales válidas para subir. Se activará cuando funcione.',
+    ].join('\n'),
+  },
   '1.5.1': {
     title: 'CapiDeck v1.5.1: avisos en Discord',
     publishedAt: '2026-12-05T00:00:00Z',
