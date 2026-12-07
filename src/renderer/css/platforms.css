@@ -267,3 +267,37 @@ body[data-platform="manhwaweb"] .btn.primary:hover:not(:disabled) {
   background: #3640b0;
   filter: none;
 }
+
+/* ---------- Logos reales de Capibara y LectorXD (ManhwaWeb conserva su marca «MW») ---------- */
+[data-platform="capibara"] > .platform-mark,
+.platform-mark[data-platform="capibara"],
+.platform-item[data-platform="capibara"] .platform-mark,
+body[data-platform="capibara"] .platform-btn .platform-mark,
+#accountModal[data-platform="capibara"] .platform-mark,
+#altWorkModal[data-platform="capibara"] .platform-mark {
+  background: var(--surface-2) url('../assets/logo-capibara.png') center / 72% no-repeat;
+  border: 1px solid var(--border); color: transparent; font-size: 0;
+}
+[data-platform="lectorxd"] > .platform-mark,
+.platform-mark[data-platform="lectorxd"],
+.platform-item[data-platform="lectorxd"] .platform-mark,
+body[data-platform="lectorxd"] .platform-btn .platform-mark,
+#accountModal[data-platform="lectorxd"] .platform-mark,
+#altWorkModal[data-platform="lectorxd"] .platform-mark {
+  background: url('../assets/logo-lectorxd.png') center / cover no-repeat;
+  border: 0; color: transparent; font-size: 0;
+}
+body[data-platform="capibara"] .brand-logo {
+  background: var(--surface-2) url('../assets/logo-capibara.png') center / 74% no-repeat;
+  border: 1px solid var(--border); box-shadow: none;
+}
+body[data-platform="capibara"] .brand-logo svg { display: none; }
+/* ---------- Selector de color (borde del aviso de Discord) ---------- */
+.discord-prefs input[type="color"] {
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+  width: 100%; height: 40px; padding: 5px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2);
+  transition: border-color .15s;
+}
+.discord-prefs input[type="color"]:hover, .discord-prefs input[type="color"]:focus-visible { border-color: var(--accent); outline: none; }
+.discord-prefs input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.discord-prefs input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }

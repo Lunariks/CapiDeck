@@ -53,20 +53,14 @@ body[data-platform="lectorxd"] {
   --glass: rgba(255, 255, 255, .92);
 }
 
-/* Marca en barra superior: «LX» con degradado cálido */
+/* Marca en barra superior: logo de LectorXD */
 body[data-platform="lectorxd"] .brand-logo {
-  background: var(--lx-grad);
+  background: url('../assets/logo-lectorxd.png') center / cover no-repeat;
   border: 0;
   box-shadow: 0 2px 10px rgba(249, 115, 22, .25);
-  color: #ffffff;
   border-radius: 10px;
 }
 body[data-platform="lectorxd"] .brand-logo svg { display: none; }
-body[data-platform="lectorxd"] .brand-logo::after {
-  content: "LX";
-  font: 900 14px/1 var(--font-display);
-  letter-spacing: -.03em;
-}
 body[data-platform="lectorxd"] .brand-name { font-weight: 800; letter-spacing: -.02em; }
 body[data-platform="lectorxd"] .brand-sub {
   text-transform: uppercase;
