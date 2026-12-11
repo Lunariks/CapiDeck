@@ -15,6 +15,7 @@ const mangation = require('./mangation')
 const lectorxd = require('./lectorxd')
 const mangadex = require('./mangadex')
 const manhwaweb = require('./manhwaweb')
+const noneone = require('./noneone')
 const fs = require('node:fs')
 const { imageSize, TYPES } = require('../utils/mangadex-validator')
 // El convertidor usa Electron: se carga solo cuando hace falta (y las pruebas no lo necesitan).
@@ -23,9 +24,9 @@ const { describeFile } = require('../files')
 const diagnostics = require('../diagnostics')
 const announce = require('../announce')
 
-const IDS = ['capibara', 'mangation', 'lectorxd', 'mangadex', 'manhwaweb']
-const LABELS = { capibara: 'Capibara', mangation: 'Mangation', lectorxd: 'LectorXD', mangadex: 'MangaDex', manhwaweb: 'ManhwaWeb' }
-const remote = { mangation, lectorxd, mangadex, manhwaweb }
+const IDS = ['capibara', 'mangation', 'lectorxd', 'mangadex', 'manhwaweb', 'noneone']
+const LABELS = { capibara: 'Capibara', mangation: 'Mangation', lectorxd: 'LectorXD', mangadex: 'MangaDex', manhwaweb: 'ManhwaWeb', noneone: 'NoneOne' }
+const remote = { mangation, lectorxd, mangadex, manhwaweb, noneone }
 const EXISTING_TTL = 2 * 60e3
 
 const isId = (p) => IDS.includes(p)
@@ -53,6 +54,11 @@ function info() {
       types: manhwaweb.TYPES, statuses: manhwaweb.STATUSES, demographies: manhwaweb.DEMOGRAPHIES,
       maxGenres: 30, maxTitle: 200, maxDescription: 5000,
       maxCoverBytes: manhwaweb.MAX_COVER_BYTES, maxChapterBytes: manhwaweb.MAX_CHAPTER_BYTES,
+    },
+    noneone: {
+      types: [], statuses: [], demographies: [],
+      maxGenres: 0, maxTitle: 0, maxDescription: 0,
+      maxCoverBytes: 0, maxChapterBytes: 0,
     },
   }
 }

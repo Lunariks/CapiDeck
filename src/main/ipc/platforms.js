@@ -9,6 +9,7 @@ const platforms = require('../platforms')
 const lectorxd = require('../platforms/lectorxd')
 const mangadex = require('../platforms/mangadex')
 const manhwaweb = require('../platforms/manhwaweb')
+const noneone = require('../platforms/noneone')
 const mainWindow = require('../window')
 const { describeFile, MAX_IMAGE_BYTES, IMAGE_EXTS } = require('../files')
 const { handle, requireKey, tasks } = require('./core')
@@ -68,9 +69,30 @@ function register() {
     }
   }
 
-  handle('platform:works', withSessions((platform) => platforms.works(platform, requireKey)))
-  handle('platform:chapters', withSessions((platform, workId) => platforms.chapters(platform, workId, requireKey)))
-  handle('platform:genres', withSessions((platform) => platforms.genres(assertRemote(platform))))
+  handle('platform:works', withSessions(async (platform) => {
+  if (platform === 'noneone') {
+    const key = requireKey()
+    return noneone.listSeriesAndGenres(key)
+  }
+  return platforms.works(platform, requireKey)
+}))
+
+  handle('platform:chapters', withSessions(async (platform, workId) => {
+    if (platform === 'noneone') {
+      const key = requireKey()
+      // NoneOne upload chapter needs seriesId and chapter data
+      // This will be handled through the createWork/chapter flow
+      return { ok: true, message: 'Use NoneOne chapter upload flow' }
+    }
+    return platforms.chapters(platform, workId, requireKey)
+  }))
+
+  handle('platform:genres', withSessions((platform) => {
+    if (platform === 'noneone') {
+      return noneone.listSeriesAndGenres(requireKey()).then((r) => r.genres)
+    }
+    return platforms.genres(assertRemote(platform))
+  }))
 
   handle('platform:pickImage', async (kind) => {
     const res = await dialog.showOpenDialog(mainWindow.getWindow(), {
