@@ -313,3 +313,43 @@ body[data-platform="capibara"] .brand-logo svg { display: none; }
 
 /* Menú de plataformas: se ven 5 a la vez; de la sexta en adelante se desliza. */
 #platformList { max-height: 273px; /* 5 filas de 53 px + separaciones */ }
+
+/* ---------- Tema NoneOne: negro de la web (#09090b) con acento ámbar (#f59e0b) y logo blanco sobre baldosa oscura ---------- */
+.also-dot[data-platform="noneone"] { background: #f59e0b; }
+body[data-platform="noneone"],
+[data-theme="dark"] body[data-platform="noneone"] {
+  --grid-line: rgba(245, 158, 11, .03);
+  --grid-glow: rgba(245, 158, 11, .08);
+  --accent: #f59e0b;
+  --accent-2: #fbbf24;
+  --accent-soft: rgba(245, 158, 11, .16);
+  --accent-text: #fbbf24;
+  --on-accent: #1a1100;
+}
+[data-theme="light"] body[data-platform="noneone"] {
+  --grid-line: rgba(180, 100, 0, .05);
+  --grid-glow: rgba(245, 158, 11, .12);
+  --accent: #d98206;
+  --accent-2: #f59e0b;
+  --accent-soft: rgba(245, 158, 11, .16);
+  --accent-text: #a45f00;
+  --on-accent: #ffffff;
+}
+[data-platform="noneone"] > .platform-mark,
+.platform-mark[data-platform="noneone"],
+.platform-item[data-platform="noneone"] .platform-mark,
+body[data-platform="noneone"] .platform-btn .platform-mark,
+#accountModal[data-platform="noneone"] .platform-mark,
+#altWorkModal[data-platform="noneone"] .platform-mark {
+  background: #09090b url('../assets/logo-noneone.png') center / 68% no-repeat;
+  border: 1px solid #27272a; border-radius: 9px; color: transparent; font-size: 0;
+}
+body[data-platform="noneone"] .brand-logo {
+  background: #09090b url('../assets/logo-noneone.png') center / 70% no-repeat;
+  border: 1px solid #27272a; box-shadow: none;
+}
+body[data-platform="noneone"] .brand-logo svg { display: none; }
+body[data-platform="noneone"] .brand-sub { color: var(--accent-text); font-weight: 700; }
+body[data-platform="noneone"] .hero h1 .hl,
+body[data-platform="noneone"] h2 .hl { color: var(--accent); }
+body[data-platform="noneone"] .step { background: var(--accent); color: var(--on-accent); }
