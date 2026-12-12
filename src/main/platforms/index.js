@@ -63,7 +63,7 @@ function info() {
   }
 }
 
-const sessions = () => ({ mangation: mangation.status(), lectorxd: lectorxd.status(), mangadex: mangadex.status(), manhwaweb: manhwaweb.status() })
+const sessions = () => ({ mangation: mangation.status(), lectorxd: lectorxd.status(), mangadex: mangadex.status(), manhwaweb: manhwaweb.status(), noneone: noneone.status() })
 
 /* ---------- Lecturas ---------- */
 
@@ -375,7 +375,7 @@ async function deleteChapter(platform, workId, chapterId) {
   return ok
 }
 
-const genres = (platform) => (platform === 'lectorxd' || platform === 'manhwaweb' ? remoteOf(platform).listGenres() : mangation.listGenres())
+const genres = (platform) => (['lectorxd', 'manhwaweb', 'noneone'].includes(platform) ? remoteOf(platform).listGenres() : mangation.listGenres())
 
 module.exports = {
   IDS, LABELS, isId, isRemote, info, sessions, works, chapters, upload, signIn, signOut, setGroup, createWork, deleteChapter, genres,

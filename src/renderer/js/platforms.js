@@ -64,8 +64,11 @@ const PLATFORMS = {
     heroSub: 'Sube capítulos a NoneOne directo desde tu escritorio.',
     kana: '',
     caps: ['volume', 'publish'],
-    userLabel: 'API Key',
-    account: 'Configura la URL base y la API Key en Ajustes → NoneOne.',
+    userLabel: 'URL base',
+    passLabel: 'API key',
+    userPlaceholder: 'https://noneone.com',
+    account: 'Conecta CapiDeck con tu NoneOne con su URL y la API key de CapiDeck.',
+    hint: 'La API key se genera en el panel de administración de NoneOne (cabecera X-CapiDeck-Key). Solo se guarda cifrada la conexión.',
   },
 }
 const PLATFORM_IDS = Object.keys(PLATFORMS)
@@ -86,11 +89,6 @@ const platformApi = {
 /** ¿Hay con qué subir a esa plataforma? (API key del scan o sesión iniciada). */
 function isConnected(p = state.platform) {
   if (isCapibara(p)) return state.profiles.some((x) => x.id === state.activeScanId)
-  if (p === 'noneone') {
-    // NoneOne: hay conexión si hay baseUrl y apiKey guardados en electron-store
-    const store = state.platformsStore?.noneone // se llenará desde el main process
-    return Boolean(store?.baseUrl && store?.apiKey)
-  }
   return Boolean(state.sessions[p]?.loggedIn)
 }
 
@@ -158,9 +156,7 @@ function renderPlatformMenu() {
     const paused = isPaused(id)
     const sub = paused ? PLATFORM_PAUSED[id] : isCapibara(id)
       ? (state.profiles.length ? (state.profiles.find((x) => x.id === state.activeScanId)?.name || 'Elige un scan') : 'Agrega la API key de tu scan')
-      : id === 'noneone'
-        ? ok ? 'Conectado' : 'Sin configurar'
-        : ok ? `Conectado: ${accountName(id)}` : 'Sin iniciar sesión'
+      : ok ? `Conectado: ${accountName(id)}` : (p.passLabel ? 'Sin conectar' : 'Sin iniciar sesión')
     list.append(el('li', {},
       el('button', {
         type: 'button', role: 'menuitemradio', 'aria-checked': String(active),
@@ -197,14 +193,7 @@ async function switchPlatform(id) {
   state.sessions = res.data.sessions || state.sessions
   // El aviso a todas las ventanas puede haber llegado antes y ya la aplicó.
   if (state.platform !== id) applyActivePlatform(id, { animate: true })
-  if (id === 'noneone') {
-    // NoneOne: mostrar configuración en lugar de modal de clave
-    if (!state.platformsStore?.noneone?.baseUrl || !state.platformsStore?.noneone?.apiKey) {
-      openAccountModal(id)
-    } else {
-      toast('info', `Ahora subes a ${plat().full}`, 'Se cargaron sus obras.')
-    }
-  } else if (!state.hasKey) {
+  if (!state.hasKey) {
     openKeyModal(true)
   } else {
     toast('info', `Ahora subes a ${plat().full}`, 'Se cargaron sus obras.')
@@ -230,32 +219,6 @@ let accountFor = null
 
 function openAccountModal(p = state.platform) {
   if (isCapibara(p)) return openKeyModal()
-  if (p === 'noneone') {
-    // NoneOne: mostrar configuración de base URL y API Key
-    accountFor = p
-    const meta = plat(p)
-    $('#accountModal').dataset.platform = p
-    $('#accountMark').textContent = meta.mark
-    $('#accountTitle').textContent = `Configuración de ${meta.full}`
-    $('#accountSub').textContent = 'Configura la URL base y la API Key para conectar con NoneOne'
-    $('#accountCreds').hidden = true
-    $('#accountUserLabel').textContent = 'URL Base'
-    $('#accountUser').val(state.platformsStore?.noneone?.baseUrl || '')
-    $('#accountUser').type = 'text'
-    $('#accountPass').val(state.platformsStore?.noneone?.apiKey || '').attr('type', 'password')
-    $('#accountPassLabel').textContent = 'API Key (X-CapiDeck-Key)'
-    $('#accountHint').textContent = 'La API Key se genera en el panel de admin de NoneOne. Se guarda cifrada.'
-    $('#accountError').textContent = ''
-    const status = $('#accountStatus')
-    status.hidden = true
-    status.textContent = ''
-    $('#accountOut').hidden = true
-    $('#accountSave').textContent = 'Probar conexión'
-    $('#accountSave').data('action', 'test-connection')
-    $('#accountModal').hidden = false
-    setTimeout(() => $('#accountUser').focus(), 50)
-    return
-  }
   accountFor = p
   const meta = plat(p)
   const s = state.sessions[p]
@@ -267,8 +230,10 @@ function openAccountModal(p = state.platform) {
   $('#accountCreds').hidden = oauth
   if (!oauth) {
     $('#accountUserLabel').textContent = meta.userLabel || 'Usuario'
+    $('#accountPass').closest('label').querySelector('.label').textContent = meta.passLabel || 'Contraseña'
     $('#accountUser').type = p === 'mangation' ? 'email' : 'text'
-    $('#accountUser').value = ''
+    $('#accountUser').placeholder = meta.userPlaceholder || ''
+    $('#accountUser').value = s?.user?.baseUrl || ''
     $('#accountPass').value = ''
     $('#accountPass').type = 'password'
   }
@@ -294,7 +259,7 @@ function openAccountModal(p = state.platform) {
     ? `Se abrirá una ventana de ${meta.label} para iniciar sesión. Solo se guarda tu sesión cifrada.`
     : isMangadex
       ? 'Ingresa tu usuario, contraseña y el client_id / client_secret de tu Personal Client de MangaDex (mangadex.org). Solo se guarda la sesión cifrada.'
-      : 'La contraseña no se guarda: solo la sesión, cifrada con el almacén seguro de Windows.'
+      : (meta.hint || 'La contraseña no se guarda: solo la sesión, cifrada con el almacén seguro de Windows.')
   $('#accountError').textContent = ''
   const status = $('#accountStatus')
   status.hidden = !s?.loggedIn
@@ -304,7 +269,7 @@ function openAccountModal(p = state.platform) {
   $('#accountOut').hidden = !s?.loggedIn
   $('#accountSave').textContent = oauth
     ? (s?.loggedIn ? 'Volver a iniciar sesión' : `Iniciar sesión en ${meta.label}`)
-    : (s?.loggedIn ? 'Cambiar de cuenta' : 'Iniciar sesión')
+    : (s?.loggedIn ? (meta.passLabel ? 'Cambiar conexión' : 'Cambiar de cuenta') : (meta.passLabel ? 'Conectar' : 'Iniciar sesión'))
   $('#accountModal').hidden = false
   if (!oauth) setTimeout(() => $('#accountUser').focus(), 50)
 }
@@ -317,16 +282,13 @@ function closeAccountModal() {
 async function saveAccount() {
   const p = accountFor
   if (!p) return
-  if (p === 'noneone') {
-    return testNoneOneConnection()
-  }
   const meta = plat(p)
   const oauth = meta.authMode === 'oauth'
   let creds = {}
   if (!oauth) {
     const username = $('#accountUser').value.trim()
     const password = $('#accountPass').value
-    if (!username || !password) { $('#accountError').textContent = `Escribe tu ${meta.userLabel.toLowerCase()} y tu contraseña.`; return }
+    if (!username || !password) { $('#accountError').textContent = `Escribe ${meta.passLabel ? 'la' : 'tu'} ${meta.userLabel.toLowerCase()} y ${meta.passLabel ? 'la' : 'tu'} ${(meta.passLabel || 'contraseña').toLowerCase()}.`; return }
     creds = { username, password }
     if (p === 'mangadex') {
       const clientId = $('#accountClientId').value.trim()
@@ -338,11 +300,11 @@ async function saveAccount() {
   }
   const btn = $('#accountSave')
   btn.disabled = true
-  btn.textContent = oauth ? 'Abriendo ventana…' : 'Entrando…'
+  btn.textContent = oauth ? 'Abriendo ventana…' : meta.passLabel ? 'Conectando…' : 'Entrando…'
   $('#accountError').textContent = ''
   const res = await window.capi.platform.signIn(p, creds)
   btn.disabled = false
-  btn.textContent = oauth ? `Iniciar sesión en ${meta.label}` : 'Iniciar sesión'
+  btn.textContent = oauth ? `Iniciar sesión en ${meta.label}` : meta.passLabel ? 'Conectar' : 'Iniciar sesión'
   $('#accountPass').value = ''
   $('#accountClientSecret').value = ''
   if (!res.ok) { $('#accountError').textContent = res.error.message; return }
@@ -350,41 +312,6 @@ async function saveAccount() {
   closeAccountModal()
   toast('success', `Sesión iniciada en ${meta.full}`, accountName(p) ? `Como ${accountName(p)}.` : null)
   afterSessionsChanged(p)
-}
-
-async function testNoneOneConnection() {
-  const baseUrl = $('#accountUser').value.trim()
-  const apiKey = $('#accountPass').value
-  if (!baseUrl) { $('#accountError').textContent = 'Ingresa la URL base de NoneOne.'; return }
-  if (!apiKey) { $('#accountError').textContent = 'Ingresa la API Key de NoneOne.'; return }
-
-  $('#accountSave').disabled = true
-  $('#accountSave').textContent = 'Probar conexión…'
-  $('#accountError').textContent = ''
-
-  try {
-    const res = await window.capi.platform.testNoneOneConnection(baseUrl, apiKey)
-    if (res.ok) {
-      const storeKey = 'platformsStore.noneone'
-      const existing = window.capi.store.get(storeKey) || {}
-      window.capi.store.set(storeKey, {
-        baseUrl,
-        apiKey,
-        connectedAt: new Date().toISOString()
-      })
-      $('#accountError').textContent = ''
-      toast('success', 'Conexión exitosa', `Conectado a ${baseUrl}`)
-    } else {
-      $('#accountError').textContent = res.error.message || 'Error desconocido'
-      toast('error', 'Error de conexión', res.error.message)
-    }
-  } catch (err) {
-    $('#accountError').textContent = err.message || 'Error al conectar'
-    toast('error', 'Error de conexión', err.message)
-  } finally {
-    $('#accountSave').disabled = false
-    $('#accountSave').textContent = 'Probar conexión'
-  }
 }
 
 async function signOutAccount() {
