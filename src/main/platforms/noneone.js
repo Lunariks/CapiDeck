@@ -23,7 +23,8 @@ const USER = 'noneoneUser'
 const SERIES_PATH = '/api/integrations/capideck/series'
 const CHAPTERS_PATH = '/api/integrations/capideck/chapters'
 const MAX_CHAPTER_BYTES = 200 * 1024 * 1024
-const SINGLE_MAX = 3.5 * 1024 * 1024 // 3.5 MB: límite para envío único
+const SINGLE_MAX = 3.1 * 1024 * 1024 // un solo envío: el cuerpo completo debe quedar bajo ~3.5 MB (límite de Vercel 4,5 MB)
+const PAGE_MAX = 3.5 * 1024 * 1024 // una sola página nunca debe pasar de esto
 const BATCH_MAX = 3.0 * 1024 * 1024 // 3.0 MB: tamaño máximo por lote en envío por tandas
 
 const store = () => require('../store')
@@ -230,25 +231,47 @@ async function createWork(session, _user, fields, images = {}) {
 
 /* ---------- Subida de capítulos ---------- */
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** Errores que merece la pena reintentar (red caída, 5xx, 408/429); el resto se informa tal cual. */
+const transient = (err) => err.code === 'network' || err.code === 'timeout' || [408, 429, 500, 502, 503, 504].includes(err.status)
+
 async function postJson(session, path, payload, signal) {
-  const res = await fetch(`${session.baseUrl}${path}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CapiDeck-Key': session.apiKey,
-    },
-    body: JSON.stringify(payload),
-    signal,
-  })
-  const body = await res.json().catch(() => null)
-  if (!res.ok || !body?.ok) {
-    const msg = body?.error?.message || `${LABEL} respondió HTTP ${res.status}.`
-    throw new PlatformError(msg, `${ID}.upload_failed`, res.status, {
-      serverMessage: body?.error?.message || null,
-    })
+  for (let attempt = 0; ; attempt++) {
+    try {
+      let res
+      try {
+        res = await fetch(`${session.baseUrl}${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CapiDeck-Key': session.apiKey },
+          body: JSON.stringify(payload),
+          signal,
+        })
+      } catch (err) {
+        if (signal?.aborted) throw err
+        throw new PlatformError(`No se pudo conectar con ${LABEL}. Revisa tu conexión.`, 'network', 0)
+      }
+      const body = await res.json().catch(() => null)
+      if (!res.ok || !body?.ok) {
+        const msg = body?.error?.message || `${LABEL} respondió HTTP ${res.status}.`
+        throw new PlatformError(msg, res.status === 401 ? `${ID}.session_expired` : `${ID}.upload_failed`, res.status, { serverMessage: body?.error?.message || null })
+      }
+      return body.data || body
+    } catch (err) {
+      if (attempt >= 2 || !transient(err) || signal?.aborted) throw err
+      diagnostics.warn(ID, `${path}: ${err.message} Reintento ${attempt + 1}.`)
+      await sleep(800 * 2 ** attempt)
+    }
   }
-  return body.data || body
 }
+
+const tooBig = (mb, extra = '') => new PlatformError(
+  `Paquete demasiado grande para NoneOne (${mb} MB en una petición). Baja la calidad o el ancho de las páginas.${extra}`, `${ID}.too_large`, 413)
+
+/** Capítulos a medias: si una tanda falla, el reintento sigue desde ahí con el mismo uploadId. */
+const resumable = new Map() // clave del capítulo → { uploadId, nextBatch }
+const chapterKey = (session, workId, chapter, files) =>
+  [session.baseUrl, workId, Number(chapter.number), files.map((f) => `${f.name}:${f.size}`).join('|')].join('#')
 
 async function uploadChapter(session, { workId, chapter, files = [], signal, onProgress = () => {} }) {
   const totalBytes = files.reduce((n, f) => n + (f.size || 0), 0)
@@ -258,7 +281,7 @@ async function uploadChapter(session, { workId, chapter, files = [], signal, onP
 
   const width = Math.max(3, String(files.length).length)
 
-  // Flujo rápido en una sola petición para capítulos pequeños (<= 3.5 MB)
+  // Flujo rápido en una sola petición para capítulos pequeños (≤ 3,1 MB)
   if (totalBytes <= SINGLE_MAX) {
     const meta = {
       seriesId: String(workId),
@@ -283,7 +306,7 @@ async function uploadChapter(session, { workId, chapter, files = [], signal, onP
         sent = Math.max(0, sent + n)
         onProgress({ phase: 'upload', doneBytes: Math.min(sent, totalBytes), totalBytes, done: 0, total: files.length })
       },
-    })
+    }).catch((err) => { throw err.status === 413 ? tooBig((totalBytes / 1048576).toFixed(1)) : err })
     if (!body?.ok) {
       throw new PlatformError(body?.error?.message || `${LABEL} no subió el capítulo.`, `${ID}.upload_failed`, 0, { serverMessage: body?.error?.message || null })
     }
@@ -294,17 +317,8 @@ async function uploadChapter(session, { workId, chapter, files = [], signal, onP
   }
 
   // Flujo por tandas (< 3.0 MB por petición) para Vercel
-  const initData = await postJson(session, `${CHAPTERS_PATH}/init`, {
-    seriesId: String(workId),
-    number: Number(chapter.number),
-    volume: chapter.volume != null ? Number(chapter.volume) : null,
-    title: String(chapter.title || '').trim() || null,
-  }, signal)
-
-  const uploadId = String(initData.uploadId || initData.chapterId || '')
-  if (!uploadId) {
-    throw new PlatformError('NoneOne no devolvió un uploadId válido en /init.', `${ID}.upload_failed`, 0)
-  }
+  const biggest = files.reduce((m, f) => Math.max(m, f.size || 0), 0)
+  if (biggest > PAGE_MAX) throw tooBig((biggest / 1048576).toFixed(1), ' Una sola página pasa del límite.')
 
   const batches = []
   let current = []
@@ -320,69 +334,86 @@ async function uploadChapter(session, { workId, chapter, files = [], signal, onP
     currentBytes += size
   }
   if (current.length > 0) batches.push(current)
+  diagnostics.info(ID, `Capítulo ${chapter.number}: ${files.length} páginas, ${(totalBytes / 1048576).toFixed(1)} MB en ${batches.length} tandas.`)
+
+  const key = chapterKey(session, workId, chapter, files)
+  let state = resumable.get(key)
+  if (state) diagnostics.info(ID, `Se continúa desde la tanda ${state.nextBatch + 1} de ${batches.length}.`)
+
+  const init = async () => {
+    const initData = await postJson(session, `${CHAPTERS_PATH}/init`, {
+      seriesId: String(workId),
+      number: Number(chapter.number),
+      volume: chapter.volume != null ? Number(chapter.volume) : null,
+      title: String(chapter.title || '').trim() || null,
+    }, signal)
+    const uploadId = String(initData.uploadId || initData.chapterId || '')
+    if (!uploadId) throw new PlatformError('NoneOne no devolvió un uploadId válido en /init.', `${ID}.upload_failed`, 0)
+    state = { uploadId, nextBatch: 0 }
+    resumable.set(key, state)
+  }
+  if (!state) await init()
 
   onProgress({ phase: 'upload', doneBytes: 0, totalBytes, done: 0, total: files.length })
 
-  let startIndex = 1
-  let completedBytes = 0
+  const sizeOf = (b) => b.reduce((n, f) => n + (f.size || 0), 0)
+  const startOf = (bi) => batches.slice(0, bi).reduce((n, b) => n + b.length, 0)
+  let completedBytes = batches.slice(0, state.nextBatch).reduce((n, b) => n + sizeOf(b), 0)
 
-  for (const batch of batches) {
-    const parts = [{ name: 'startIndex', value: String(startIndex) }]
-    let batchSize = 0
-    for (let j = 0; j < batch.length; j++) {
-      const f = batch[j]
-      batchSize += f.size || 0
-      const globalIdx = startIndex - 1 + j
-      const ext = (/\.[a-z0-9]+$/i.exec(f.name || f.path) || [''])[0].toLowerCase()
-      parts.push(await filePart('pages', f, `${String(globalIdx + 1).padStart(width, '0')}${ext}`))
-    }
-
-    let batchSent = 0
-    const batchBody = await request({
-      session,
-      method: 'POST',
-      path: `${CHAPTERS_PATH}/${uploadId}/pages`,
-      form: multipart(parts),
-      signal,
-      onBytes: (n) => {
-        batchSent = Math.max(0, batchSent + n)
-        onProgress({
-          phase: 'upload',
-          doneBytes: Math.min(completedBytes + batchSent, totalBytes),
-          totalBytes,
-          done: startIndex - 1,
-          total: files.length,
+  try {
+    for (let bi = state.nextBatch; bi < batches.length; bi++) {
+      const batch = batches[bi]
+      const startIndex = startOf(bi) + 1
+      const parts = [{ name: 'startIndex', value: String(startIndex) }]
+      for (let j = 0; j < batch.length; j++) {
+        const f = batch[j]
+        const ext = (/\.[a-z0-9]+$/i.exec(f.name || f.path) || [''])[0].toLowerCase()
+        parts.push(await filePart('pages', f, `${String(startIndex + j).padStart(width, '0')}${ext}`))
+      }
+      let batchSent = 0
+      let batchBody
+      try {
+        batchBody = await request({
+          session, method: 'POST', path: `${CHAPTERS_PATH}/${state.uploadId}/pages`, form: multipart(parts), signal,
+          onBytes: (n) => {
+            batchSent = Math.max(0, batchSent + n)
+            onProgress({ phase: 'upload', doneBytes: Math.min(completedBytes + batchSent, totalBytes), totalBytes, done: startIndex - 1, total: files.length })
+          },
         })
-      },
-    })
-
-    if (!batchBody?.ok) {
-      throw new PlatformError(batchBody?.error?.message || `${LABEL} falló en la tanda desde página ${startIndex}.`, `${ID}.upload_failed`, 0, { serverMessage: batchBody?.error?.message || null })
+      } catch (err) {
+        if (err.status === 413) throw tooBig((sizeOf(batch) / 1048576).toFixed(1))
+        throw err
+      }
+      if (!batchBody?.ok) {
+        throw new PlatformError(batchBody?.error?.message || `${LABEL} falló en la tanda desde la página ${startIndex}.`, `${ID}.upload_failed`, 0, { serverMessage: batchBody?.error?.message || null })
+      }
+      completedBytes += sizeOf(batch)
+      state.nextBatch = bi + 1
+      for (let j = 0; j < batch.length; j++) onProgress({ phase: 'file', index: startIndex - 1 + j, status: 'done' })
     }
 
-    completedBytes += batchSize
-    for (let j = 0; j < batch.length; j++) {
-      onProgress({ phase: 'file', index: startIndex - 1 + j, status: 'done' })
+    const finishData = await postJson(session, `${CHAPTERS_PATH}/${state.uploadId}/finish`, {
+      publishImmediately: !chapter.publishAt,
+      ...(chapter.publishAt ? { publishAt: chapter.publishAt } : {}),
+      notifyDiscord: false,
+    }, signal)
+    resumable.delete(key)
+    onProgress({ phase: 'done' })
+    return {
+      id: String(finishData.chapterId ?? state.uploadId),
+      number: finishData.number ?? Number(chapter.number),
+      pagesProcessed: finishData.pagesProcessed ?? files.length,
+      seriesId: finishData.seriesId ?? String(workId),
     }
-    startIndex += batch.length
-  }
-
-  const finishData = await postJson(session, `${CHAPTERS_PATH}/${uploadId}/finish`, {
-    publishImmediately: !chapter.publishAt,
-    notifyDiscord: false,
-  }, signal)
-
-  onProgress({ phase: 'done' })
-  return {
-    id: String(finishData.chapterId ?? uploadId),
-    number: finishData.number ?? Number(chapter.number),
-    pagesProcessed: finishData.pagesProcessed ?? files.length,
-    seriesId: finishData.seriesId ?? String(workId),
+  } catch (err) {
+    // El envío expiró o no existe en el servidor: el próximo intento empieza de cero.
+    if ([404, 409, 410].includes(err.status)) resumable.delete(key)
+    throw err
   }
 }
 
 module.exports = {
-  ID, LABEL, MAX_CHAPTER_BYTES, normalizeBase,
+  ID, LABEL, MAX_CHAPTER_BYTES, SINGLE_MAX, BATCH_MAX, PAGE_MAX, normalizeBase,
   status, signIn, signOut, withSession,
   listWorks, searchCatalog, listChapters, listGenres, createWork, uploadChapter,
 }

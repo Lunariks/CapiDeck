@@ -111,7 +111,7 @@ async function encode(bytes, type, opts, signal) {
 /** Formato elegido en Ajustes: 'webp' (por defecto) o 'png'. */
 const outputFormat = () => (require('./store').get('conversionFormat') === 'png' ? 'png' : 'webp')
 const outputName = (name, format) => `${name.replace(/\.[^.]+$/, '')}.${format}`
-const cacheKey = (f, opts, format) => crypto.createHash('sha1').update(`${PROFILE}|${format}|${f.path}|${f.size}|${f.mtime}|${opts.quality ?? QUALITY}|${opts.maxWidth || 0}`).digest('hex')
+const cacheKey = (f, opts, format) => crypto.createHash('sha1').update(`${PROFILE}|${format}|${f.path}|${f.size}|${f.mtime}|${opts.quality ?? QUALITY}|${opts.maxWidth || 0}|${opts.force ? 'f' : ''}`).digest('hex')
 
 /**
  * Versión WebP de un archivo { path, name, type, size, mtime }. Devuelve
@@ -122,7 +122,8 @@ async function toWebp(f, opts = {}, signal) {
   const original = { path: f.path, name: f.name, type: f.type, size: f.size }
   const format = opts.format || outputFormat()
   const type = `image/${format}`
-  if (f.type === type) return { ...original, converted: false, original, smaller: true }
+  // force: recomprime aunque ya esté en ese formato (para bajar el peso de una página).
+  if (f.type === type && !opts.force) return { ...original, converted: false, original, smaller: true }
   const key = cacheKey(f, opts, format)
   if (inFlight.has(key)) return inFlight.get(key)
   const job = (async () => {

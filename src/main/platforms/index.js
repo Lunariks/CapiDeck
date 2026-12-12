@@ -21,6 +21,7 @@ const { imageSize, TYPES } = require('../utils/mangadex-validator')
 // El convertidor usa Electron: se carga solo cuando hace falta (y las pruebas no lo necesitan).
 const webp = () => require('../webp')
 const { describeFile } = require('../files')
+const { packPages } = require('../utils/noneone-pack')
 const diagnostics = require('../diagnostics')
 const announce = require('../announce')
 
@@ -290,9 +291,22 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
         return { skipped: true, reason: 'Ya estaba subido.', number: Number(chapter.number) }
       }
       mixer.status(platform, 'converting')
-      const webps = await converted()
-      // Mangation recibe lo que pese menos: el WebP o el original.
-      const files = webps.map((w) => (!w.smaller ? { ...w.original, converted: false } : w))
+      let files
+      if (platform === 'noneone') {
+        // NoneOne (Vercel) limita cada petición: WebP calidad 0.8, ancho ≤ 1800 px, y cada página bajo el límite.
+        let done = 0
+        files = await packPages(pages, {
+          convertAll: (...a) => webp().convertAll(...a),
+          toWebp: (...a) => webp().toWebp(...a),
+          signal,
+          onFile: () => mixer.converted(platform, ++done),
+          log: (m) => diagnostics.info(platform, m),
+        })
+      } else {
+        const webps = await converted()
+        // Mangation recibe lo que pese menos: el WebP o el original.
+        files = webps.map((w) => (!w.smaller ? { ...w.original, converted: false } : w))
+      }
       mixer.status(platform, 'uploading')
       const data = await mod.uploadChapter(session, { user, workId: String(t.workId), chapter: chapterFor(platform, chapter), files, signal, onProgress: report })
       markUploaded(platform, t.workId, chapter.number)
