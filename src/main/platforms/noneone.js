@@ -1,11 +1,14 @@
-/** NoneOne (plataforma propia del scan, API unificada).
+﻿/** NoneOne (plataforma propia del scan, API unificada).
  *  No usa usuario y contraseña: se conecta con la URL base del servidor y una API key que se manda en la
  *  cabecera X-CapiDeck-Key. La «sesión» es { baseUrl, apiKey }, guardada cifrada como las de las otras plataformas.
  *
  *  Endpoints:
- *    GET  {baseUrl}/api/integrations/capideck/series   → { ok, series, genres }  (también acepta { data: { series, genres } })
- *    POST {baseUrl}/api/integrations/capideck/series   → { ok, series }          (multipart: meta + cover)
- *    POST {baseUrl}/api/integrations/capideck/chapters → { ok, chapterId, … }    (multipart: meta + una parte «pages» por página, o un «zip»)
+ *    GET  {baseUrl}/api/integrations/capideck/series              → { ok, series, genres }
+ *    POST {baseUrl}/api/integrations/capideck/series              → { ok, series } (multipart: meta + cover)
+ *    POST {baseUrl}/api/integrations/capideck/chapters            → { ok, chapterId, … } (<= 3.5 MB)
+ *    POST {baseUrl}/api/integrations/capideck/chapters/init       → { ok, data: { uploadId, chapterId } }
+ *    POST {baseUrl}/api/integrations/capideck/chapters/:id/pages  → { ok, data: { pagesProcessed } }
+ *    POST {baseUrl}/api/integrations/capideck/chapters/:id/finish → { ok, data: { chapterId, ... } }
  *
  *  Errores: { ok: false, error: { code, message } }.
  */
@@ -20,6 +23,8 @@ const USER = 'noneoneUser'
 const SERIES_PATH = '/api/integrations/capideck/series'
 const CHAPTERS_PATH = '/api/integrations/capideck/chapters'
 const MAX_CHAPTER_BYTES = 200 * 1024 * 1024
+const SINGLE_MAX = 3.5 * 1024 * 1024 // 3.5 MB: límite para envío único
+const BATCH_MAX = 3.0 * 1024 * 1024 // 3.0 MB: tamaño máximo por lote en envío por tandas
 
 const store = () => require('../store')
 let loggedShape = false
@@ -52,7 +57,6 @@ function decodeSession(raw) {
 const currentSession = () => decodeSession(store().getSecret(SECRET))
 const saveSession = (s) => store().setSecret(SECRET, JSON.stringify({ baseUrl: s.baseUrl, apiKey: s.apiKey }))
 
-// La URL de la petición en curso: la de la sesión guardada o la que se está probando al iniciar sesión.
 let baseOverride = null
 const base = () => baseOverride || currentSession()?.baseUrl || DEFAULT_BASE
 
@@ -67,9 +71,12 @@ const request = client.request
 
 /* ---------- Normalización ---------- */
 
-const COVER_KEYS = ['coverUrl', 'cover', 'coverImage', 'coverImageUrl', 'coverPath', 'cover_url', 'cover_image', 'image', 'imageUrl', 'imagen', 'poster', 'posterUrl', 'thumbnail', 'thumbnailUrl']
+const COVER_KEYS = [
+  'coverUrl', 'cover', 'coverImage', 'coverImageUrl', 'coverPath',
+  'cover_url', 'cover_image', 'image', 'imageUrl', 'imagen',
+  'poster', 'posterUrl', 'thumbnail', 'thumbnailUrl',
+]
 
-/** La portada puede venir como URL completa, ruta del propio servidor u objeto { url }. */
 function pickCover(s) {
   for (const k of COVER_KEYS) {
     const raw = s?.[k]
@@ -105,7 +112,6 @@ const normGenre = (g) => ({ id: g?.slug || g?.id || '', slug: g?.slug || '', nam
 
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : [])
 
-/** GET de obras y géneros; valida también que la key sirva. */
 async function fetchCatalog(session, signal) {
   const body = await request({ session, method: 'GET', path: SERIES_PATH, signal })
   if (!body || body.ok === false || typeof body !== 'object') {
@@ -133,11 +139,10 @@ function status() {
   }
 }
 
-/** creds: { username: URL base, password: API key } (los campos del formulario de cuenta). */
 async function signIn({ username, password } = {}) {
   const baseUrl = normalizeBase(username)
   const apiKey = String(password || '').trim()
-  if (!baseUrl) throw new PlatformError('Escribe la URL base de NoneOne, por ejemplo https://noneone.com.', `${ID}.invalid`)
+  if (!baseUrl) throw new PlatformError('Escribe la URL base de NoneOne, por ejemplo https://noneone.vercel.app.', `${ID}.invalid`)
   if (!apiKey) throw new PlatformError('Escribe la API key de NoneOne.', `${ID}.invalid`)
   baseOverride = baseUrl
   let catalog
@@ -184,7 +189,6 @@ async function listWorks(session, _user, signal) {
   return (await fetchCatalog(session, signal)).series
 }
 
-/** El selector busca en la lista ya cargada; NoneOne no tiene búsqueda aparte. */
 async function searchCatalog(query, signal) {
   const q = String(query || '').trim().toLowerCase()
   const all = await withSession((session) => listWorks(session, null, signal))
@@ -195,7 +199,6 @@ async function listGenres() {
   return withSession(async (session) => (await fetchCatalog(session)).genres)
 }
 
-/** La API de NoneOne no lista capítulos: se devuelve vacío (la subida no puede saber si ya existía). */
 async function listChapters() {
   return []
 }
@@ -227,53 +230,155 @@ async function createWork(session, _user, fields, images = {}) {
 
 /* ---------- Subida de capítulos ---------- */
 
+async function postJson(session, path, payload, signal) {
+  const res = await fetch(`${session.baseUrl}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CapiDeck-Key': session.apiKey,
+    },
+    body: JSON.stringify(payload),
+    signal,
+  })
+  const body = await res.json().catch(() => null)
+  if (!res.ok || !body?.ok) {
+    const msg = body?.error?.message || `${LABEL} respondió HTTP ${res.status}.`
+    throw new PlatformError(msg, `${ID}.upload_failed`, res.status, {
+      serverMessage: body?.error?.message || null,
+    })
+  }
+  return body.data || body
+}
+
 async function uploadChapter(session, { workId, chapter, files = [], signal, onProgress = () => {} }) {
   const totalBytes = files.reduce((n, f) => n + (f.size || 0), 0)
   if (totalBytes > MAX_CHAPTER_BYTES) {
     throw new PlatformError(`El capítulo pesa ${Math.round(totalBytes / 1048576)} MB y supera el máximo permitido.`, `${ID}.too_large`, 413)
   }
-  const meta = {
+
+  const width = Math.max(3, String(files.length).length)
+
+  // Flujo rápido en una sola petición para capítulos pequeños (<= 3.5 MB)
+  if (totalBytes <= SINGLE_MAX) {
+    const meta = {
+      seriesId: String(workId),
+      number: Number(chapter.number),
+      volume: chapter.volume != null ? Number(chapter.volume) : null,
+      title: String(chapter.title || '').trim() || null,
+      publishImmediately: !chapter.publishAt,
+      ...(chapter.publishAt ? { publishAt: chapter.publishAt } : {}),
+      notifyDiscord: false, // los avisos de Discord los envía CapiDeck
+    }
+    const parts = [{ name: 'meta', value: JSON.stringify(meta) }]
+    for (const [i, f] of files.entries()) {
+      const ext = (/\.[a-z0-9]+$/i.exec(f.name || f.path) || [''])[0].toLowerCase()
+      parts.push(await filePart('pages', f, `${String(i + 1).padStart(width, '0')}${ext}`))
+    }
+
+    onProgress({ phase: 'upload', doneBytes: 0, totalBytes, done: 0, total: files.length })
+    let sent = 0
+    const body = await request({
+      session, method: 'POST', path: CHAPTERS_PATH, form: multipart(parts), signal,
+      onBytes: (n) => {
+        sent = Math.max(0, sent + n)
+        onProgress({ phase: 'upload', doneBytes: Math.min(sent, totalBytes), totalBytes, done: 0, total: files.length })
+      },
+    })
+    if (!body?.ok) {
+      throw new PlatformError(body?.error?.message || `${LABEL} no subió el capítulo.`, `${ID}.upload_failed`, 0, { serverMessage: body?.error?.message || null })
+    }
+    for (let i = 0; i < files.length; i++) onProgress({ phase: 'file', index: i, status: 'done' })
+    onProgress({ phase: 'done' })
+    const d = body.data || body
+    return { id: String(d.chapterId ?? d.id ?? ''), number: d.number ?? Number(chapter.number), pagesProcessed: d.pagesProcessed ?? files.length, seriesId: d.seriesId ?? String(workId) }
+  }
+
+  // Flujo por tandas (< 3.0 MB por petición) para Vercel
+  const initData = await postJson(session, `${CHAPTERS_PATH}/init`, {
     seriesId: String(workId),
     number: Number(chapter.number),
     volume: chapter.volume != null ? Number(chapter.volume) : null,
     title: String(chapter.title || '').trim() || null,
-    publishImmediately: !chapter.publishAt,
-    ...(chapter.publishAt ? { publishAt: chapter.publishAt } : {}),
-    notifyDiscord: false, // los avisos de Discord los envía CapiDeck
-  }
-  const parts = [{ name: 'meta', value: JSON.stringify(meta) }]
-  // El servidor espera todas las páginas en el campo «pages» (o un solo «zip»), en orden de lectura.
-  // El nombre lleva el número de orden por si ordena por nombre de archivo.
-  const width = Math.max(3, String(files.length).length)
-  for (const [i, f] of files.entries()) {
-    const ext = (/\.[a-z0-9]+$/i.exec(f.name || f.path) || [''])[0].toLowerCase()
-    parts.push(await filePart('pages', f, `${String(i + 1).padStart(width, '0')}${ext}`))
+  }, signal)
+
+  const uploadId = String(initData.uploadId || initData.chapterId || '')
+  if (!uploadId) {
+    throw new PlatformError('NoneOne no devolvió un uploadId válido en /init.', `${ID}.upload_failed`, 0)
   }
 
+  const batches = []
+  let current = []
+  let currentBytes = 0
+  for (const f of files) {
+    const size = f.size || 0
+    if (current.length > 0 && currentBytes + size > BATCH_MAX) {
+      batches.push(current)
+      current = []
+      currentBytes = 0
+    }
+    current.push(f)
+    currentBytes += size
+  }
+  if (current.length > 0) batches.push(current)
+
   onProgress({ phase: 'upload', doneBytes: 0, totalBytes, done: 0, total: files.length })
-  let sent = 0
-  let body
-  try {
-    body = await request({
-      session, method: 'POST', path: CHAPTERS_PATH, form: multipart(parts), signal,
-      onBytes: (n) => { sent = Math.max(0, sent + n); onProgress({ phase: 'upload', doneBytes: Math.min(sent, totalBytes), totalBytes, done: 0, total: files.length }) },
+
+  let startIndex = 1
+  let completedBytes = 0
+
+  for (const batch of batches) {
+    const parts = [{ name: 'startIndex', value: String(startIndex) }]
+    let batchSize = 0
+    for (let j = 0; j < batch.length; j++) {
+      const f = batch[j]
+      batchSize += f.size || 0
+      const globalIdx = startIndex - 1 + j
+      const ext = (/\.[a-z0-9]+$/i.exec(f.name || f.path) || [''])[0].toLowerCase()
+      parts.push(await filePart('pages', f, `${String(globalIdx + 1).padStart(width, '0')}${ext}`))
+    }
+
+    let batchSent = 0
+    const batchBody = await request({
+      session,
+      method: 'POST',
+      path: `${CHAPTERS_PATH}/${uploadId}/pages`,
+      form: multipart(parts),
+      signal,
+      onBytes: (n) => {
+        batchSent = Math.max(0, batchSent + n)
+        onProgress({
+          phase: 'upload',
+          doneBytes: Math.min(completedBytes + batchSent, totalBytes),
+          totalBytes,
+          done: startIndex - 1,
+          total: files.length,
+        })
+      },
     })
-  } catch (err) {
-    if (err.status !== 413) throw err
-    // El servidor (o su hosting) limita el tamaño de cada petición: el capítulo entero va en una sola.
-    const mb = (totalBytes / 1048576).toFixed(1)
-    const vercel = /\.vercel\.app$/i.test(new URL(session.baseUrl).hostname)
-    throw new PlatformError(
-      `NoneOne rechazó el capítulo por tamaño (${mb} MB en una sola petición).${vercel ? ' Vercel solo admite 4,5 MB por petición.' : ''} El servidor necesita aceptar la subida por partes o directa al almacenamiento.`,
-      `${ID}.too_large`, 413, { serverMessage: err.serverMessage || null })
+
+    if (!batchBody?.ok) {
+      throw new PlatformError(batchBody?.error?.message || `${LABEL} falló en la tanda desde página ${startIndex}.`, `${ID}.upload_failed`, 0, { serverMessage: batchBody?.error?.message || null })
+    }
+
+    completedBytes += batchSize
+    for (let j = 0; j < batch.length; j++) {
+      onProgress({ phase: 'file', index: startIndex - 1 + j, status: 'done' })
+    }
+    startIndex += batch.length
   }
-  if (!body?.ok) {
-    throw new PlatformError(body?.error?.message || `${LABEL} no subió el capítulo.`, `${ID}.upload_failed`, 0, { serverMessage: body?.error?.message || null })
-  }
-  for (let i = 0; i < files.length; i++) onProgress({ phase: 'file', index: i, status: 'done' })
+
+  const finishData = await postJson(session, `${CHAPTERS_PATH}/${uploadId}/finish`, {
+    publishImmediately: !chapter.publishAt,
+    notifyDiscord: false,
+  }, signal)
+
   onProgress({ phase: 'done' })
-  const d = body.data || body
-  return { id: String(d.chapterId ?? d.id ?? ''), number: d.number ?? Number(chapter.number), pagesProcessed: d.pagesProcessed ?? files.length, seriesId: d.seriesId ?? String(workId) }
+  return {
+    id: String(finishData.chapterId ?? uploadId),
+    number: finishData.number ?? Number(chapter.number),
+    pagesProcessed: finishData.pagesProcessed ?? files.length,
+    seriesId: finishData.seriesId ?? String(workId),
+  }
 }
 
 module.exports = {
