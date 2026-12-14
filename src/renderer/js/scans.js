@@ -51,6 +51,27 @@ function renderScanChip() {
     $('#scanName').textContent = p.name
     dot.classList.add(scanStatus(p).cls)
   }
+  // Mostrar badge de modo de conexión (Scan o Admin) basado en el scope de la sesión
+  const sessionScope = state.scope || 'ADMIN'
+  const scanName = state.scanName || null
+  const modeBadge = document.createElement('span')
+  modeBadge.className = 'scan-mode-badge'
+  if (sessionScope === 'SCAN' && scanName) {
+    modeBadge.textContent = `Modo Scan: ${scanName}`
+    modeBadge.title = 'Modo Scan'
+  } else if (sessionScope === 'ADMIN') {
+    modeBadge.textContent = 'Admin'
+    modeBadge.title = 'Modo Admin'
+  } else {
+    modeBadge.textContent = 'Modo: ' + sessionScope
+    modeBadge.title = 'Modo: ' + sessionScope
+  }
+  // Insertar el badge después del nombre del scan
+  const scanNameSpan = $('#scanName')
+  // Remover badge anterior si existe
+  const existingBadge = scanNameSpan.parentNode.querySelector('.scan-mode-badge')
+  if (existingBadge) existingBadge.remove()
+  scanNameSpan.parentNode.insertBefore(modeBadge, scanNameSpan.nextSibling)
   $('#scanChip').title = state.profiles.length > 1 ? 'Cambiar de scan' : 'Tus scans'
   renderScanMenu()
 }

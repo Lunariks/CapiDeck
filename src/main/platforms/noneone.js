@@ -50,13 +50,15 @@ function decodeSession(raw) {
   try {
     const s = JSON.parse(raw)
     const baseUrl = normalizeBase(s?.baseUrl)
-    if (baseUrl && typeof s.apiKey === 'string' && s.apiKey) return { baseUrl, apiKey: s.apiKey }
+    if (baseUrl && typeof s.apiKey === 'string' && s.apiKey) {
+      return { baseUrl, apiKey: s.apiKey, scope: s.scope || 'ADMIN', scanName: s.scanName || null }
+    }
   } catch { /* sesión dañada: se trata como si no hubiera */ }
   return null
 }
 
 const currentSession = () => decodeSession(store().getSecret(SECRET))
-const saveSession = (s) => store().setSecret(SECRET, JSON.stringify({ baseUrl: s.baseUrl, apiKey: s.apiKey }))
+const saveSession = (s) => store().setSecret(SECRET, JSON.stringify({ baseUrl: s.baseUrl, apiKey: s.apiKey, scope: s.scope, scanName: s.scanName }))
 
 let baseOverride = null
 const base = () => baseOverride || currentSession()?.baseUrl || DEFAULT_BASE
@@ -115,6 +117,26 @@ const asList = (v) => (Array.isArray(v) ? v : v ? [v] : [])
 
 async function fetchCatalog(session, signal) {
   const body = await request({ session, method: 'GET', path: SERIES_PATH, signal })
+/* ---------- Serie y género (con detección de scope/scanName) ---------- */
+async function listSeriesAndGenres(key) {
+  const body = await request({
+    method: 'GET',
+    path: `/api/integrations/capideck/series`,
+  })
+  if (!body || body.ok === false) {
+    throw new PlatformError(`${LABEL} no pudo obtener la lista de obras`, `${ID}.list_failed`, 0)
+  }
+  const data = body.data || body
+  // Leer opcional scope y scanName de la respuesta (fallback a "ADMIN" si omitido)
+  const scope = (data.scope || 'ADMIN').toUpperCase()
+  const scanName = data.scanName || null
+  const seriesData = Array.isArray(data.series) ? data.series : (data.series ? [data.series] : [])
+  const series = seriesData.map(normSeries)
+  const genres = Array.isArray(data.genres) ? data.genres : (data.genres ? [data.genres] : [])
+  // Guardar el modo de conexión activo en la sesión para que la UI pueda mostrarlo
+  saveSession({ baseUrl: currentSession()?.baseUrl, apiKey: currentSession()?.apiKey, scope, scanName })
+  return { series, genres, scope, scanName }
+}
   if (!body || body.ok === false || typeof body !== 'object') {
     const msg = body?.error?.message || `${LABEL} no respondió con datos válidos.`
     throw new PlatformError(msg, `${ID}.bad_response`, 0, { serverMessage: body?.error?.message || null })
@@ -385,7 +407,13 @@ async function uploadChapter(session, { workId, chapter, files = [], signal, onP
         throw err
       }
       if (!batchBody?.ok) {
-        throw new PlatformError(batchBody?.error?.message || `${LABEL} falló en la tanda desde la página ${startIndex}.`, `${ID}.upload_failed`, 0, { serverMessage: batchBody?.error?.message || null })
+        const serverMessage = batchBody?.error?.message || null
+        // Manejar respuestas 403 / PENDING de aprobación en modo SCAN
+        if (batchBody?.error?.code === 'pending_approval' || batchBody?.status === 403) {
+          // Mostrar el mensaje del servidor en español sin lanzar error crítico
+          throw new PlatformError(serverMessage || `${LABEL} requiere aprobación del administrador`, `${ID}.upload_failed`, 0, { serverMessage })
+        }
+        throw new PlatformError(batchBody?.error?.message || `${LABEL} falló en la tanda desde la página ${startIndex}.`, `${ID}.upload_failed`, 0, { serverMessage })
       }
       completedBytes += sizeOf(batch)
       state.nextBatch = bi + 1
