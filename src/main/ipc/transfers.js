@@ -21,7 +21,7 @@ const PACKS = ['folder', 'cbz', 'zip']
 // Solo se abren en el explorador carpetas creadas por una descarga.
 const openableDirs = new Set()
 
-const defaultDownloadDir = () => store.get('downloadDir') || path.join(app.getPath('downloads'), 'CapiUploader')
+const defaultDownloadDir = () => store.get('downloadDir') || path.join(app.getPath('downloads'), 'CapiDeck')
 
 function registerUpload() {
   // payload: { platform, workId, chapter, files, also: [{ platform, workId }] } (also: subir a la vez a otras plataformas).

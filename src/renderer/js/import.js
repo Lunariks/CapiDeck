@@ -263,7 +263,7 @@ function renderImSite() {
     s.icon ? el('img', { src: s.icon, alt: '', class: 'im-site-icon' }) : el('span', { class: 'im-site-icon' }),
     el('div', { class: 'work-text' },
       el('span', { class: 'work-title', text: s.title }),
-      el('span', { class: 'work-meta', text: [s.own ? 'Lector propio de CapiUploader' : s.template ? `Detectado: tema ${s.template}` : 'Sitio compatible', ...(s.languages || []).map(langLabel)].join(' · ') })))
+      el('span', { class: 'work-meta', text: [s.own ? 'Lector propio de CapiDeck' : s.template ? `Detectado: tema ${s.template}` : 'Sitio compatible', ...(s.languages || []).map(langLabel)].join(' · ') })))
 }
 
 function imStatusPill(r) {

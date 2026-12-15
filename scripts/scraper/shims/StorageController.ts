@@ -1,4 +1,4 @@
-// Reemplazo de engine/StorageController.ts: CapiUploader no guarda listas ni marcadores.
+// Reemplazo de engine/StorageController.ts: CapiDeck no guarda listas ni marcadores.
 export const enum Store {
     Settings = 'Settings',
     Bookmarks = 'Bookmarks',

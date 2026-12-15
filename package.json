@@ -1,8 +1,8 @@
 {
   "name": "capideck",
   "productName": "CapiDeck",
-  "version": "1.6.0",
-  "description": "Sube capítulos de manga a Capibara Traductor mediante su API.",
+  "version": "1.7.1",
+  "description": "Sube capítulos de manga a Capibara, LectorXD, ManhwaWeb y NoneOne.",
   "main": "src/main/main.js",
   "author": "Lunarik",
   "license": "UNLICENSED",

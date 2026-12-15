@@ -1,7 +1,7 @@
 # CapiDeck
 
 App de escritorio (Electron) para subir capítulos de manga a **Capibara Traductor** con su API v1, así como a
-**Mangation**, **LectorXD** y **ManhwaWeb** (ver «Plataformas»).
+**Mangation**, **LectorXD**, **ManhwaWeb** y **NoneOne** (ver «Plataformas»).
 
 ## Reglas y restricciones
 
@@ -38,13 +38,13 @@ npm start
 La primera vez pide la API key (`capi_…`) de tu scan. Puedes registrar **varios scans** (una clave por
 scan) y cambiar entre ellos desde el menú con el nombre del scan, arriba a la derecha. Las claves se
 guardan **cifradas** con el almacén seguro de Windows (DPAPI, vía `safeStorage`) en
-`%APPDATA%\CapiUploader\config.json` y se administran en el botón de la llave («Mis scans»).
+`%APPDATA%\CapiDeck\config.json` y se administran en el botón de la llave («Mis scans»).
 
 Al actualizar desde la 1.0, la clave guardada se convierte sola en el primer scan.
 
 ## Plataformas
 
-Junto al chip del scan, arriba a la derecha, el botón de plataforma cambia entre **Capibara**, **Mangation**, **LectorXD** y **ManhwaWeb**. El menú muestra 5 a la vez (de la sexta en adelante se desliza) y deja al final las que no están disponibles.
+Junto al chip del scan, arriba a la derecha, el botón de plataforma cambia entre **Capibara**, **Mangation**, **LectorXD**, **ManhwaWeb** y **NoneOne**. El menú muestra 5 a la vez (de la sexta en adelante se desliza) y deja al final las que no están disponibles.
 Cada una tiene sus obras, su lista de «Capítulos subidos», su última obra elegida y su propio estilo (Mangation:
 violeta grisáceo con lavanda y pestañas tipo píldora). La fuente de ese tema va incluida en
 `src/renderer/assets/fonts` (licencia OFL, ver `OFL.txt`).
@@ -70,13 +70,18 @@ de web») sigue igual.
   busca también en su catálogo. Los capítulos quedan en «Aprobación» hasta que un administrador los revisa. Tiene
   avisos de Discord, pero no programación ni «Avisar a seguidores». Sus portadas piden el `Referer` de
   manhwaweb.com (`src/main/main.js`).
+- **NoneOne** (noneonescan.xyz): solo pide la **API key** del panel de Scan o de administración (la URL base viene
+  precargada). Con una key de Scan, las obras se filtran a las aprobadas de tu scan y la app muestra
+  «@usuario · Scan: nombre». Las páginas se pasan a WebP (q80, hasta 1800 px; ≤3 MB cada una) y se suben por
+  tandas de ≤3 MB (`init` → `pages` → `finish`) porque Vercel limita cada petición a 4,5 MB; si se corta, se
+  reanuda desde la tanda que falló. Tema propio (negro y ámbar) y logo en `logo-noneone.png`.
 - **MangaDex** (en pausa, «No disponible por el momento»): la subida oficial (usuario, Personal Client, grupo,
   idioma, validaciones) está implementada en `src/main/platforms/mangadex.js`, pero la API responde 400
   «Invalid token sub format» porque el token de OAuth no trae `sub`. Para reactivarla se borra su línea en
   `PLATFORM_PAUSED` (`src/renderer/js/platforms.js`). Importar *desde* MangaDex no cambia.
 
 Los logos de las plataformas están en `src/renderer/assets/` (`logo-capibara.png`, `logo-lectorxd.png`,
-`logo-mangadex.svg`); ManhwaWeb y Mangation usan una marca de texto.
+`logo-mangadex.svg`, `logo-noneone.png`); ManhwaWeb y Mangation usan una marca de texto.
 
 ### Subir también a otras plataformas
 
@@ -94,7 +99,7 @@ El botón **«También a…»** de la barra inferior (opcional) sube cada capít
 
 Solo se usa para Mangation (a Capibara van siempre los archivos originales). Usa el códec de
 Chromium en una ventana oculta con 1 a 3 hilos, sin librerías nativas, y se cierra solo tras un minuto sin
-trabajo. Cada página convertida se guarda en `%APPDATA%\CapiUploader\cache\webp` (se limpia sola a los
+trabajo. Cada página convertida se guarda en `%APPDATA%\CapiDeck\cache\webp` (se limpia sola a los
 3 días), así que los reintentos no la convierten otra vez. Las páginas de más
 de 16 383 px por lado (el máximo de WebP) se reducen lo justo; las que ya son WebP no se tocan.
 
@@ -191,7 +196,7 @@ cancela. El tema, el scan activo y las obras nuevas se mantienen al día entre l
    filtran también por scan (el que va entre corchetes al final del título); si alguno se parece al
    nombre del scan activo, se elige solo. El número de cada capítulo se puede corregir en su fila.
 4. Hay que confirmar que el contenido es del scan. Al importar, las páginas se bajan a
-   `%APPDATA%\CapiUploader\import-cache` (se borra a los 3 días) y los capítulos pasan a
+   `%APPDATA%\CapiDeck\import-cache` (se borra a los 3 días) y los capítulos pasan a
    «Varios capítulos» con la obra asignada y la publicación escalonada (por defecto, uno cada 10 minutos).
 
 Los sitios se leen con el motor de [HaruNeko](https://github.com/manga-download/haruneko) (Unlicense),
@@ -279,7 +284,7 @@ plataforma. Los programados salen solo con la app abierta (o en segundo plano).
 (método, ruta, estado y tiempo), las esperas por límites, los errores de cualquier sección, los del motor y los
 de la propia interfaz. «Copiar para soporte» copia el registro con un resumen del equipo (versiones, aceleración
 gráfica, trabajos en curso). Nunca guarda API keys, tokens, cookies ni firmas de URLs: se tapan antes de
-anotarse. En memoria quedan las últimas 500 entradas; en disco, `%APPDATA%\CapiUploader\logs\capiuploader.log`
+anotarse. En memoria quedan las últimas 500 entradas; en disco, `%APPDATA%\CapiDeck\logs\capiuploader.log`
 se escribe en tandas y, al pasar de 1 MB, pasa a `capiuploader.old.log`.
 
 **Novedades.** Después de actualizar, se abre una ventana aparte con las notas del release de la versión nueva
@@ -297,7 +302,7 @@ Las páginas pueden ser `.psd` o `.psb`, en los dos modos y mezcladas con imáge
 agregarlas se convierten a JPG (calidad 92) con [psdc](https://github.com/ChoqueCastroLD/psd-compiler-cli),
 que compone todas las capas y vuelve a dibujar el texto con las fuentes instaladas en el equipo.
 
-- Las conversiones se guardan en `%APPDATA%\CapiUploader\psd-cache` (se borran a los 3 días) y se
+- Las conversiones se guardan en `%APPDATA%\CapiDeck\psd-cache` (se borran a los 3 días) y se
   reutilizan mientras el PSD no cambie.
 - Si falta una fuente, la página se convierte otra vez con el texto que Photoshop guardó en el archivo,
   para que se vea tal como la dejó el editor. Si una capa no tiene ese texto guardado, se dibuja con una
@@ -321,7 +326,7 @@ RAR5), `.7z`, `.cb7`, `.tar`, `.cbt` y tar comprimidos (`.tar.gz`, `.tgz`, `.tar
   comprimidos» y el botón «Comprimidos» los eligen (Windows no deja elegir carpetas y archivos a la vez);
   arrastrarlos funciona con todo.
 - Solo se extraen imágenes y PSD (se ignoran `__MACOSX` y los `._` de macOS) a
-  `%APPDATA%CapiUploaderarchive-cache`, que se reutiliza mientras el archivo no cambie y se borra a los 3
+  `%APPDATA%\CapiDeck\archive-cache`, que se reutiliza mientras el archivo no cambie y se borra a los 3
   días. La extracción corre en un hilo aparte, así que la ventana no se congela, y se ve su avance.
 - Antes de extraer se revisa la lista: un comprimido **con contraseña**, **dañado o incompleto**, **sin
   imágenes**, con más de 5000 imágenes o de más de 8 GB descomprimido se rechaza con un aviso claro, y los demás
@@ -342,7 +347,7 @@ git clone https://github.com/manga-download/haruneko   # o git pull si ya está
 node scripts/build-scraper.mjs <carpeta de haruneko>
 ```
 
-Solo se reemplazan las piezas de la aplicación de HaruNeko que CapiUploader no usa (ajustes,
+Solo se reemplazan las piezas de la aplicación de HaruNeko que CapiDeck no usa (ajustes,
 almacenamiento, exportadores, idiomas): están en `scripts/scraper/shims/`. `scripts/scraper/entry.ts`
 es el puente con la app y `generic.ts` los lectores Madara/MangaStream para webs fuera del catálogo.
 El motor corre en una ventana oculta con su propia sesión (`persist:scrape`), separada de la app.
@@ -368,27 +373,27 @@ El ícono sale de `build/icon.svg`; para 16–32 px se usa `build/icon-small.svg
 
 ## Actualizaciones
 
-La app busca una versión nueva en los releases de GitHub (`JRickOSanchez/CapiUploader`) al abrirse y
+La app busca una versión nueva en los releases de GitHub (`Lunariks/CapiDeck`) al abrirse y
 cada 6 horas. Si la hay, aparece un botón en la barra superior.
 
 - **Instalada con el Setup**: la baja sola en segundo plano y la instala al cerrar el programa, o al
   pulsar «Reiniciar y actualizar». Para eso el release debe traer **`latest.yml`** y el
-  `CapiUploader-Setup-x.y.z.exe` (con su `.blockmap`) tal como salen de `dist/`. Si falta `latest.yml`,
+  `CapiDeck-Setup-x.y.z.exe` (con su `.blockmap`) tal como salen de `dist/`. Si falta `latest.yml`,
   avisa y ofrece descargar el instalador.
 - **.zip o portable**: también se actualiza sola, **en el mismo lugar donde está** (`selfupdate.js`), sin
   reemplazar archivos a mano:
-  1. Baja en segundo plano el `CapiUploader-x.y.z-win.zip` o el `CapiUploader-Portable-x.y.z.exe` del release
+  1. Baja en segundo plano el `CapiDeck-x.y.z-win.zip` o el `CapiDeck-Portable-x.y.z.exe` del release
      y comprueba su **sha256** con el que da GitHub para cada archivo (`digest`). Si no coincide, no se usa.
   2. Lo deja listo junto a la app, en el mismo disco: el .zip se descomprime en `<carpeta>\.capi-update\x.y.z`
-     (y se revisa que traiga `CapiUploader.exe` y `resources\app.asar`); la portable nueva queda al lado de la
+     (y se revisa que traiga `CapiDeck.exe` y `resources\app.asar`); la portable nueva queda al lado de la
      actual.
   3. Al cerrar el programa, o con «Reiniciar y actualizar», un script de PowerShell espera a que la app termine
      y cambia los archivos. En el .zip mueve cada archivo viejo a un respaldo y pone el nuevo (en el mismo disco
      son renombres, al instante); si algo falla, devuelve los viejos y la app sigue como estaba. Los archivos
      que agregaste a esa carpeta no se tocan. En la portable, el .exe nuevo queda con su nombre
-     (`CapiUploader-Portable-1.5.1.exe`) y se borra el viejo; si le cambiaste el nombre, el nuevo toma ese
+     (`CapiDeck-Portable-1.5.1.exe`) y se borra el viejo; si le cambiaste el nombre, el nuevo toma ese
      mismo nombre. Con «Reiniciar y actualizar» la app se vuelve a abrir sola.
-  4. Al abrir, la app lee cómo le fue (`update-result.json` y `update-log.txt` en `%APPDATA%\CapiUploader`),
+  4. Al abrir, la app lee cómo le fue (`update-result.json` y `update-log.txt` en `%APPDATA%\CapiDeck`),
      lo anota en el diagnóstico y borra lo que haya quedado. Si falló, lo avisa y esa versión se ofrece para
      bajarla a mano en vez de intentarlo otra vez en cada arranque.
 
@@ -396,7 +401,7 @@ cada 6 horas. Si la hay, aparece un botón en la barra superior.
   trae el sha256 o si falla la descarga, avisa y ofrece descargar el archivo como antes. Las versiones .zip y
   portable anteriores a la 1.4.3 todavía no saben hacerlo: esa vez hay que bajar la nueva a mano.
 
-Los scans y ajustes se conservan en todos los casos (`%APPDATA%\CapiUploader`). La app no está firmada, así
+Los scans y ajustes se conservan en todos los casos (`%APPDATA%\CapiDeck`). La app no está firmada, así
 que no se comprueba el editor del instalador; sí su sha512 (Setup, en `latest.yml`) o su sha256 (.zip y
 portable, el que da GitHub).
 
@@ -414,10 +419,19 @@ scans la usen y reporten fallas.
 - La beta también trae **`latest.yml`**, y hay que subirlo al release junto con el instalador y su `.blockmap`.
   No afecta a las versiones finales, porque GitHub nunca da un pre-release como «latest».
 
-**Reportar una falla.** En [Issues](https://github.com/JRickOSanchez/CapiUploader/issues/new/choose), con el
+**Reportar una falla.** En [Issues](https://github.com/Lunariks/CapiDeck/issues/new/choose), con el
 formulario «Reportar una falla» (`.github/ISSUE_TEMPLATE/falla.yml`): versión, plataforma, pasos, mensaje y el
 registro de Ajustes → Diagnóstico → «Copiar para soporte», que ya tapa contraseñas, API keys y tokens. La
 versión instalada se ve en Ajustes, junto a «Novedades».
+
+**Soporte.** Para dudas, fallas o pedir que se retire una integración, escribe a
+**[noneonescan@proton.me](mailto:noneonescan@proton.me)**. Adjunta el registro de Ajustes → Diagnóstico → «Copiar para soporte».
+
+## Créditos
+
+CapiDeck nace de **CapiUploader**, el proyecto base de [JRickOSanchez](https://github.com/JRickOSanchez/CapiUploader),
+y sigue desarrollándose por separado en [Lunariks/CapiDeck](https://github.com/Lunariks/CapiDeck). Gracias a su autor.
+El motor de importación es de [HaruNeko](https://github.com/manga-download/haruneko) (Unlicense).
 
 ## Cómo funciona
 

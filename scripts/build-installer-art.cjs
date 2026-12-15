@@ -25,30 +25,30 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 /** Barra lateral oscura con el ícono, el nombre y debajo `lines` (o una lista con checks). */
 function sidebar({ tagline, items = [], footer = '' }) {
-  const check = (y) => `<path d="M24 ${y - 3}l3 3 6-6" fill="none" stroke="#3cc8e8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
+  const check = (y) => `<path d="M24 ${y - 3}l3 3 6-6" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
   return `<svg xmlns="http://www.w3.org/2000/svg" width="164" height="314" viewBox="0 0 164 314">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2=".35" y2="1">
       <stop offset="0" stop-color="#141925"/><stop offset=".55" stop-color="#0d1016"/><stop offset="1" stop-color="#08090c"/>
     </linearGradient>
     <radialGradient id="glow" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stop-color="#12b5d9" stop-opacity=".42"/><stop offset="1" stop-color="#12b5d9" stop-opacity="0"/>
+      <stop offset="0" stop-color="#f59e0b" stop-opacity=".42"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#3cc8e8"/><stop offset="1" stop-color="#3cc8e8" stop-opacity="0"/>
+      <stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
     </linearGradient>
     <pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#ffffff" fill-opacity=".05"/></pattern>
   </defs>
   <rect width="164" height="314" fill="url(#bg)"/>
   <rect y="214" width="164" height="100" fill="url(#dots)"/>
   <circle cx="82" cy="78" r="88" fill="url(#glow)"/>
-  <path d="M-20 300 L190 205" stroke="#3cc8e8" stroke-opacity=".07" stroke-width="22"/>
-  <path d="M-20 330 L190 235" stroke="#3cc8e8" stroke-opacity=".04" stroke-width="12"/>
+  <path d="M-20 300 L190 205" stroke="#f59e0b" stroke-opacity=".07" stroke-width="22"/>
+  <path d="M-20 330 L190 235" stroke="#f59e0b" stroke-opacity=".04" stroke-width="12"/>
   <image href="${iconHref}" x="44" y="40" width="76" height="76"/>
   <text x="82" y="146" text-anchor="middle" font-family="${FONT}" font-size="18.5" font-weight="800" font-style="italic" letter-spacing="-.2">
-    <tspan fill="#f3f4f6">Capi</tspan><tspan fill="#3cc8e8">Uploader</tspan>
+    <tspan fill="#f3f4f6">Capi</tspan><tspan fill="#f59e0b">Deck</tspan>
   </text>
-  <text x="82" y="161" text-anchor="middle" font-family="${FONT}" font-size="7.2" font-weight="700" letter-spacing="1.9" fill="#7c818c">CAPIBARA TRADUCTOR</text>
+  <text x="82" y="161" text-anchor="middle" font-family="${FONT}" font-size="7.2" font-weight="700" letter-spacing="1.9" fill="#7c818c">SUBIDA DE CAPÍTULOS</text>
   <rect x="68" y="173" width="28" height="2" rx="1" fill="url(#line)"/>
   ${tagline.map((t, i) => `<text x="82" y="${193 + i * 13.5}" text-anchor="middle" font-family="${FONT}" font-size="10.4" fill="#c5c9d1">${esc(t)}</text>`).join('\n  ')}
   ${items.map((t, i) => `${check(236 + i * 17)}<text x="39" y="${239 + i * 17}" font-family="${FONT}" font-size="9.6" font-weight="600" fill="#e6e8ee">${esc(t)}</text>`).join('\n  ')}
@@ -60,15 +60,15 @@ function sidebar({ tagline, items = [], footer = '' }) {
 const header = () => `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="57" viewBox="0 0 150 57">
   <rect width="150" height="57" fill="#ffffff"/>
   <text x="104" y="29" text-anchor="end" font-family="${FONT}" font-size="13.5" font-weight="800" font-style="italic" letter-spacing="-.2">
-    <tspan fill="#11141b">Capi</tspan><tspan fill="#0aa8cc">Uploader</tspan>
+    <tspan fill="#11141b">Capi</tspan><tspan fill="#d98206">Deck</tspan>
   </text>
-  <text x="104" y="40" text-anchor="end" font-family="${FONT}" font-size="5.6" font-weight="700" letter-spacing="1.3" fill="#8a909c">CAPIBARA TRADUCTOR</text>
+  <text x="104" y="40" text-anchor="end" font-family="${FONT}" font-size="5.6" font-weight="700" letter-spacing="1.3" fill="#8a909c">SUBIDA DE CAPÍTULOS</text>
   <image href="${iconHref}" x="110" y="10" width="37" height="37"/>
 </svg>`
 
 const DESIGNS = {
   installerSidebar: sidebar({
-    tagline: ['Sube capítulos a Capibara', 'desde tu escritorio'],
+    tagline: ['Sube capítulos a tus webs', 'desde tu escritorio'],
     items: ['Uno o muchos a la vez', 'Importa de otras webs', 'Se actualiza sola'],
   }),
   uninstallerSidebar: sidebar({
@@ -161,9 +161,9 @@ async function preview(win, pngs, dir) {
     .inner{position:absolute;top:70px;left:24px;right:24px}
   </style>${body}`
   const shots = {
-    bienvenida: page(`<img class="side" src="data:image/png;base64,${pngs.installerSidebar}"><div class="pane"><h1>Te damos la bienvenida a CapiUploader</h1><p>Sube capítulos a Capibara Traductor desde tu escritorio: uno o muchos a la vez, desde carpetas o archivos de Photoshop, o importados de otras webs.</p><p>Si ya la tenías, tus scans y ajustes se conservan.</p><p>Cierra CapiUploader si está abierto y pulsa «Siguiente».</p></div><div class="bar"><span class="btn def">Siguiente &gt;</span><span class="btn">Cancelar</span></div>`),
-    carpeta: page(`<div class="head"><b>Elegir lugar de instalación</b><span>Elija el directorio para instalar CapiUploader.</span><img src="data:image/png;base64,${pngs.installerHeader}"></div><div class="inner"><p>El programa de instalación instalará CapiUploader en el siguiente directorio…</p></div><div class="bar"><span class="btn">&lt; Atrás</span><span class="btn def">Instalar</span><span class="btn">Cancelar</span></div>`),
-    final: page(`<img class="side" src="data:image/png;base64,${pngs.installerSidebar}"><div class="pane"><h1>CapiUploader está listo</h1><p>Ya puedes subir tus capítulos. Cuando salga una versión nueva, la app se actualiza sola.</p><p>☑ Abrir CapiUploader</p></div><div class="bar"><span class="btn def">Terminar</span></div>`),
+    bienvenida: page(`<img class="side" src="data:image/png;base64,${pngs.installerSidebar}"><div class="pane"><h1>Te damos la bienvenida a CapiDeck</h1><p>Sube capítulos a Capibara, LectorXD, ManhwaWeb y NoneOne desde tu escritorio: uno o muchos a la vez, desde carpetas o archivos de Photoshop, o importados de otras webs.</p><p>Si ya la tenías, tus scans y ajustes se conservan.</p><p>Cierra CapiDeck si está abierto y pulsa «Siguiente».</p></div><div class="bar"><span class="btn def">Siguiente &gt;</span><span class="btn">Cancelar</span></div>`),
+    carpeta: page(`<div class="head"><b>Elegir lugar de instalación</b><span>Elija el directorio para instalar CapiDeck.</span><img src="data:image/png;base64,${pngs.installerHeader}"></div><div class="inner"><p>El programa de instalación instalará CapiDeck en el siguiente directorio…</p></div><div class="bar"><span class="btn">&lt; Atrás</span><span class="btn def">Instalar</span><span class="btn">Cancelar</span></div>`),
+    final: page(`<img class="side" src="data:image/png;base64,${pngs.installerSidebar}"><div class="pane"><h1>CapiDeck está listo</h1><p>Ya puedes subir tus capítulos. Cuando salga una versión nueva, la app se actualiza sola.</p><p>☑ Abrir CapiDeck</p></div><div class="bar"><span class="btn def">Terminar</span></div>`),
   }
   for (const [name, html] of Object.entries(shots)) {
     await win.loadURL(`data:text/html;base64,${Buffer.from(html).toString('base64')}`)

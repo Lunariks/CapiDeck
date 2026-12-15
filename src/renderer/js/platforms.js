@@ -64,11 +64,12 @@ const PLATFORMS = {
     heroSub: 'Sube capítulos a NoneOne directo desde tu escritorio.',
     kana: '',
     caps: ['volume', 'publish'],
+    defaultBase: 'https://www.noneonescan.xyz',
     userLabel: 'URL base',
     passLabel: 'API key',
-    userPlaceholder: 'https://noneone.com',
-    account: 'Conecta CapiDeck con tu NoneOne con su URL y la API key de CapiDeck.',
-    hint: 'La API key se genera en el panel de administración de NoneOne (cabecera X-CapiDeck-Key). Solo se guarda cifrada la conexión.',
+    userPlaceholder: 'https://www.noneonescan.xyz',
+    account: 'Conecta CapiDeck con NoneOne usando tu API key.',
+    hint: 'La API key se genera en tu panel de Scan o administración de NoneOne. Solo se guarda cifrada la conexión.',
   },
 }
 const PLATFORM_IDS = Object.keys(PLATFORMS)
@@ -229,11 +230,12 @@ function openAccountModal(p = state.platform) {
   $('#accountSub').textContent = meta.account
   $('#accountCreds').hidden = oauth
   if (!oauth) {
+    $('#accountUser').closest('label').hidden = Boolean(meta.defaultBase)
     $('#accountUserLabel').textContent = meta.userLabel || 'Usuario'
     $('#accountPass').closest('label').querySelector('.label').textContent = meta.passLabel || 'Contraseña'
     $('#accountUser').type = p === 'mangation' ? 'email' : 'text'
     $('#accountUser').placeholder = meta.userPlaceholder || ''
-    $('#accountUser').value = s?.user?.baseUrl || ''
+    $('#accountUser').value = s?.user?.baseUrl || meta.defaultBase || ''
     $('#accountPass').value = ''
     $('#accountPass').type = 'password'
   }
@@ -271,7 +273,7 @@ function openAccountModal(p = state.platform) {
     ? (s?.loggedIn ? 'Volver a iniciar sesión' : `Iniciar sesión en ${meta.label}`)
     : (s?.loggedIn ? (meta.passLabel ? 'Cambiar conexión' : 'Cambiar de cuenta') : (meta.passLabel ? 'Conectar' : 'Iniciar sesión'))
   $('#accountModal').hidden = false
-  if (!oauth) setTimeout(() => $('#accountUser').focus(), 50)
+  if (!oauth) setTimeout(() => (meta.defaultBase ? $('#accountPass') : $('#accountUser')).focus(), 50)
 }
 
 function closeAccountModal() {
@@ -286,9 +288,11 @@ async function saveAccount() {
   const oauth = meta.authMode === 'oauth'
   let creds = {}
   if (!oauth) {
-    const username = $('#accountUser').value.trim()
+    const username = $('#accountUser').value.trim() || meta.defaultBase || ''
     const password = $('#accountPass').value
-    if (!username || !password) { $('#accountError').textContent = `Escribe ${meta.passLabel ? 'la' : 'tu'} ${meta.userLabel.toLowerCase()} y ${meta.passLabel ? 'la' : 'tu'} ${(meta.passLabel || 'contraseña').toLowerCase()}.`; return }
+    if (meta.defaultBase) {
+      if (!password) { $('#accountError').textContent = `Escribe tu ${(meta.passLabel || 'contraseña').toLowerCase()}.`; return }
+    } else if (!username || !password) { $('#accountError').textContent = `Escribe ${meta.passLabel ? 'la' : 'tu'} ${meta.userLabel.toLowerCase()} y ${meta.passLabel ? 'la' : 'tu'} ${(meta.passLabel || 'contraseña').toLowerCase()}.`; return }
     creds = { username, password }
     if (p === 'mangadex') {
       const clientId = $('#accountClientId').value.trim()

@@ -1,4 +1,4 @@
-﻿; Páginas y textos del asistente de instalación de CapiUploader (lo incluye electron-builder con
+﻿; Páginas y textos del asistente de instalación de CapiDeck (lo incluye electron-builder con
 ; nsis.include). Las imágenes están en build/ (installerSidebar.bmp, uninstallerSidebar.bmp e
 ; installerHeader.bmp) y se generan con `npm run installer-art`.
 ;
@@ -9,7 +9,7 @@
 ; Bienvenida (la plantilla no trae una). Al actualizar se salta.
 !macro customWelcomePage
   !define MUI_WELCOMEPAGE_TITLE "Te damos la bienvenida a CapiDeck"
-  !define MUI_WELCOMEPAGE_TEXT "Sube capítulos a Capibara Traductor desde tu escritorio: uno o muchos a la vez, desde carpetas o archivos de Photoshop, o importados de otras webs.$\r$\n$\r$\nSi ya la tenías, tus scans y ajustes se conservan.$\r$\n$\r$\nCierra CapiUploader si está abierto y pulsa «Siguiente»."
+  !define MUI_WELCOMEPAGE_TEXT "Sube capítulos a Capibara, LectorXD, ManhwaWeb y NoneOne desde tu escritorio: uno o muchos a la vez, desde carpetas o archivos de Photoshop, o importados de otras webs.$\r$\n$\r$\nSi ya la tenías, tus scans y ajustes se conservan.$\r$\n$\r$\nCierra CapiDeck si está abierto y pulsa «Siguiente»."
   !insertmacro skipPageIfUpdated
   !insertmacro MUI_PAGE_WELCOME
 !macroend
@@ -36,7 +36,7 @@
 ; Desinstalador: bienvenida y, antes de su página final, los textos de esa página.
 !macro customUnWelcomePage
   !define MUI_WELCOMEPAGE_TITLE "Desinstalar CapiDeck"
-  !define MUI_WELCOMEPAGE_TEXT "Se quitará CapiDeck de este equipo.$\r$\n$\r$\nTus scans, API keys y ajustes no se borran: si vuelves a instalarla, todo sigue como lo dejaste.$\r$\n$\r$\nCierra CapiUploader si está abierto y pulsa «Siguiente»."
+  !define MUI_WELCOMEPAGE_TEXT "Se quitará CapiDeck de este equipo.$\r$\n$\r$\nTus scans, API keys y ajustes no se borran: si vuelves a instalarla, todo sigue como lo dejaste.$\r$\n$\r$\nCierra CapiDeck si está abierto y pulsa «Siguiente»."
   !insertmacro MUI_UNPAGE_WELCOME
 !macroend
 

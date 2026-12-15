@@ -50,7 +50,7 @@ function renderUpdateChip() {
     : s.status === 'downloading'
       ? s.phase === 'unpack' ? `Preparando la ${s.version}…` : `Bajando la ${s.version}${s.percent ? ` · ${s.percent}%` : '…'}`
       : `Ya salió la ${s.version}`
-  chip.title = s.name || `CapiUploader ${s.version}`
+  chip.title = s.name || `CapiDeck ${s.version}`
 }
 
 async function openUpdateDialog() {
@@ -60,7 +60,7 @@ async function openUpdateDialog() {
   if (s.status === 'ready') {
     const choice = await ask({
       kind: 'info',
-      title: `CapiUploader ${s.version} está lista`,
+      title: `CapiDeck ${s.version} está lista`,
       text: [
         UPD_WHERE[s.kind] || UPD_WHERE.installed,
         'Se instala sola cuando cierres el programa. Si reinicias ahora, se cierra unos segundos y vuelve a abrirse con tus scans y ajustes.',
@@ -75,7 +75,7 @@ async function openUpdateDialog() {
   if (s.status === 'downloading') {
     const choice = await ask({
       kind: 'info',
-      title: `Bajando CapiUploader ${s.version}`,
+      title: `Bajando CapiDeck ${s.version}`,
       text: 'Se baja en segundo plano; puedes seguir usando el programa. Te avisamos cuando esté lista para instalar.',
       buttons: [{ value: 'ok', label: 'Entendido', cancel: true }, news],
     })
@@ -84,7 +84,7 @@ async function openUpdateDialog() {
   }
   const choice = await ask({
     kind: 'info',
-    title: `Ya salió CapiUploader ${s.version}`,
+    title: `Ya salió CapiDeck ${s.version}`,
     text: [
       s.name && s.name !== `v${s.version}` ? `«${s.name}».` : '',
       `Tienes la ${s.currentVersion}.`,
@@ -107,9 +107,9 @@ function onUpdateState(s) {
   }
   if (s.status === 'ready' && !upd.toldReady) {
     upd.toldReady = true
-    toast('success', `CapiUploader ${s.version} lista para instalar`, 'Se instala al cerrar el programa, o pulsa «Reiniciar para actualizar» arriba.', 10000)
+    toast('success', `CapiDeck ${s.version} lista para instalar`, 'Se instala al cerrar el programa, o pulsa «Reiniciar para actualizar» arriba.', 10000)
   } else if (s.status === 'available' && was !== 'available' && s.manual) {
-    toast('info', `Ya salió CapiUploader ${s.version}`, 'Pulsa el botón de arriba para descargarla.', 8000)
+    toast('info', `Ya salió CapiDeck ${s.version}`, 'Pulsa el botón de arriba para descargarla.', 8000)
   }
 }
 

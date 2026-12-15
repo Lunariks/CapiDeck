@@ -17,6 +17,25 @@ const RENDERER = path.join(__dirname, '..', 'renderer')
 const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
 
 const LOCAL_NOTES = {
+  '1.7.1': {
+    title: 'CapiDeck v1.7.1: NoneOne, subida por tandas y modo Scan',
+    publishedAt: '2026-12-14T00:00:00Z',
+    body: [
+      '### NoneOne dentro de CapiDeck',
+      '- **Nueva plataforma:** sube capítulos a NoneOne (noneonescan.xyz) y crea obras desde la app. Solo necesitas la **API key** de tu panel de Scan o de administración: la URL ya viene precargada.',
+      '- **Modo Scan:** con una key de Scan solo ves las obras aprobadas de tu scan (o vinculadas a él). La app muestra quién está conectado: «@usuario · Scan: nombre» (o «· Admin»).',
+      '- **Portadas y listas** de obras y capítulos, con búsqueda en el catálogo y último capítulo.',
+      '',
+      '### Subida más fiable',
+      '- **Compresión automática** a WebP (calidad 80, hasta 1800 px de ancho) para cada página; si una pesa más de 3 MB se recomprime con menos calidad o ancho.',
+      '- **Subida por tandas** (máx. 3 MB por envío): un capítulo grande ya no da error 413. Cada petición se reintenta si falla la red.',
+      '- Si se corta a mitad de un capítulo, el siguiente intento **continúa desde la tanda que falló** en lugar de empezar de cero.',
+      '- Mensajes claros cuando una página o el paquete siguen siendo demasiado grandes.',
+      '',
+      '### Apariencia',
+      '- **Tema de NoneOne** con los colores de su web (negro y ámbar) y su logo en la barra superior, el menú de plataformas y «También a…». Incluye modo claro.',
+    ].join('\n'),
+  },
   '1.6.0': {
     title: 'CapiDeck v1.6.0: ManhwaWeb, segundo plano y nuevo aviso de Discord',
     publishedAt: '2026-12-06T00:00:00Z',
@@ -83,11 +102,11 @@ const LOCAL_NOTES = {
     ].join('\n'),
   },
   '1.4.4': {
-    title: 'CapiUploader v1.4.4: LectorXD, programación y mejoras completas',
+    title: 'CapiDeck v1.4.4: LectorXD, programación y mejoras completas',
     publishedAt: '2026-12-03T00:00:00Z',
     body: [
       '### Nuevas funcionalidades en LectorXD',
-      '- **Inicio de sesión e integración completos:** Inicia sesión con tu cuenta de LectorXD (vía Discord o Google), selecciona tu grupo de scanlation y publica capítulos directamente desde CapiUploader como plataforma principal o en modo multi-plataforma «También a…».',
+      '- **Inicio de sesión e integración completos:** Inicia sesión con tu cuenta de LectorXD (vía Discord o Google), selecciona tu grupo de scanlation y publica capítulos directamente desde CapiDeck como plataforma principal o en modo multi-plataforma «También a…».',
       '- **Publicación programada en LectorXD:** Activa la tarjeta «3. Publicación» para elegir la fecha y hora de salida de cada capítulo, con intervalos entre capítulos. La conversión de zona horaria se ajusta automáticamente a `America/Mexico_City` para coincidir exactamente con el servidor de LectorXD.',
       '- **Creación de obras desde la app:** Desde «+ Nueva obra», accede directo al formulario de subida del grupo en LectorXD cuando la obra aún no está vinculada a tu cuenta.',
       '',
@@ -121,7 +140,7 @@ async function notes(version) {
   const local = LOCAL_NOTES[version]
   if (local) {
     return {
-      title: local.title || `CapiUploader ${version}`,
+      title: local.title || `CapiDeck ${version}`,
       html: releaseNotes(local.body),
       url: '',
       publishedAt: local.publishedAt || null,
@@ -130,15 +149,15 @@ async function notes(version) {
 
   for (const tag of [`v${version}`, version]) {
     const res = await fetch(`${API}/${encodeURIComponent(tag)}`, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': `CapiUploader/${version}` },
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': `CapiDeck/${version}` },
       signal: AbortSignal.timeout(10e3),
     })
     if (res.status === 404) continue
     if (!res.ok) throw new Error(`GitHub respondió ${res.status}.`)
     const r = await res.json()
-    return { title: r.name || `CapiUploader ${version}`, html: releaseNotes(r.body), url: r.html_url, publishedAt: r.published_at }
+    return { title: r.name || `CapiDeck ${version}`, html: releaseNotes(r.body), url: r.html_url, publishedAt: r.published_at }
   }
-  return { title: `CapiUploader ${version}`, html: '', url: `${RELEASES_URL}/tag/v${version}`, publishedAt: null, missing: true }
+  return { title: `CapiDeck ${version}`, html: '', url: `${RELEASES_URL}/tag/v${version}`, publishedAt: null, missing: true }
 }
 
 /** Lo que pide la ventana al abrirse. */
@@ -148,7 +167,7 @@ async function data() {
     return { version, theme: theme(), ...(await notes(version)) }
   } catch (err) {
     diagnostics.warn('novedades', 'No se pudieron leer las notas del release.', err)
-    return { version, theme: theme(), title: `CapiUploader ${version}`, html: '', url: `${RELEASES_URL}/tag/v${version}`, error: err.message }
+    return { version, theme: theme(), title: `CapiDeck ${version}`, html: '', url: `${RELEASES_URL}/tag/v${version}`, error: err.message }
   }
 }
 

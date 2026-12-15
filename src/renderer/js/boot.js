@@ -49,7 +49,7 @@ async function boot() {
 
 /** Ventana «Importar de web»: su pantalla, el selector de obra, la ficha nueva y las preguntas. */
 async function bootImportWindow() {
-  document.title = 'Importar de web · CapiUploader'
+  document.title = 'Importar de web · CapiDeck'
   await initTheme()
   await initPlatforms()
   initKeyModal()

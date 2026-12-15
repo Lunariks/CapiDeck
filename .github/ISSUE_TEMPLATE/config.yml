@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Soporte por correo
+    url: mailto:noneonescan@proton.me
+    about: Dudas, fallas o peticiones de retiro de una integración.

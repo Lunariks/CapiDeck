@@ -1,5 +1,5 @@
 /**
- * Arranque de CapiUploader: carpeta de datos, una sola instancia, canales IPC, ventana principal y
+ * Arranque de CapiDeck: carpeta de datos, una sola instancia, canales IPC, ventana principal y
  * los servicios de fondo (PSD, importación, actualizaciones).
  */
 const { app, BrowserWindow, session } = require('electron')
@@ -21,13 +21,13 @@ if (!app.isPackaged && process.env.CAPI_USER_DATA_DIR) app.setPath('userData', p
 
 // Los ajustes se leen antes de que la app esté lista: la aceleración gráfica solo se puede apagar aquí.
 store.init(app.getPath('userData'))
-// Migración automática de configuración de CapiUploader a CapiDeck
+// Migración automática de configuración de CapiDeck a CapiDeck
 store.migrateConfig()
 if (store.get('hardwareAcceleration') === false) app.disableHardwareAcceleration()
 
 // Registro de diagnóstico: lo que pasa y lo que falla, también lo que nadie atrapó.
 diagnostics.init(app.getPath('userData'))
-diagnostics.info('app', `CapiUploader ${app.getVersion()} iniciado (Electron ${process.versions.electron}, ${process.platform} ${process.arch})`)
+diagnostics.info('app', `CapiDeck ${app.getVersion()} iniciado (Electron ${process.versions.electron}, ${process.platform} ${process.arch})`)
 process.on('uncaughtException', (err) => diagnostics.error('app', `Error no controlado: ${err.message}`, err))
 process.on('unhandledRejection', (err) => diagnostics.error('app', `Promesa rechazada sin controlar: ${err?.message || err}`, err))
 

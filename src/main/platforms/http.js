@@ -14,7 +14,7 @@ const diagnostics = require('../diagnostics')
 
 const MAX_RETRIES = 3
 const MAX_PAUSE_MS = 120e3
-const UA = `CapiUploader (+https://github.com/JRickOSanchez/CapiUploader)`
+const UA = `CapiDeck (+https://github.com/Lunariks/CapiDeck)`
 
 class PlatformError extends Error {
   constructor(message, code, status = 0, extra = {}) {
@@ -78,7 +78,7 @@ const quote = (s) => String(s).replace(/[\r\n"]/g, (c) => ({ '\r': '%0D', '\n': 
  * Devuelve { contentType, length, stream(onBytes) }; stream() crea un flujo nuevo cada vez (reintentos).
  */
 function multipart(parts) {
-  const boundary = `----CapiUploader${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`
+  const boundary = `----CapiDeck${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`
   const enc = new TextEncoder()
   const pieces = parts.map((p) => {
     const file = p.path != null || p.data != null

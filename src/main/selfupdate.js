@@ -111,7 +111,7 @@ async function unzip(zip, dir) {
 }
 
 /**
- * .zip: lo descomprime junto a la app y revisa que sea una CapiUploader completa.
+ * .zip: lo descomprime junto a la app y revisa que sea una CapiDeck completa.
  * Devuelve la carpeta con la versión nueva.
  */
 async function stageZip(zip, appDir, version, exeName) {
@@ -128,7 +128,7 @@ async function stageZip(zip, appDir, version, exeName) {
 
 /**
  * Portable: dónde queda el .exe nuevo. Si el actual tiene el nombre del release, el nuevo va con el
- * suyo («CapiUploader-Portable-1.5.1.exe») y el viejo se borra; si se le cambió el nombre, el nuevo
+ * suyo («CapiDeck-Portable-1.5.1.exe») y el viejo se borra; si se le cambió el nombre, el nuevo
  * toma ese mismo nombre.
  */
 function portableTarget(currentExe, newAssetName) {
@@ -295,7 +295,7 @@ async function cleanupPortable(exe) {
   const leftovers = [`${exe}.new`, `${exe}.new.part`, `${exe}.old`]
   try {
     for (const name of await fsp.readdir(dir)) {
-      if (/^CapiUploader-Portable-[\w.-]+\.exe\.part$/i.test(name)) leftovers.push(path.join(dir, name))
+      if (/^Capi(?:Uploader|Deck)-Portable-[\w.-]+\.exe\.part$/i.test(name)) leftovers.push(path.join(dir, name))
     }
   } catch {}
   for (const f of leftovers) await fsp.rm(f, { force: true }).catch(() => {})

@@ -14,7 +14,7 @@ function summary() {
   const scans = store.listProfiles()
   const busy = Object.entries(tasks).filter(([, t]) => t.busy).map(([name]) => name)
   return [
-    `CapiUploader ${app.getVersion()}${app.isPackaged ? '' : ' (desarrollo)'}`,
+    `CapiDeck ${app.getVersion()}${app.isPackaged ? '' : ' (desarrollo)'}`,
     `Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · ${os.type()} ${os.release()} ${os.arch()}`,
     `Aceleración gráfica: ${app.isHardwareAccelerationEnabled() ? 'activada' : 'desactivada'} · Memoria libre: ${Math.round(os.freemem() / 1024 ** 2)} MB`,
     `Scans: ${scans.length} · Trabajos en curso: ${busy.join(', ') || 'ninguno'}`,

@@ -113,7 +113,7 @@ test('NoneOne: un 413 se explica (límite de tamaño por petición)', async (t) 
   await fs.writeFile(p, 'TOO_BIG')
   await assert.rejects(
     noneone.withSession((s, u) => noneone.uploadChapter(s, { user: u, workId: 's1', chapter: { number: 4 }, files: [{ path: p, name: 'a.webp', type: 'image/webp', size: 7 }] })),
-    (e) => e.code === 'noneone.too_large' && /por tamaño/.test(e.message),
+    (e) => e.code === 'noneone.too_large' && /demasiado grande/.test(e.message),
   )
   noneone.signOut()
 })

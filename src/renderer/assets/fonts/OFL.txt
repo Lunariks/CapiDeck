@@ -1,4 +1,4 @@
-Fuentes incluidas en CapiUploader para el tema de Mangation.
+Fuentes incluidas en CapiDeck para el tema de Mangation.
 Se distribuyen bajo la SIL Open Font License 1.1 (texto completo abajo).
 
 - M PLUS Rounded 1c (mplus-rounded-*.woff2): tema de Mangation

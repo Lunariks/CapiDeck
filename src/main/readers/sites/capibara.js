@@ -35,7 +35,7 @@ function keyFor(org) {
   const profile = profileFor(org)
   const key = profile && store().getProfileKey(profile.id)
   if (!key) {
-    throw finalError(`Esta obra es del scan «${org}». Capibara solo deja leer las páginas con la API key del scan dueño: agrega la key de ese scan en CapiUploader (con el permiso chapters:write) y vuelve a buscarla.`, 'import.capibara_not_mine')
+    throw finalError(`Esta obra es del scan «${org}». Capibara solo deja leer las páginas con la API key del scan dueño: agrega la key de ese scan en CapiDeck (con el permiso chapters:write) y vuelve a buscarla.`, 'import.capibara_not_mine')
   }
   return { key, profile }
 }

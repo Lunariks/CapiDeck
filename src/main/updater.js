@@ -1,5 +1,5 @@
 /**
- * Actualizaciones desde los releases de GitHub (JRickOSanchez/CapiUploader).
+ * Actualizaciones desde los releases de GitHub (Lunariks/CapiDeck).
  *
  * - Instalada con el Setup: electron-updater baja el instalador nuevo en segundo plano (comprueba
  *   su sha512 con el latest.yml del release) y lo instala al cerrar la app o al pulsar «Reiniciar y
@@ -53,7 +53,7 @@ function installKind() {
 /** Lo que se actualiza solo: la carpeta del .zip o el .exe portable. null si no hay (o en desarrollo sin prueba). */
 function placeOf(kind) {
   if (kind === 'zip') {
-    if (!app.isPackaged) return DEV_DIR ? { appDir: DEV_DIR, exe: path.join(DEV_DIR, 'CapiUploader.exe') } : null
+    if (!app.isPackaged) return DEV_DIR ? { appDir: DEV_DIR, exe: path.join(DEV_DIR, 'CapiDeck.exe') } : null
     return { appDir: path.dirname(process.execPath), exe: process.execPath }
   }
   if (kind === 'portable') {

@@ -5,7 +5,7 @@
  * Uso: node scripts/build-scraper.mjs <carpeta de HaruNeko>
  *
  * Se usan tal cual los sitios, plantillas y la lógica de red de HaruNeko. Solo se reemplazan los
- * módulos de su aplicación que CapiUploader no necesita (ajustes, almacenamiento, exportadores,
+ * módulos de su aplicación que CapiDeck no necesita (ajustes, almacenamiento, exportadores,
  * idiomas): están en scripts/scraper/shims.
  */
 import esbuild from 'esbuild'

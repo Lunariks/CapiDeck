@@ -1,5 +1,5 @@
 /**
- * Puente entre CapiUploader y el motor de sitios de HaruNeko.
+ * Puente entre CapiDeck y el motor de sitios de HaruNeko.
  *
  * Se compila junto con los sitios (scripts/build-scraper.mjs) y corre en una ventana oculta.
  * El proceso principal manda órdenes por «scrape:cmd» y recibe las respuestas por «scrape:reply».

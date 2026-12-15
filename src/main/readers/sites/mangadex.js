@@ -7,7 +7,7 @@ const { getJson } = require('../http')
 
 const API = 'https://api.mangadex.org'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const HONEST_UA = 'CapiUploader (importar capítulos de tu scan)'
+const HONEST_UA = 'CapiDeck (importar capítulos de tu scan)'
 const FEED_PAGE = 500
 const FEED_MAX = 10000
 // Idioma de MangaDex → el de los filtros de «Importar de web» (los mismos que usa el motor de HaruNeko).

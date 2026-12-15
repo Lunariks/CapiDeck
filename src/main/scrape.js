@@ -48,7 +48,7 @@ const windows = new Set()
 
 /** User-Agent de Chrome sin las marcas de Electron ni de la app (algunas webs las bloquean). */
 function cleanUserAgent() {
-  return app.userAgentFallback.replace(/\s(Electron|capi-uploader|CapiUploader)\/\S+/gi, '')
+  return app.userAgentFallback.replace(/\s(Electron|capi-uploader|CapiDeck)\/\S+/gi, '')
 }
 
 /* ---------- Cloudflare ---------- */
@@ -215,7 +215,7 @@ async function openWindow(json) {
     width: options.width || 1280,
     height: options.height || 800,
     center: true,
-    title: 'CapiUploader · Verificación del sitio',
+    title: 'CapiDeck · Verificación del sitio',
     autoHideMenuBar: true,
     parent: undefined,
     webPreferences: {

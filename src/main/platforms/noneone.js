@@ -17,7 +17,7 @@ const diagnostics = require('../diagnostics')
 
 const ID = 'noneone'
 const LABEL = 'NoneOne'
-const DEFAULT_BASE = 'http://localhost:3000'
+const DEFAULT_BASE = 'https://www.noneonescan.xyz'
 const SECRET = 'noneoneSession'
 const USER = 'noneoneUser'
 const SERIES_PATH = '/api/integrations/capideck/series'
@@ -115,40 +115,56 @@ const normGenre = (g) => ({ id: g?.slug || g?.id || '', slug: g?.slug || '', nam
 
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : [])
 
+function buildNoneOneUser(baseUrl, info = {}) {
+  const host = new URL(baseUrl).host
+  const username = info.username ? String(info.username).trim() : null
+  const displayName = info.userDisplayName ? String(info.userDisplayName).trim() : null
+  const scope = (info.scope || 'ADMIN').toUpperCase()
+  const scanName = info.scanName ? String(info.scanName).trim() : null
+  const baseLabel = username ? `@${username}` : (displayName || host)
+  const scopeLabel = scope === 'SCAN' && scanName ? ` · Scan: ${scanName}` : (scope === 'ADMIN' && username ? ' · Admin' : '')
+  return {
+    id: username || host,
+    name: `${baseLabel}${scopeLabel}`,
+    username,
+    scanName,
+    scope,
+    baseUrl,
+  }
+}
+
 async function fetchCatalog(session, signal) {
   const body = await request({ session, method: 'GET', path: SERIES_PATH, signal })
-/* ---------- Serie y género (con detección de scope/scanName) ---------- */
-async function listSeriesAndGenres(key) {
-  const body = await request({
-    method: 'GET',
-    path: `/api/integrations/capideck/series`,
-  })
-  if (!body || body.ok === false) {
-    throw new PlatformError(`${LABEL} no pudo obtener la lista de obras`, `${ID}.list_failed`, 0)
-  }
-  const data = body.data || body
-  // Leer opcional scope y scanName de la respuesta (fallback a "ADMIN" si omitido)
-  const scope = (data.scope || 'ADMIN').toUpperCase()
-  const scanName = data.scanName || null
-  const seriesData = Array.isArray(data.series) ? data.series : (data.series ? [data.series] : [])
-  const series = seriesData.map(normSeries)
-  const genres = Array.isArray(data.genres) ? data.genres : (data.genres ? [data.genres] : [])
-  // Guardar el modo de conexión activo en la sesión para que la UI pueda mostrarlo
-  saveSession({ baseUrl: currentSession()?.baseUrl, apiKey: currentSession()?.apiKey, scope, scanName })
-  return { series, genres, scope, scanName }
-}
   if (!body || body.ok === false || typeof body !== 'object') {
     const msg = body?.error?.message || `${LABEL} no respondió con datos válidos.`
     throw new PlatformError(msg, `${ID}.bad_response`, 0, { serverMessage: body?.error?.message || null })
   }
   const data = body.data && typeof body.data === 'object' ? body.data : body
+  const scope = (data.scope || 'ADMIN').toUpperCase()
+  const scanName = data.scanName || null
+  const username = data.username || null
+  const userDisplayName = data.userDisplayName || null
+
+  const active = currentSession()
+  if (active && active.apiKey === session.apiKey && active.baseUrl === session.baseUrl) {
+    saveSession({ baseUrl: active.baseUrl, apiKey: active.apiKey, scope, scanName })
+    store().set(USER, buildNoneOneUser(active.baseUrl, { scope, scanName, username, userDisplayName }))
+  }
+
   const rawSeries = asList(data.series)
   if (rawSeries[0] && !loggedShape) {
     loggedShape = true
     const c = pickCover(rawSeries[0])
     diagnostics.info(ID, `Campos de una obra: ${Object.keys(rawSeries[0]).slice(0, 25).join(', ')} · portada ${c ? c.slice(0, 80) : 'sin dato utilizable'}.`)
   }
-  return { series: rawSeries.map(normSeries).filter((s) => s.id), genres: asList(data.genres).map(normGenre) }
+  return {
+    series: rawSeries.map(normSeries).filter((s) => s.id),
+    genres: asList(data.genres).map(normGenre),
+    scope,
+    scanName,
+    username,
+    userDisplayName,
+  }
 }
 
 /* ---------- Cuenta ---------- */
@@ -163,9 +179,9 @@ function status() {
 }
 
 async function signIn({ username, password } = {}) {
-  const baseUrl = normalizeBase(username)
+  const baseUrl = normalizeBase(username || DEFAULT_BASE)
   const apiKey = String(password || '').trim()
-  if (!baseUrl) throw new PlatformError('Escribe la URL base de NoneOne, por ejemplo https://noneone.vercel.app.', `${ID}.invalid`)
+  if (!baseUrl) throw new PlatformError('Escribe la URL base de NoneOne, por ejemplo https://www.noneonescan.xyz.', `${ID}.invalid`)
   if (!apiKey) throw new PlatformError('Escribe la API key de NoneOne.', `${ID}.invalid`)
   baseOverride = baseUrl
   let catalog
@@ -182,10 +198,10 @@ async function signIn({ username, password } = {}) {
   } finally {
     baseOverride = null
   }
-  saveSession({ baseUrl, apiKey })
-  const user = { id: new URL(baseUrl).host, name: new URL(baseUrl).host, baseUrl }
+  saveSession({ baseUrl, apiKey, scope: catalog.scope, scanName: catalog.scanName })
+  const user = buildNoneOneUser(baseUrl, catalog)
   store().set(USER, user)
-  diagnostics.info(ID, `Conectado a ${baseUrl} (${catalog.series.length} obras).`)
+  diagnostics.info(ID, `Conectado a ${baseUrl} como ${user.name} (${catalog.series.length} obras).`)
   return status()
 }
 
