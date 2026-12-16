@@ -17,6 +17,18 @@ const RENDERER = path.join(__dirname, '..', 'renderer')
 const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
 
 const LOCAL_NOTES = {
+  '1.7.3': {
+    title: 'CapiDeck v1.7.3: NoneOne recuerda el último capítulo y avisos más claros',
+    publishedAt: '2026-12-16T00:00:00Z',
+    body: [
+      '### NoneOne',
+      '- **Número de capítulo automático:** CapiDeck detecta el último capítulo de la obra y sugiere el siguiente. Si el servidor no lo informa, recuerda el último que subiste desde la app.',
+      '',
+      '### Avisos de Discord',
+      '- Diseño más limpio: título con 🆕, línea «Disponible en N plataformas» cuando hay varias, y formato y estado en una fila.',
+      '- La nota o comentario se mantiene igual.',
+    ].join('\n'),
+  },
   '1.7.2': {
     title: 'CapiDeck v1.7.2: enlace de NoneOne en los avisos de Discord',
     publishedAt: '2026-12-16T00:00:00Z',

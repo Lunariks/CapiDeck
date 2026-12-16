@@ -93,10 +93,31 @@ function pickCover(s) {
   return null
 }
 
+/** Último capítulo publicado, venga como venga: número, objeto { number }, lista de capítulos o contador. */
+function lastChapterOf(s) {
+  const num = (v) => (v == null || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null)
+  const fromObj = (o) => num(o?.number ?? o?.chapterNumber ?? o?.num)
+  for (const k of ['lastChapterNumber', 'latestChapterNumber', 'lastChapter', 'latestChapter', 'lastPublishedChapter']) {
+    const v = s?.[k]
+    const n = v && typeof v === 'object' ? fromObj(v) : num(v)
+    if (n != null) return n
+  }
+  const list = Array.isArray(s?.chapters) ? s.chapters : Array.isArray(s?.latestChapters) ? s.latestChapters : null
+  if (list?.length) {
+    const nums = list.map((c) => (c && typeof c === 'object' ? fromObj(c) : num(c))).filter((n) => n != null)
+    if (nums.length) return Math.max(...nums)
+  }
+  for (const v of [s?.chapterCount, s?.chaptersCount, s?.totalChapters, s?._count?.chapters, typeof s?.chapters === 'number' ? s.chapters : null]) {
+    const n = num(v)
+    if (n != null) return n
+  }
+  return NaN
+}
+
 function normSeries(s) {
   const id = String(s?.id ?? s?.slug ?? '')
   const cover = pickCover(s)
-  const last = Number(s?.lastChapter ?? s?.chapterCount ?? s?.chaptersCount)
+  const last = lastChapterOf(s)
   return {
     id,
     slug: s?.slug || id,
@@ -224,8 +245,28 @@ async function withSession(fn) {
 
 /* ---------- Obras, géneros y capítulos ---------- */
 
+/* El último capítulo subido desde esta app se recuerda por obra: así el siguiente número se sugiere solo
+ * aunque el servidor no informe del último capítulo. */
+const LAST_KEY = 'noneoneLast'
+const lastKey = (session, workId) => `${session.baseUrl}|${workId}`
+const localLast = (session, workId) => Number((store().get(LAST_KEY) || {})[lastKey(session, workId)])
+
+function rememberLast(session, workId, number) {
+  const n = Number(number)
+  if (!Number.isFinite(n)) return
+  const all = { ...(store().get(LAST_KEY) || {}) }
+  const k = lastKey(session, workId)
+  if (!(n <= Number(all[k]))) all[k] = n
+  store().set(LAST_KEY, all)
+}
+
 async function listWorks(session, _user, signal) {
-  return (await fetchCatalog(session, signal)).series
+  const { series } = await fetchCatalog(session, signal)
+  return series.map((w) => {
+    const mine = localLast(session, w.id)
+    if (!Number.isFinite(mine) || mine <= (w.lastChapter ?? -1)) return w
+    return { ...w, lastChapter: mine, chapters: w.chapters != null ? Math.max(w.chapters, mine) : mine }
+  })
 }
 
 async function searchCatalog(query, signal) {
@@ -311,7 +352,7 @@ const resumable = new Map() // clave del capítulo → { uploadId, nextBatch }
 const chapterKey = (session, workId, chapter, files) =>
   [session.baseUrl, workId, Number(chapter.number), files.map((f) => `${f.name}:${f.size}`).join('|')].join('#')
 
-async function uploadChapter(session, { workId, chapter, files = [], signal, onProgress = () => {} }) {
+async function uploadChapterRaw(session, { workId, chapter, files = [], signal, onProgress = () => {} }) {
   const totalBytes = files.reduce((n, f) => n + (f.size || 0), 0)
   if (totalBytes > MAX_CHAPTER_BYTES) {
     throw new PlatformError(`El capítulo pesa ${Math.round(totalBytes / 1048576)} MB y supera el máximo permitido.`, `${ID}.too_large`, 413)
@@ -456,8 +497,14 @@ async function uploadChapter(session, { workId, chapter, files = [], signal, onP
   }
 }
 
+async function uploadChapter(session, args) {
+  const res = await uploadChapterRaw(session, args)
+  try { rememberLast(session, args.workId, res?.number ?? args.chapter?.number) } catch { /* solo es una sugerencia */ }
+  return res
+}
+
 module.exports = {
-  ID, LABEL, MAX_CHAPTER_BYTES, SINGLE_MAX, BATCH_MAX, PAGE_MAX, normalizeBase,
+  ID, LABEL, MAX_CHAPTER_BYTES, lastChapterOf, SINGLE_MAX, BATCH_MAX, PAGE_MAX, normalizeBase,
   status, signIn, signOut, withSession,
   listWorks, searchCatalog, listChapters, listGenres, createWork, uploadChapter,
 }

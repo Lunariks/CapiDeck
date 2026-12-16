@@ -51,7 +51,9 @@ function buildMessage(data, saved, { ping = true } = {}) {
   // Una línea por plataforma: así se ven todas las opciones para leer.
   const links = data.links.map((l) => `${isHttps(l.url) ? '📖' : '▫️'} ${isHttps(l.url) ? `[**Leer en ${l.name}** →](${l.url.replace(/\)/g, '%29')})` : `**${l.name}**`}`).join('\n')
   const note = cut(data.note?.trim() || label.note, 500).replace(/\n+/g, ' ')
-  const field = (name, value) => value && { name, value: `\`${cut(value, 1000)}\``, inline: true }
+  const field = (name, value) => value && { name, value: `**${cut(value, 1000)}**`, inline: true }
+  const dot = { 'En emisión': '🟢', Finalizado: '🔵', 'En pausa': '🟠' }
+  const status = data.status && `${dot[data.status] || '⚪'} ${data.status}`
   const many = data.chapters.length > 1
   const headline = many ? '¡Nuevos capítulos publicados!' : '¡Nuevo capítulo publicado!'
   const role = ping && s.roleId
@@ -65,11 +67,13 @@ function buildMessage(data, saved, { ping = true } = {}) {
       ...(s.name ? { author: { name: cut(`${s.name.toUpperCase()} • ACTUALIZACIÓN`, 256), icon_url: avatar } } : {}),
       title: cut(data.workTitle || 'Obra sin título', 256),
       ...(isHttps(data.links[0]?.url) ? { url: data.links[0].url } : {}),
-      description: `> *${note}*\n\n**${label.short} · ya disponible**\n${links}`,
+      description: `> *${note}*\n\n### 🆕 ${label.short} · ya disponible\n${data.links.length > 1 ? `-# Disponible en ${data.links.length} plataformas\n` : ''}${links}`,
       color: parseInt(s.color.slice(1), 16),
-      ...(avatar ? { thumbnail: { url: avatar } } : {}),
-      fields: [field('📚 Formato', data.format), field('🌐 Estado', data.status)].filter(Boolean),
+      // Con portada grande no se repite el logo (ya va en el autor y el pie).
+      ...(avatar && !isHttps(data.cover) ? { thumbnail: { url: avatar } } : {}),
+      fields: [field('📚 Formato', data.format), field('🌐 Estado', status)].filter(Boolean),
       ...(isHttps(data.cover) ? { image: { url: data.cover } } : {}),
+      timestamp: new Date().toISOString(),
       ...(s.name || s.footer ? { footer: { text: [s.name, s.footer].filter(Boolean).join(' • '), icon_url: avatar } } : {}),
     }],
   }

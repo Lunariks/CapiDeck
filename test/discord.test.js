@@ -52,7 +52,7 @@ test('Discord: un capítulo en dos plataformas es un solo aviso con sus enlaces'
   assert.match(embed.description, /https:\/\/lectorxd\.com\/manga\/mi-obra\/leer\/19\?g=7/)
   assert.equal(embed.image.url, 'https://img/c.webp')
   assert.match(embed.description, /Cap\. 19 · ya disponible/)
-  assert.deepEqual(embed.fields.map((f) => f.value), ['`Manga`', '`En emisión`'])
+  assert.deepEqual(embed.fields.map((f) => f.value), ['**Manga**', '**🟢 En emisión**'])
 })
 
 test('Discord: varios capítulos salen juntos y enlazan a la obra', async (t) => {
