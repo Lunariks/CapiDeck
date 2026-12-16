@@ -17,6 +17,15 @@ const RENDERER = path.join(__dirname, '..', 'renderer')
 const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
 
 const LOCAL_NOTES = {
+  '1.7.2': {
+    title: 'CapiDeck v1.7.2: enlace de NoneOne en los avisos de Discord',
+    publishedAt: '2026-12-16T00:00:00Z',
+    body: [
+      '### Avisos de Discord',
+      '- **NoneOne en los avisos:** el anuncio de un capítulo incluye ahora «Leer en NoneOne →», que abre el capítulo; si subes varios, abre la obra.',
+      '- Si subes solo a NoneOne, el aviso también lleva la portada, el formato y el estado de la obra.',
+    ].join('\n'),
+  },
   '1.7.1': {
     title: 'CapiDeck v1.7.1: NoneOne, subida por tandas y modo Scan',
     publishedAt: '2026-12-14T00:00:00Z',
@@ -34,6 +43,11 @@ const LOCAL_NOTES = {
       '',
       '### Apariencia',
       '- **Tema de NoneOne** con los colores de su web (negro y ámbar) y su logo en la barra superior, el menú de plataformas y «También a…». Incluye modo claro.',
+      '',
+      '### Instalador y marca',
+      '- El instalador y su desinstalador ahora se llaman **CapiDeck** y muestran el ícono actual, con el banner en ámbar.',
+      '- «CapiUploader» pasó a «CapiDeck» en la app, los avisos de actualización y la documentación. Tus scans y ajustes se conservan.',
+      '- **Soporte:** noneonescan@proton.me. El README suma una sección de créditos al proyecto base, CapiUploader.',
     ].join('\n'),
   },
   '1.6.0': {

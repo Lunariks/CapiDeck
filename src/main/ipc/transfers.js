@@ -40,6 +40,7 @@ function registerUpload() {
     // ManhwaWeb solo lista una parte de las obras: si no está, se busca por su título.
     if (!work && platform === 'manhwaweb' && title) work = (await manhwaweb.searchCatalog(title)).find((w) => String(w.id) === String(workId))
     if (platform === 'capibara') return { work, scan: store.getProfile(store.get('activeScanId'))?.slug }
+    if (platform === 'noneone') return { work, baseUrl: platforms.sessions().noneone?.user?.baseUrl }
     const user = platform === 'lectorxd' ? platforms.sessions().lectorxd?.user : null
     return { work, group: user?.groups?.find((g) => g.slug === user.activeGroup)?.id }
   }))

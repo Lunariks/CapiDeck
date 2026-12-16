@@ -13,7 +13,7 @@ const diagnostics = require('./diagnostics')
 const KEY = 'announcements'
 const LATE_MS = 10 * 60e3
 const TICK_MS = 30e3
-const NAMES = { capibara: 'CapibaraTraductor', lectorxd: 'LectorXD', mangation: 'Mangation', mangadex: 'MangaDex', manhwaweb: 'ManhwaWeb' }
+const NAMES = { capibara: 'CapibaraTraductor', lectorxd: 'LectorXD', mangation: 'Mangation', mangadex: 'MangaDex', manhwaweb: 'ManhwaWeb', noneone: 'NoneOne' }
 const FORMATS = { manga: 'Manga', manhwa: 'Manhwa', manhua: 'Manhua', oneshot: 'Oneshot' }
 const STATUSES = { ongoing: 'En emisión', en_emision: 'En emisión', completed: 'Finalizado', finalizado: 'Finalizado', hiatus: 'En pausa' }
 
@@ -55,6 +55,13 @@ function linkFor(platform, work, numbers, ctx, own = []) {
   }
   // ManhwaWeb: enlace a la ficha de la obra (no hay un enlace de capítulo conocido).
   if (platform === 'manhwaweb' && work?.id) return `https://manhwaweb.com/manhwa/${encodeURIComponent(work.id)}`
+  // NoneOne: capítulo → /read/<id>; obra → /series/<slug>; sin datos, la portada del sitio.
+  if (platform === 'noneone') {
+    const base = String(ctx.baseUrl || 'https://www.noneonescan.xyz').replace(/\/+$/, '')
+    const chapterId = one != null || own.length === 1 ? own[0]?.chapterId : null
+    if (chapterId && numbers.length === 1) return `${base}/read/${encodeURIComponent(chapterId)}`
+    return slug ? `${base}/series/${slug}` : base
+  }
   if (platform === 'lectorxd' && slug) {
     return `https://lectorxd.com/manga/${slug}${one != null ? `/leer/${one}${ctx.group ? `?g=${ctx.group}` : ''}` : ''}`
   }

@@ -96,3 +96,18 @@ test('Discord: Capibara, LectorXD y ManhwaWeb salen como tres enlaces, uno por l
   assert.equal(lines.length, 3)
   assert.match(lines[2], /Leer en ManhwaWeb.*https:\/\/manhwaweb\.com\/manhwa\/obra_123/)
 })
+
+test('Discord: NoneOne enlaza al capítulo (/read/<id>) y, con varios, a la obra (/series/<slug>)', async (t) => {
+  const { sent } = fakeDiscord(t)
+  fakeStore()
+  const nn = async () => ({ work: { id: 's1', slug: 'katayama-kun-meshiagare' }, baseUrl: 'https://www.noneonescan.xyz' })
+  announce.record({ ...entry('noneone', 5), chapterId: '5abb6e22-5f68-45ba-806c-f7bb48304ee5' })
+  await announce.flush(nn)
+  let line = sent[0].embeds[0].description.split('\n').find((l) => l.startsWith('📖'))
+  assert.match(line, /Leer en NoneOne.*https:\/\/www\.noneonescan\.xyz\/read\/5abb6e22-5f68-45ba-806c-f7bb48304ee5/)
+  announce.record({ ...entry('noneone', 6), chapterId: 'a' })
+  announce.record({ ...entry('noneone', 7), chapterId: 'b' })
+  await announce.flush(nn)
+  line = sent[1].embeds[0].description.split('\n').find((l) => l.startsWith('📖'))
+  assert.match(line, /https:\/\/www\.noneonescan\.xyz\/series\/katayama-kun-meshiagare\)/)
+})

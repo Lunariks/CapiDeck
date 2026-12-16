@@ -311,7 +311,7 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
       const data = await mod.uploadChapter(session, { user, workId: String(t.workId), chapter: chapterFor(platform, chapter), files, signal, onProgress: report })
       markUploaded(platform, t.workId, chapter.number)
       diagnostics.info(platform, `${label} → obra ${t.workId}: subido (id ${data.id}).`)
-      notify(platform)
+      notify(platform, platform === 'noneone' ? { chapterId: data.id } : {})
       return data
     })
   }
