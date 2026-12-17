@@ -59,6 +59,7 @@ app.whenReady().then(async () => {
   const userData = app.getPath('userData')
   psd.init(userData).catch(() => {})
   archives.init(userData).catch(() => {})
+  require('./credits').init(userData)
   importer.init(userData).catch(() => {})
   migrateLegacy()
   let win

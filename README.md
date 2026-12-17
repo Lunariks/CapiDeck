@@ -277,8 +277,14 @@ memoria). «Ajustes → Seguir en segundo plano al cerrar» lo deja fijo; «Preg
 «¿Qué quieres hacer?» cada vez. Desde el icono de la bandeja se abre la ventana o se sale del programa.
 
 **Avisos de Discord.** Con el webhook de «Ajustes → Discord», cada subida puede anunciarse con el diseño del
-scan (nombre, avatar, color, pie y rol). Sale un solo aviso por obra y fecha, con una línea de lectura por
-plataforma. Los programados salen solo con la app abierta (o en segundo plano).
+scan (nombre, avatar, color, pie y rol). Sale un solo aviso por obra y fecha: título del capítulo, la nota,
+una línea «Leer en A · B · C» con todas las plataformas, formato y estado, y la portada pequeña a la derecha.
+Los programados salen solo con la app abierta (o en segundo plano).
+
+**Hojas de créditos.** En «Ajustes → Hojas de créditos» guardas hasta 3 imágenes (créditos, avisos, mensajes del
+scan) con su orden. En el bloque «Publicación» de la subida, el interruptor «Hojas de créditos» las añade solas
+al final del capítulo, en uno o en varios capítulos y en todas las plataformas. «Añadirlas por defecto» decide si
+el interruptor arranca encendido. Se guardan copias en `%APPDATA%\CapiDeck\credits`.
 
 **Diagnóstico.** «Ajustes → Ver registro» muestra lo que hizo la app y lo que falló: cada petición a la API
 (método, ruta, estado y tiempo), las esperas por límites, los errores de cualquier sección, los del motor y los

@@ -50,9 +50,9 @@ test('Discord: un capítulo en dos plataformas es un solo aviso con sus enlaces'
   const [embed] = message.embeds
   assert.match(embed.description, /https:\/\/capibaratraductor\.com\/scan\/manga\/mi-obra\/chapters\/19/)
   assert.match(embed.description, /https:\/\/lectorxd\.com\/manga\/mi-obra\/leer\/19\?g=7/)
-  assert.equal(embed.image.url, 'https://img/c.webp')
+  assert.equal(embed.thumbnail.url, 'https://img/c.webp')
   assert.match(embed.description, /Cap\. 19 · ya disponible/)
-  assert.deepEqual(embed.fields.map((f) => f.value), ['**Manga**', '**🟢 En emisión**'])
+  assert.match(embed.description, /-# 📚 Manga · 🟢 En emisión/)
 })
 
 test('Discord: varios capítulos salen juntos y enlazan a la obra', async (t) => {
@@ -86,15 +86,15 @@ test('Discord: los programados esperan su hora, uno por fecha, y los atrasados n
   assert.equal(announce.list().length, 0)
 })
 
-test('Discord: Capibara, LectorXD y ManhwaWeb salen como tres enlaces, uno por línea', async (t) => {
+test('Discord: Capibara, LectorXD y ManhwaWeb salen como tres enlaces en una sola línea', async (t) => {
   const { sent } = fakeDiscord(t)
   fakeStore()
   const three = async (platform) => (platform === 'manhwaweb' ? { work: { id: 'obra_123', coverUrl: 'https://img1mw.xyz/c.webp' } } : lookup(platform))
   for (const p of ['capibara', 'lectorxd', 'manhwaweb']) announce.record(entry(p, 5))
   await announce.flush(three)
-  const lines = sent[0].embeds[0].description.split('\n').filter((l) => l.startsWith('📖'))
-  assert.equal(lines.length, 3)
-  assert.match(lines[2], /Leer en ManhwaWeb.*https:\/\/manhwaweb\.com\/manhwa\/obra_123/)
+  const line = sent[0].embeds[0].description.split('\n').find((l) => l.startsWith('**Leer en**'))
+  assert.equal(line.split(' · ').length, 3)
+  assert.match(line, /\[ManhwaWeb\]\(https:\/\/manhwaweb\.com\/manhwa\/obra_123\)/)
 })
 
 test('Discord: NoneOne enlaza al capítulo (/read/<id>) y, con varios, a la obra (/series/<slug>)', async (t) => {
@@ -103,11 +103,11 @@ test('Discord: NoneOne enlaza al capítulo (/read/<id>) y, con varios, a la obra
   const nn = async () => ({ work: { id: 's1', slug: 'katayama-kun-meshiagare' }, baseUrl: 'https://www.noneonescan.xyz' })
   announce.record({ ...entry('noneone', 5), chapterId: '5abb6e22-5f68-45ba-806c-f7bb48304ee5' })
   await announce.flush(nn)
-  let line = sent[0].embeds[0].description.split('\n').find((l) => l.startsWith('📖'))
-  assert.match(line, /Leer en NoneOne.*https:\/\/www\.noneonescan\.xyz\/read\/5abb6e22-5f68-45ba-806c-f7bb48304ee5/)
+  let line = sent[0].embeds[0].description.split('\n').find((l) => l.startsWith('**Leer en**'))
+  assert.match(line, /\[NoneOne\]\(https:\/\/www\.noneonescan\.xyz\/read\/5abb6e22-5f68-45ba-806c-f7bb48304ee5/)
   announce.record({ ...entry('noneone', 6), chapterId: 'a' })
   announce.record({ ...entry('noneone', 7), chapterId: 'b' })
   await announce.flush(nn)
-  line = sent[1].embeds[0].description.split('\n').find((l) => l.startsWith('📖'))
+  line = sent[1].embeds[0].description.split('\n').find((l) => l.startsWith('**Leer en**'))
   assert.match(line, /https:\/\/www\.noneonescan\.xyz\/series\/katayama-kun-meshiagare\)/)
 })

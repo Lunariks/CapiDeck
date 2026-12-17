@@ -21,6 +21,7 @@ const { imageSize, TYPES } = require('../utils/mangadex-validator')
 // El convertidor usa Electron: se carga solo cuando hace falta (y las pruebas no lo necesitan).
 const webp = () => require('../webp')
 const { describeFile } = require('../files')
+const credits = require('../credits')
 const { packPages } = require('../utils/noneone-pack')
 const diagnostics = require('../diagnostics')
 const announce = require('../announce')
@@ -208,6 +209,8 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
   if (!targets.length) throw new Error('Elige la obra a la que se sube el capítulo.')
   if (new Set(targets.map((t) => t.platform)).size !== targets.length) throw new Error('Cada plataforma solo puede ir una vez.')
   const entries = (payload.files || []).map((f) => (typeof f === 'string' ? { path: f, single: false } : { path: String(f.path), single: Boolean(f.single) }))
+  // Hojas de créditos guardadas en Ajustes: van siempre al final del capítulo.
+  if (payload.credits) entries.push(...credits.paths().map((p) => ({ path: p, single: false })))
   const chapter = payload.chapter || {}
   const label = `${chapter.extra ? 'Extra' : 'Cap'} ${chapter.number}`
 

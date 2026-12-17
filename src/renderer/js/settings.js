@@ -30,6 +30,8 @@ async function openPrefs() {
   prefs.discordWebhookUrl = res.data.discordWebhookUrl || ''
   prefs.closeAction = res.data.closeAction || 'ask'
   fillDiscordStyle(res.data.discordStyle || {})
+  $('#prefCreditsDefault').checked = res.data.creditsDefault !== false
+  refreshCredits()
   renderDiscordPending()
   // La versión instalada: sirve para reportar fallas.
   if (res.data.version) $('#prefsNewsDesc').textContent = `Qué trae la versión que tienes instalada: ${res.data.version}.`
@@ -97,6 +99,7 @@ function initSettings() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#prefsModal').hidden) closePrefs() })
   $('#prefConversionFormat').addEventListener('change', (e) => setConversionFormat(e.target.value))
   initDiscord()
+  initCredits()
 
   $('#testDiscordWebhookBtn').addEventListener('click', async () => {
     const webhookUrl = $('#prefDiscordWebhook').value.trim()

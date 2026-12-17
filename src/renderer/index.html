@@ -352,6 +352,16 @@
           <span class="hint warn" id="discordScheduleHint" hidden></span>
         </label>
 
+        <div class="divider"></div>
+        <div class="option" id="creditsOption">
+          <div class="option-text">
+            <span class="option-title">Hojas de créditos</span>
+            <span class="option-desc" id="creditsDesc">Se añaden solas al final del capítulo.</span>
+          </div>
+          <button type="button" class="btn ghost small" id="creditsManage">Gestionar</button>
+          <label class="switch"><input type="checkbox" id="creditsToggle" /><span></span></label>
+        </div>
+
         <div class="divider" data-cap="announce"></div>
 
         <label class="field" data-cap="announce">
@@ -981,6 +991,23 @@
         <label class="switch"><input type="checkbox" id="prefCloseAsk" /><span></span></label>
       </div>
       <div class="divider"></div>
+      <div class="credits-prefs" id="creditsPrefs">
+        <span class="option-title">Hojas de créditos</span>
+        <p class="hint">Hojas, notas o mensajes que quieres en todos tus capítulos. Se suben al final de cada capítulo sin tener que meterlas tú. Máximo 3; se usan en el orden de la lista.</p>
+        <div class="credits-list" id="creditsList"></div>
+        <div class="credits-actions">
+          <button type="button" class="btn secondary small" id="creditsAdd">Agregar hojas…</button>
+          <span class="hint" id="creditsCount"></span>
+        </div>
+        <div class="option">
+          <div class="option-text">
+            <span class="option-title">Añadirlas por defecto</span>
+            <span class="option-desc">Deja el interruptor de «Publicación» encendido al abrir la app. Siempre puedes apagarlo en cada subida.</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="prefCreditsDefault" /><span></span></label>
+        </div>
+      </div>
+      <div class="divider"></div>
       <div class="discord-prefs">
         <span class="option-title">Discord</span>
         <label class="field">
@@ -1305,6 +1332,7 @@
   <script src="js/update.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/discord.js"></script>
+  <script src="js/credits.js"></script>
   <script src="js/diagnostics.js"></script>
   <script src="js/views.js"></script>
   <script src="js/boot.js"></script>

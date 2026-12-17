@@ -20,6 +20,14 @@ contextBridge.exposeInMainWorld('capi', {
     closeChoice: (action, remember) => invoke('app:closeChoice', action, remember),
     setDiscordWebhookUrl: (url) => invoke('settings:setDiscordWebhookUrl', url),
     setDiscordStyle: (style) => invoke('settings:setDiscordStyle', style),
+    setCreditsDefault: (on) => invoke('settings:setCreditsDefault', on),
+  },
+  credits: {
+    list: () => invoke('credits:list'),
+    pick: () => invoke('credits:pick'),
+    add: (paths) => invoke('credits:add', paths),
+    remove: (id) => invoke('credits:remove', id),
+    move: (id, delta) => invoke('credits:move', id, delta),
   },
   discord: {
     flush: () => invoke('discord:flush'),

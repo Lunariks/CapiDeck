@@ -27,6 +27,7 @@ function register() {
     discordWebhookUrl: store.get('discordWebhookUrl') || '',
     closeAction: ['tray', 'quit'].includes(store.get('closeAction')) ? store.get('closeAction') : 'ask',
     discordStyle: discord.style(store.get('discordStyle')),
+    creditsDefault: store.get('creditsDefault') !== false,
   }))
   handle('settings:setHardwareAcceleration', async (on) => {
     store.set('hardwareAcceleration', Boolean(on))
@@ -50,6 +51,11 @@ function register() {
 
   handle('settings:setDiscordWebhookUrl', async (url) => {
     store.set('discordWebhookUrl', url)
+    return true
+  })
+
+  handle('settings:setCreditsDefault', async (on) => {
+    store.set('creditsDefault', Boolean(on))
     return true
   })
 

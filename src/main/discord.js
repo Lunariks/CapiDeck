@@ -48,15 +48,18 @@ function buildMessage(data, saved, { ping = true } = {}) {
   const s = style(saved)
   const label = chapterLabel(data.chapters)
   const avatar = s.avatar || undefined
-  // Una línea por plataforma: así se ven todas las opciones para leer.
-  const links = data.links.map((l) => `${isHttps(l.url) ? '📖' : '▫️'} ${isHttps(l.url) ? `[**Leer en ${l.name}** →](${l.url.replace(/\)/g, '%29')})` : `**${l.name}**`}`).join('\n')
+  // Todas las plataformas en una sola línea: «Leer en A · B · C» (sin enlace, solo el nombre).
+  const link = (l) => (isHttps(l.url) ? `[${l.name}](${l.url.replace(/\)/g, '%29')})` : l.name)
+  const links = `**Leer en** ${data.links.map(link).join(' · ')}`
   const note = cut(data.note?.trim() || label.note, 500).replace(/\n+/g, ' ')
-  const field = (name, value) => value && { name, value: `**${cut(value, 1000)}**`, inline: true }
   const dot = { 'En emisión': '🟢', Finalizado: '🔵', 'En pausa': '🟠' }
   const status = data.status && `${dot[data.status] || '⚪'} ${data.status}`
+  const details = [data.format && `📚 ${cut(data.format, 60)}`, status].filter(Boolean).join(' · ')
   const many = data.chapters.length > 1
   const headline = many ? '¡Nuevos capítulos publicados!' : '¡Nuevo capítulo publicado!'
   const role = ping && s.roleId
+  // Portada pequeña a la derecha (sin imagen gigante); sin portada, el logo del scan.
+  const thumb = isHttps(data.cover) ? data.cover : avatar
   return {
     ...(s.name ? { username: s.name } : {}),
     ...(avatar ? { avatar_url: avatar } : {}),
@@ -64,17 +67,14 @@ function buildMessage(data, saved, { ping = true } = {}) {
     // Solo puede mencionar al rol configurado: nunca @everyone desde un título o una nota.
     allowed_mentions: { parse: [], roles: role ? [s.roleId] : [] },
     embeds: [{
-      ...(s.name ? { author: { name: cut(`${s.name.toUpperCase()} • ACTUALIZACIÓN`, 256), icon_url: avatar } } : {}),
+      ...(s.name ? { author: { name: cut(s.name, 256), icon_url: avatar } } : {}),
       title: cut(data.workTitle || 'Obra sin título', 256),
       ...(isHttps(data.links[0]?.url) ? { url: data.links[0].url } : {}),
-      description: `> *${note}*\n\n### 🆕 ${label.short} · ya disponible\n${data.links.length > 1 ? `-# Disponible en ${data.links.length} plataformas\n` : ''}${links}`,
+      description: [`### 🆕 ${label.short} · ya disponible`, `> *${note}*`, '', links, details && `-# ${details}`].filter((l) => l != null).join('\n'),
       color: parseInt(s.color.slice(1), 16),
-      // Con portada grande no se repite el logo (ya va en el autor y el pie).
-      ...(avatar && !isHttps(data.cover) ? { thumbnail: { url: avatar } } : {}),
-      fields: [field('📚 Formato', data.format), field('🌐 Estado', status)].filter(Boolean),
-      ...(isHttps(data.cover) ? { image: { url: data.cover } } : {}),
+      ...(thumb ? { thumbnail: { url: thumb } } : {}),
       timestamp: new Date().toISOString(),
-      ...(s.name || s.footer ? { footer: { text: [s.name, s.footer].filter(Boolean).join(' • '), icon_url: avatar } } : {}),
+      ...(s.footer ? { footer: { text: s.footer, ...(avatar ? { icon_url: avatar } : {}) } } : {}),
     }],
   }
 }

@@ -17,6 +17,20 @@ const RENDERER = path.join(__dirname, '..', 'renderer')
 const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
 
 const LOCAL_NOTES = {
+  '1.8.0': {
+    title: 'CapiDeck v1.8.0: hojas de créditos y aviso de Discord más limpio',
+    publishedAt: '2026-12-17T00:00:00Z',
+    body: [
+      '### Hojas de créditos',
+      '- **Guárdalas una vez, úsalas siempre:** en Ajustes agrega hasta 3 hojas (créditos, avisos, mensajes del scan) y ordénalas.',
+      '- En el bloque **Publicación** hay un interruptor para añadirlas solas al final del capítulo, sin meterlas a mano. Funciona en una subida, en varios capítulos y en todas las plataformas.',
+      '- «Añadirlas por defecto» decide si el interruptor arranca encendido.',
+      '',
+      '### Aviso de Discord',
+      '- Diseño más simple: título, nota, una sola línea «Leer en…» con todas las plataformas, formato y estado, y la portada pequeña a la derecha.',
+      '- Sigue incluyendo varias plataformas, el capítulo y tu nota.',
+    ].join('\n'),
+  },
   '1.7.3': {
     title: 'CapiDeck v1.7.3: NoneOne recuerda el último capítulo y avisos más claros',
     publishedAt: '2026-12-16T00:00:00Z',

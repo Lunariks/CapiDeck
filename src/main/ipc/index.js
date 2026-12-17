@@ -7,6 +7,7 @@ const modules = [
   require('./files'),
   require('./transfers'),
   require('./diagnostics'),
+  require('./credits'),
 ]
 
 function registerIpc() {
