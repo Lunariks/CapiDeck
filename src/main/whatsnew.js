@@ -27,7 +27,7 @@ const LOCAL_NOTES = {
       '- «Añadirlas por defecto» decide si el interruptor arranca encendido.',
       '',
       '### Aviso de Discord',
-      '- Diseño más simple: título, nota, una sola línea «Leer en…» con todas las plataformas, formato y estado, y la portada pequeña a la derecha.',
+      '- Diseño más simple: título, nota, una sola línea «Leer en…» con todas las plataformas, formato y estado, y la portada en grande.',
       '- Sigue incluyendo varias plataformas, el capítulo y tu nota.',
     ].join('\n'),
   },

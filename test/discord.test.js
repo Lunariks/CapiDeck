@@ -50,7 +50,8 @@ test('Discord: un capítulo en dos plataformas es un solo aviso con sus enlaces'
   const [embed] = message.embeds
   assert.match(embed.description, /https:\/\/capibaratraductor\.com\/scan\/manga\/mi-obra\/chapters\/19/)
   assert.match(embed.description, /https:\/\/lectorxd\.com\/manga\/mi-obra\/leer\/19\?g=7/)
-  assert.equal(embed.thumbnail.url, 'https://img/c.webp')
+  assert.equal(embed.image.url, 'https://img/c.webp')
+  assert.equal(embed.thumbnail, undefined)
   assert.match(embed.description, /Cap\. 19 · ya disponible/)
   assert.match(embed.description, /-# 📚 Manga · 🟢 En emisión/)
 })

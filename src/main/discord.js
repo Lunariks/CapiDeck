@@ -58,8 +58,8 @@ function buildMessage(data, saved, { ping = true } = {}) {
   const many = data.chapters.length > 1
   const headline = many ? '¡Nuevos capítulos publicados!' : '¡Nuevo capítulo publicado!'
   const role = ping && s.roleId
-  // Portada pequeña a la derecha (sin imagen gigante); sin portada, el logo del scan.
-  const thumb = isHttps(data.cover) ? data.cover : avatar
+  // La portada es lo llamativo: va grande al final. Sin portada, el logo del scan a la derecha.
+  const cover = isHttps(data.cover) ? data.cover : ''
   return {
     ...(s.name ? { username: s.name } : {}),
     ...(avatar ? { avatar_url: avatar } : {}),
@@ -72,7 +72,7 @@ function buildMessage(data, saved, { ping = true } = {}) {
       ...(isHttps(data.links[0]?.url) ? { url: data.links[0].url } : {}),
       description: [`### 🆕 ${label.short} · ya disponible`, `> *${note}*`, '', links, details && `-# ${details}`].filter((l) => l != null).join('\n'),
       color: parseInt(s.color.slice(1), 16),
-      ...(thumb ? { thumbnail: { url: thumb } } : {}),
+      ...(cover ? { image: { url: cover } } : avatar ? { thumbnail: { url: avatar } } : {}),
       timestamp: new Date().toISOString(),
       ...(s.footer ? { footer: { text: s.footer, ...(avatar ? { icon_url: avatar } : {}) } } : {}),
     }],

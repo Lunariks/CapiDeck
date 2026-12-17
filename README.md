@@ -278,7 +278,7 @@ memoria). «Ajustes → Seguir en segundo plano al cerrar» lo deja fijo; «Preg
 
 **Avisos de Discord.** Con el webhook de «Ajustes → Discord», cada subida puede anunciarse con el diseño del
 scan (nombre, avatar, color, pie y rol). Sale un solo aviso por obra y fecha: título del capítulo, la nota,
-una línea «Leer en A · B · C» con todas las plataformas, formato y estado, y la portada pequeña a la derecha.
+una línea «Leer en A · B · C» con todas las plataformas, formato y estado, y la portada en grande.
 Los programados salen solo con la app abierta (o en segundo plano).
 
 **Hojas de créditos.** En «Ajustes → Hojas de créditos» guardas hasta 3 imágenes (créditos, avisos, mensajes del
