@@ -1,7 +1,7 @@
 {
   "name": "capideck",
   "productName": "CapiDeck",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Sube capítulos de manga a Capibara, LectorXD, ManhwaWeb y NoneOne.",
   "main": "src/main/main.js",
   "author": "Lunarik",

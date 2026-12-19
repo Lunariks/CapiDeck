@@ -17,6 +17,15 @@ const RENDERER = path.join(__dirname, '..', 'renderer')
 const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
 
 const LOCAL_NOTES = {
+  '1.8.1': {
+    title: 'CapiDeck v1.8.1: las hojas de créditos ya se suben',
+    publishedAt: '2026-12-19T00:00:00Z',
+    body: [
+      '### Correcciones',
+      '- **Hojas de créditos:** corregido el fallo por el que no se añadían al subir un capítulo aunque el interruptor estuviera encendido.',
+      '- El registro (Ajustes → Ver registro) indica ahora si las hojas se adjuntaron o por qué no.',
+    ].join('\n'),
+  },
   '1.8.0': {
     title: 'CapiDeck v1.8.0: hojas de créditos y aviso de Discord más limpio',
     publishedAt: '2026-12-17T00:00:00Z',
