@@ -76,11 +76,13 @@ function initCredits() {
   $('#creditsManage').addEventListener('click', () => $('#prefsBtn').click())
   $('#prefCreditsDefault').addEventListener('change', async (e) => {
     credits.defaultOn = e.target.checked
+    if (credits.list.length) $('#creditsToggle').checked = credits.defaultOn
     const res = await window.capi.settings.setCreditsDefault(e.target.checked)
     if (!res.ok) toast('error', 'No se pudo guardar el ajuste', res.error.message)
   })
   window.capi.settings.get().then((res) => {
     if (res.ok) credits.defaultOn = res.data.creditsDefault !== false
+    $('#prefCreditsDefault').checked = credits.defaultOn
     refreshCredits({ first: true })
   })
 }

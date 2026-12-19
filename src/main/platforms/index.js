@@ -210,9 +210,16 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
   if (new Set(targets.map((t) => t.platform)).size !== targets.length) throw new Error('Cada plataforma solo puede ir una vez.')
   const entries = (payload.files || []).map((f) => (typeof f === 'string' ? { path: f, single: false } : { path: String(f.path), single: Boolean(f.single) }))
   // Hojas de créditos guardadas en Ajustes: van siempre al final del capítulo.
-  if (payload.credits) entries.push(...credits.paths().map((p) => ({ path: p, single: false })))
   const chapter = payload.chapter || {}
   const label = `${chapter.extra ? 'Extra' : 'Cap'} ${chapter.number}`
+  if (payload.credits) {
+    const creditPaths = credits.paths()
+    entries.push(...creditPaths.map((p) => ({ path: p, single: false })))
+    diagnostics.info('credits', creditPaths.length ? `${label}: +${creditPaths.length} hoja(s) de cr\u00e9ditos adjuntada(s).` : `${label}: cr\u00e9ditos activado pero no hay hojas v\u00e1lidas.`)
+  } else {
+    diagnostics.info('credits', `${label}: hojas de cr\u00e9ditos desactivadas para esta subida.`)
+  }
+
 
   onProgress({ phase: 'prepare' })
   const pages = await capibaraUpload.readFiles(entries.map((e) => e.path))
