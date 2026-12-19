@@ -84,6 +84,7 @@ async function batchStart() {
       workTitle: work.title,
       ...discordPayload(),
       credits: creditsPayload(),
+      creditsUi: creditsUiState(),
       files: it.files.map((f) => ({ path: f.path, single: Boolean(f.single) })),
       chapter: {
         number: it.number,

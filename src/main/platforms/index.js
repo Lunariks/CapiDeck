@@ -217,7 +217,7 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
     entries.push(...creditPaths.map((p) => ({ path: p, single: false })))
     diagnostics.info('credits', creditPaths.length ? `${label}: +${creditPaths.length} hoja(s) de cr\u00e9ditos adjuntada(s).` : `${label}: cr\u00e9ditos activado pero no hay hojas v\u00e1lidas.`)
   } else {
-    diagnostics.info('credits', `${label}: hojas de cr\u00e9ditos desactivadas para esta subida.`)
+    diagnostics.info('credits', `${label}: hojas de cr\u00e9ditos desactivadas para esta subida (interruptor: ${JSON.stringify(payload.creditsUi ?? null)}).`)
   }
 
 

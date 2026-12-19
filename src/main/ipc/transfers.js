@@ -29,7 +29,7 @@ function registerUpload() {
     const main = { platform: platforms.isId(payload.platform) ? payload.platform : 'capibara', workId: payload.workId }
     const also = (Array.isArray(payload.also) ? payload.also : []).filter((t) => platforms.isId(t?.platform) && t.platform !== main.platform && t.workId != null)
     return tasks.upload.run((signal) => platforms.upload(
-      { chapter: payload.chapter, files: payload.files, targets: [main, ...also], workTitle: String(payload.workTitle || ''), announce: Boolean(payload.announce), note: String(payload.note || ''), credits: Boolean(payload.credits) },
+      { chapter: payload.chapter, files: payload.files, targets: [main, ...also], workTitle: String(payload.workTitle || ''), announce: Boolean(payload.announce), note: String(payload.note || ''), credits: Boolean(payload.credits), creditsUi: payload.creditsUi },
       { key: requireKey, signal, onProgress: (p) => mainWindow.send('upload:progress', p) }))
   })
   // Al terminar una tanda se envían (o programan) los avisos de Discord.

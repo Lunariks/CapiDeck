@@ -7,7 +7,11 @@
    ========================================================= */
 const credits = { list: [], max: 3, defaultOn: true }
 
-const creditsPayload = () => Boolean($('#creditsToggle').checked && !$('#creditsToggle').disabled)
+/** Estado del interruptor, para el registro de diagnóstico (ayuda a saber por qué se subieron o no las hojas). */
+const creditsUiState = () => ({ on: $('#creditsToggle').checked, disabled: $('#creditsToggle').disabled, sheets: credits.list.length })
+// Ojo: al subir, la interfaz bloquea todos los controles (también este interruptor), así que no se mira «disabled»:
+// vale que esté encendido y que existan hojas guardadas.
+const creditsPayload = () => Boolean($('#creditsToggle').checked && credits.list.length > 0)
 
 function renderCreditsToggle() {
   const n = credits.list.length

@@ -559,6 +559,7 @@ async function startUpload() {
     workTitle: work.title,
     ...discordPayload(),
     credits: creditsPayload(),
+    creditsUi: creditsUiState(),
     files: state.files.map((f) => ({ path: f.path, single: Boolean(f.single) })),
     chapter: {
       number: form.number,
