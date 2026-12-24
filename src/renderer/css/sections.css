@@ -56,6 +56,9 @@
 .im-confirm { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; font-size: 12.5px; }
 .im-confirm input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
 .im-lang { height: 30px; border-radius: 8px; font-size: 12.5px; padding: 0 28px 0 10px; margin-right: 6px; }
+@supports (appearance: base-select) {
+  .im-lang { padding: 0 10px; }
+}
 #imInterval { flex: 0 0 80px; }
 .im-row { grid-template-columns: 22px 104px 1fr auto auto; }
 .im-row.invalid { border-color: var(--danger); }

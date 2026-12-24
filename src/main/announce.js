@@ -9,8 +9,10 @@
 const crypto = require('node:crypto')
 const discord = require('./discord')
 const diagnostics = require('./diagnostics')
+const notifications = require('./notifications')
 
 const KEY = 'announcements'
+const COVER_CACHE_KEY = 'workCovers'
 const LATE_MS = 10 * 60e3
 const TICK_MS = 30e3
 const NAMES = { capibara: 'CapibaraTraductor', lectorxd: 'LectorXD', mangation: 'Mangation', mangadex: 'MangaDex', manhwaweb: 'ManhwaWeb', noneone: 'NoneOne' }
@@ -20,13 +22,54 @@ const STATUSES = { ongoing: 'En emisión', en_emision: 'En emisión', completed:
 // El almacén usa Electron: se carga solo cuando hace falta (y las pruebas pueden sustituirlo).
 let deps = null
 const store = () => deps?.store || require('./store')
-const setDeps = (d) => { deps = d }
+const setDeps = (d) => { deps = d; coverMemory.clear() }
 
 let uploaded = []
+const coverMemory = new Map()
 const queue = () => store().get(KEY) || []
 const save = (list) => store().set(KEY, list)
 
+function normalizeCoverUrl(raw) {
+  let s = String(raw || '').trim()
+  if (!s) return ''
+  if (s.startsWith('//')) s = `https:${s}`
+  return /^https:\/\/\S+$/i.test(s) ? s : ''
+}
+
+function cacheCover(platform, workId, rawUrl) {
+  const url = normalizeCoverUrl(rawUrl)
+  if (!platform || workId == null || !url) return ''
+  const key = `${platform}:${workId}`
+  coverMemory.set(key, url)
+  try {
+    const saved = store().get(COVER_CACHE_KEY)
+    const map = saved && typeof saved === 'object' && !Array.isArray(saved) ? { ...saved } : {}
+    if (map[key] !== url) {
+      map[key] = url
+      store().set(COVER_CACHE_KEY, map)
+    }
+  } catch { /* sin almacén disponible */ }
+  return url
+}
+
+function getCachedCover(platform, workId) {
+  if (!platform || workId == null) return ''
+  const key = `${platform}:${workId}`
+  const mem = coverMemory.get(key)
+  if (mem) return mem
+  try {
+    const saved = store().get(COVER_CACHE_KEY)
+    const url = normalizeCoverUrl(saved?.[key])
+    if (url) {
+      coverMemory.set(key, url)
+      return url
+    }
+  } catch { /* sin almacén disponible */ }
+  return ''
+}
+
 function record(entry) {
+  if (entry?.cover) cacheCover(entry.platform, entry.workId, entry.cover)
   if (store().get('discordWebhookUrl')) uploaded.push(entry)
 }
 
@@ -82,7 +125,11 @@ async function compose(item, lookup) {
     // Si en esta plataforma no quedaron todos, el enlace dice cuáles.
     const partial = own.length < chapters.length && numbers.length ? ` (Cap. ${discord.joinNumbers(numbers)})` : ''
     links.push({ name: NAMES[platform] + partial, url: linkFor(platform, ctx.work, own.some((e) => e.extra) ? [] : numbers, ctx, own) })
-    data.cover ||= /^https:/.test(ctx.work?.coverUrl || '') ? ctx.work.coverUrl : ''
+    const resolvedCover = normalizeCoverUrl(ctx.work?.coverUrl || ctx.work?.cover)
+      || normalizeCoverUrl(own.find((e) => e.cover)?.cover)
+      || getCachedCover(platform, own[0].workId)
+    if (resolvedCover) cacheCover(platform, own[0].workId, resolvedCover)
+    data.cover ||= resolvedCover
     data.format ||= FORMATS[String(ctx.work?.type || '').toLowerCase()] || ''
     data.status ||= STATUSES[String(ctx.work?.status || '').toLowerCase()] || ''
   }
@@ -125,7 +172,10 @@ const list = () => queue().map((a) => ({
   late: isLate(a), error: a.error || '',
 })).sort((a, b) => a.sendAt - b.sendAt)
 
-const cancel = (id) => save(queue().filter((a) => a.id !== id))
+const cancel = (id) => {
+  notifications.clearLateTracking(id)
+  save(queue().filter((a) => a.id !== id))
+}
 
 /** Se quita de la lista antes de enviar (no se manda dos veces); si falla, vuelve con el error. */
 async function sendNow(id) {
@@ -141,10 +191,26 @@ async function sendNow(id) {
 }
 
 async function tick(now = Date.now()) {
-  for (const a of queue()) {
-    if (a.sendAt > now || isLate(a, now)) continue
-    await sendNow(a.id).catch((err) => diagnostics.warn('webhook', `No se pudo enviar el aviso programado: ${err.message}`))
+  const current = queue()
+  const lateItems = []
+  for (const a of current) {
+    if (isLate(a, now)) {
+      lateItems.push(a)
+      continue
+    }
+    if (a.sendAt > now) continue
+    const chSummary = a.data?.chapters?.every((c) => c.oneshot)
+      ? 'Oneshot'
+      : discord.joinNumbers((a.data?.chapters || []).map((c) => c.number))
+    try {
+      await sendNow(a.id)
+      notifications.notifyScheduledAnnouncement({ workTitle: a.data?.workTitle || '', chapters: chSummary })
+    } catch (err) {
+      diagnostics.warn('webhook', `No se pudo enviar el aviso programado: ${err.message}`)
+      notifications.notifyScheduledAnnouncement({ workTitle: a.data?.workTitle || '', chapters: chSummary, error: err.message })
+    }
   }
+  if (lateItems.length) notifications.notifyLateAnnouncements(lateItems)
 }
 
 function start() {

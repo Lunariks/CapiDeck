@@ -334,6 +334,6 @@ async function requeueUploaded(e) {
 /** La obra elegida arriba es la predeterminada para lo que no tenga obra. */
 async function batchOnWorkSelected(work) {
   if (!work) return
-  const orphans = pendingItems().filter((i) => i.workId == null)
+  const orphans = pendingItems().filter((i) => i.workId == null || !workById(i.workId))
   if (orphans.length) await assignWork(orphans, work)
 }

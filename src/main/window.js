@@ -155,4 +155,9 @@ function focus() {
   win.focus()
 }
 
-module.exports = { resolveClose, createWindow, openImportWindow, closeImportWindow, getWindow, send, sendAll, applyTheme, focus }
+/** ¿Está la ventana principal visible y enfocada por el usuario? */
+function isFocused() {
+  return Boolean(win && !win.isDestroyed() && win.isVisible() && win.isFocused())
+}
+
+module.exports = { resolveClose, createWindow, openImportWindow, closeImportWindow, getWindow, send, sendAll, applyTheme, focus, isFocused }

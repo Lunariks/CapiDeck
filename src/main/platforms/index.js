@@ -56,6 +56,7 @@ function info() {
       types: manhwaweb.TYPES, statuses: manhwaweb.STATUSES, demographies: manhwaweb.DEMOGRAPHIES,
       maxGenres: 30, maxTitle: 200, maxDescription: 5000,
       maxCoverBytes: manhwaweb.MAX_COVER_BYTES, maxChapterBytes: manhwaweb.MAX_CHAPTER_BYTES,
+      maxPageBytes: manhwaweb.MAX_PAGE_BYTES,
     },
     noneone: {
       types: [], statuses: [], demographies: [],
@@ -208,16 +209,19 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
   const targets = (Array.isArray(payload.targets) ? payload.targets : []).filter((t) => isId(t?.platform) && t.workId != null)
   if (!targets.length) throw new Error('Elige la obra a la que se sube el capítulo.')
   if (new Set(targets.map((t) => t.platform)).size !== targets.length) throw new Error('Cada plataforma solo puede ir una vez.')
-  const entries = (payload.files || []).map((f) => (typeof f === 'string' ? { path: f, single: false } : { path: String(f.path), single: Boolean(f.single) }))
-  // Hojas de créditos guardadas en Ajustes: van siempre al final del capítulo.
+  let entries = (payload.files || []).map((f) => (typeof f === 'string' ? { path: f, single: false } : { path: String(f.path), single: Boolean(f.single) }))
+  // Hojas de créditos (inicio y finales): se aplican respetando el orden y la posición antes de convertir a WebP.
   const chapter = payload.chapter || {}
   const label = `${chapter.extra ? 'Extra' : 'Cap'} ${chapter.number}`
+  const customSheets = Array.isArray(payload.creditSheets)
+    ? payload.creditSheets.filter((s) => s && credits.isSafeCreditPath(s.path))
+    : null
   if (payload.credits) {
-    const creditPaths = credits.paths()
-    entries.push(...creditPaths.map((p) => ({ path: p, single: false })))
-    diagnostics.info('credits', creditPaths.length ? `${label}: +${creditPaths.length} hoja(s) de cr\u00e9ditos adjuntada(s).` : `${label}: cr\u00e9ditos activado pero no hay hojas v\u00e1lidas.`)
+    const resolvedSheets = customSheets && customSheets.length ? customSheets : credits.list()
+    entries = credits.applyCredits(entries, resolvedSheets)
+    diagnostics.info('credits', resolvedSheets.length ? `${label}: +${resolvedSheets.length} hoja(s) de créditos aplicada(s).` : `${label}: créditos activado pero no hay hojas válidas.`)
   } else {
-    diagnostics.info('credits', `${label}: hojas de cr\u00e9ditos desactivadas para esta subida (interruptor: ${JSON.stringify(payload.creditsUi ?? null)}).`)
+    diagnostics.info('credits', `${label}: hojas de créditos desactivadas para esta subida (interruptor: ${JSON.stringify(payload.creditsUi ?? null)}).`)
   }
 
 
@@ -249,8 +253,15 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
     if (!payload.announce) return
     try {
       announce.record({
-        platform, workId: targetOf[platform], workTitle: payload.workTitle, note: payload.note,
-        number: chapter.number, extra: Boolean(chapter.extra), publishAt: chapter.publishAt || null, ...extra,
+        platform,
+        workId: targetOf[platform],
+        workTitle: payload.workTitle,
+        cover: payload.workCover || '',
+        note: payload.note,
+        number: chapter.number,
+        extra: Boolean(chapter.extra),
+        publishAt: chapter.publishAt || null,
+        ...extra,
       })
     } catch (err) {
       diagnostics.warn('webhook', `No se pudo anotar el aviso: ${err.message}`)
@@ -314,8 +325,16 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
         })
       } else {
         const webps = await converted()
-        // Mangation recibe lo que pese menos: el WebP o el original.
+        // Mangation / ManhwaWeb reciben lo que pese menos: el WebP o el original.
         files = webps.map((w) => (!w.smaller ? { ...w.original, converted: false } : w))
+        if (platform === 'manhwaweb') {
+          files = await manhwaweb.ensurePagesUnderLimit(files, {
+            toWebp: (...a) => webp().toWebp(...a),
+            signal,
+            limit: manhwaweb.MAX_PAGE_BYTES,
+            log: (m) => diagnostics.info(platform, `${label}: ${m}`),
+          })
+        }
       }
       mixer.status(platform, 'uploading')
       const data = await mod.uploadChapter(session, { user, workId: String(t.workId), chapter: chapterFor(platform, chapter), files, signal, onProgress: report })

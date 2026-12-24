@@ -46,9 +46,8 @@ h2 {
 
 /* Campos */
 input[type="text"], input[type="number"], input[type="password"], input[type="datetime-local"], select {
-  height: 44px; border-radius: 12px; background: var(--surface-2); border-color: var(--border-strong); font-weight: 500;
+  height: 44px; border-radius: 12px; background-color: var(--surface-2); border-color: var(--border-strong); font-weight: 500;
 }
-select { background-position: calc(100% - 17px) 19px, calc(100% - 12px) 19px; }
 .inline .btn { height: 44px; }
 input:focus, select:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
 .combo-trigger { border-radius: 14px; background: var(--surface-2); }

@@ -52,9 +52,8 @@ function buildMessage(data, saved, { ping = true } = {}) {
   const link = (l) => (isHttps(l.url) ? `[${l.name}](${l.url.replace(/\)/g, '%29')})` : l.name)
   const links = `**Leer en** ${data.links.map(link).join(' · ')}`
   const note = cut(data.note?.trim() || label.note, 500).replace(/\n+/g, ' ')
-  const dot = { 'En emisión': '🟢', Finalizado: '🔵', 'En pausa': '🟠' }
-  const status = data.status && `${dot[data.status] || '⚪'} ${data.status}`
-  const details = [data.format && `📚 ${cut(data.format, 60)}`, status].filter(Boolean).join(' · ')
+  const status = data.status ? cut(data.status, 60) : ''
+  const details = [data.format && cut(data.format, 60), status].filter(Boolean).join(' · ')
   const many = data.chapters.length > 1
   const headline = many ? '¡Nuevos capítulos publicados!' : '¡Nuevo capítulo publicado!'
   const role = ping && s.roleId
@@ -63,14 +62,14 @@ function buildMessage(data, saved, { ping = true } = {}) {
   return {
     ...(s.name ? { username: s.name } : {}),
     ...(avatar ? { avatar_url: avatar } : {}),
-    content: `📢 ${role ? `<@&${s.roleId}> ` : ''}**${headline}**`,
+    content: `${role ? `<@&${s.roleId}> ` : ''}**${headline}**`,
     // Solo puede mencionar al rol configurado: nunca @everyone desde un título o una nota.
     allowed_mentions: { parse: [], roles: role ? [s.roleId] : [] },
     embeds: [{
       ...(s.name ? { author: { name: cut(s.name, 256), icon_url: avatar } } : {}),
       title: cut(data.workTitle || 'Obra sin título', 256),
       ...(isHttps(data.links[0]?.url) ? { url: data.links[0].url } : {}),
-      description: [`### 🆕 ${label.short} · ya disponible`, `> *${note}*`, '', links, details && `-# ${details}`].filter((l) => l != null).join('\n'),
+      description: [`### ${label.short} · ya disponible`, `> *${note}*`, '', links, details && `-# ${details}`].filter((l) => l != null).join('\n'),
       color: parseInt(s.color.slice(1), 16),
       ...(cover ? { image: { url: cover } } : avatar ? { thumbnail: { url: avatar } } : {}),
       timestamp: new Date().toISOString(),

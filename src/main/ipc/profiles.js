@@ -76,8 +76,9 @@ function register() {
     if (!key) throw new Error('No se pudo leer la API key de este scan. Vuelve a agregarla.')
     try {
       const me = (await api.request(key, 'GET', '/me')).data
+      const logo = store.pickScanLogo(me.scan) || store.getProfile(id)?.logo || null
       store.updateProfile(id, {
-        name: me.scan.name, slug: me.scan.slug, url: me.scan.url, prefix: me.key.prefix,
+        name: me.scan.name, slug: me.scan.slug, url: me.scan.url, logo, prefix: me.key.prefix,
         keyName: me.key.name, scopes: me.key.scopes, expiresAt: me.key.expiresAt, status: 'ok',
       })
       return { ...profilesState(), me }

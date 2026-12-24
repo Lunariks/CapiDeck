@@ -17,6 +17,24 @@ const RENDERER = path.join(__dirname, '..', 'renderer')
 const BACKGROUND = { dark: '#0a0a0d', light: '#f3f5f8' }
 
 const LOCAL_NOTES = {
+  '1.8.2': {
+    title: 'CapiDeck v1.8.2: ManhwaWeb, editor de créditos y exportación PSD',
+    publishedAt: '2026-12-24T00:00:00Z',
+    body: [
+      '### ManhwaWeb',
+      '- **Integración completa:** búsqueda y resolución real de obras (incluyendo slug o ID), snapshot de obra y compresión preventiva a **6 MB** por página antes de enviar lotes.',
+      '- **Discord:** portada incluida en los avisos de ManhwaWeb y diseño más limpio sin emojis decorativos.',
+      '',
+      '### Editor de hojas de créditos',
+      '- **Inicio y finales:** posiciones configurables por hoja (`Primera página` / `Después de la página X` en inicio; `Última página` fija en finales) y orden exclusivo en **Ajustes**.',
+      '- **5 estilos de inicio** en **Vertical** (`1600×2240`) y **Horizontal** (`2560×1440`), logo del scan sin marco con toggles independientes de logo/nombre y título sin elipsis.',
+      '- **Resolución prioritaria de logo** para **Capibara**, **LectorXD** y **NoneOne** (respetando logos subidos manualmente).',
+      '',
+      '### Exportación PSD y presets',
+      '- Exportación **PSD a 300 PPI** con capas individuales por elemento y texto editable (`TySh`), además de descarga en **WebP** y **PNG**.',
+      '- **Presets reutilizables** por orientación y mejora visual de los menús desplegables en tema oscuro y claro.',
+    ].join('\n'),
+  },
   '1.8.1': {
     title: 'CapiDeck v1.8.1: las hojas de créditos ya se suben',
     publishedAt: '2026-12-19T00:00:00Z',

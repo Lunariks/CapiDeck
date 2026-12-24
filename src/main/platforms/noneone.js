@@ -136,12 +136,32 @@ const normGenre = (g) => ({ id: g?.slug || g?.id || '', slug: g?.slug || '', nam
 
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : [])
 
+function pickScanLogo(data, baseUrl) {
+  const candidates = [
+    data?.fullLogo, data?.logoFull, data?.scanLogoUrl, data?.scanLogo,
+    data?.logoUrl, data?.logo, data?.scan?.fullLogo, data?.scan?.logoUrl,
+    data?.scan?.logo, data?.scan?.avatarUrl, data?.scan?.avatar,
+    data?.avatarUrl, data?.avatar,
+  ]
+  for (const raw of candidates) {
+    const v = typeof raw === 'string' ? raw : (raw && typeof raw === 'object' ? raw.url || raw.src || raw.path : '')
+    const clean = String(v || '').trim()
+    if (!clean) continue
+    try {
+      const url = new URL(clean, `${baseUrl}/`)
+      if (/^https?:$/.test(url.protocol)) return url.href
+    } catch { /* probar siguiente */ }
+  }
+  return null
+}
+
 function buildNoneOneUser(baseUrl, info = {}) {
   const host = new URL(baseUrl).host
   const username = info.username ? String(info.username).trim() : null
   const displayName = info.userDisplayName ? String(info.userDisplayName).trim() : null
   const scope = (info.scope || 'ADMIN').toUpperCase()
   const scanName = info.scanName ? String(info.scanName).trim() : null
+  const logo = info.scanLogo || null
   const baseLabel = username ? `@${username}` : (displayName || host)
   const scopeLabel = scope === 'SCAN' && scanName ? ` · Scan: ${scanName}` : (scope === 'ADMIN' && username ? ' · Admin' : '')
   return {
@@ -151,6 +171,8 @@ function buildNoneOneUser(baseUrl, info = {}) {
     scanName,
     scope,
     baseUrl,
+    logo,
+    avatar: logo,
   }
 }
 
@@ -165,11 +187,12 @@ async function fetchCatalog(session, signal) {
   const scanName = data.scanName || null
   const username = data.username || null
   const userDisplayName = data.userDisplayName || null
+  const scanLogo = pickScanLogo(data, session.baseUrl)
 
   const active = currentSession()
   if (active && active.apiKey === session.apiKey && active.baseUrl === session.baseUrl) {
     saveSession({ baseUrl: active.baseUrl, apiKey: active.apiKey, scope, scanName })
-    store().set(USER, buildNoneOneUser(active.baseUrl, { scope, scanName, username, userDisplayName }))
+    store().set(USER, buildNoneOneUser(active.baseUrl, { scope, scanName, username, userDisplayName, scanLogo }))
   }
 
   const rawSeries = asList(data.series)

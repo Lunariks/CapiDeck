@@ -554,11 +554,16 @@ async function startUpload() {
     else if (p.phase === 'done') setProgress(100, 'Listo')
   })
 
+  const creditSheets = typeof resolveCreditsForChapter === 'function'
+    ? await resolveCreditsForChapter({ workId: work.id, work, chapterNumber: form.number })
+    : []
   const res = await window.capi.upload.start({
     ...targets,
     workTitle: work.title,
+    workCover: work.coverUrl || work.cover || '',
     ...discordPayload(),
-    credits: creditsPayload(),
+    credits: creditsPayload() || creditSheets.length > 0,
+    creditSheets,
     creditsUi: creditsUiState(),
     files: state.files.map((f) => ({ path: f.path, single: Boolean(f.single) })),
     chapter: {
@@ -600,6 +605,13 @@ async function startUpload() {
   single.sig = null
   state.lastResult = res.data
   showDone(res.data, form, work)
+  window.capi.system.notifyUpload?.({
+    platformLabel: plat().label,
+    workTitle: work.title,
+    chapterLabel: form.extra ? `Extra ${form.number}` : `Capítulo ${res.data.number ?? form.number}`,
+    scheduled: Boolean(form.publishAt),
+    batch: false,
+  })
   if (res.data.results) toast('success', 'Subido a todas las plataformas', resultsText(res.data.results), 8000)
   warnSingles(res.data.singleCheck, form.extra ? `Extra ${form.number}` : `Cap. ${form.number}`)
   noteJointResult(work, res.data, form.extra ? `Extra ${form.number}` : `Cap. ${form.number}`)

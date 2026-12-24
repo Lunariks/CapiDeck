@@ -31,7 +31,7 @@ async function batchStart() {
   renderBatch()
   setProgress(0, 'Preparando…')
   $('#summaryMain').textContent = workIds.length === 1
-    ? `Subiendo ${plural(queue.length, 'capítulo', 'capítulos')} de «${workById(workIds[0]).title}»`
+    ? `Subiendo ${plural(queue.length, 'capítulo', 'capítulos')} de «${workById(workIds[0])?.title || 'Obra'}»`
     : `Subiendo ${plural(queue.length, 'capítulo', 'capítulos')} de ${workIds.length} obras a ${scanName}`
   $('#summarySub').className = 'summary-sub'
 
@@ -79,11 +79,16 @@ async function batchStart() {
     it.doneOn ||= new Set()
     const targets = uploadTargets(work.id, it.doneOn)
     alsoProgressStart(targets)
+    const creditSheets = typeof resolveCreditsForChapter === 'function'
+      ? await resolveCreditsForChapter({ workId: work.id, work, chapterNumber: it.number })
+      : []
     const res = !targets ? { ok: true, data: { skipped: true } } : await window.capi.upload.start({
       ...targets,
       workTitle: work.title,
+      workCover: work.coverUrl || work.cover || '',
       ...discordPayload(),
-      credits: creditsPayload(),
+      credits: creditsPayload() || creditSheets.length > 0,
+      creditSheets,
       creditsUi: creditsUiState(),
       files: it.files.map((f) => ({ path: f.path, single: Boolean(f.single) })),
       chapter: {
@@ -172,6 +177,15 @@ async function batchStart() {
     toast('info', 'Subida cancelada', 'Las páginas ya subidas se reutilizarán si vuelves a intentarlo pronto.')
     return
   }
+  const singleWorkTitle = workIds.length === 1 ? (workById(workIds[0])?.title || '') : `${workIds.length} obras`
+  window.capi.system.notifyUpload?.({
+    platformLabel: plat().label,
+    workTitle: singleWorkTitle,
+    ok,
+    failed,
+    scheduled: Boolean(plan.schedule && plan.base),
+    batch: true,
+  })
   showBatchDone(plan, perWork, { ok, failed, pending })
 }
 

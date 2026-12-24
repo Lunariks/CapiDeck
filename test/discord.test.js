@@ -52,8 +52,11 @@ test('Discord: un capítulo en dos plataformas es un solo aviso con sus enlaces'
   assert.match(embed.description, /https:\/\/lectorxd\.com\/manga\/mi-obra\/leer\/19\?g=7/)
   assert.equal(embed.image.url, 'https://img/c.webp')
   assert.equal(embed.thumbnail, undefined)
-  assert.match(embed.description, /Cap\. 19 · ya disponible/)
-  assert.match(embed.description, /-# 📚 Manga · 🟢 En emisión/)
+  assert.match(embed.description, /### Cap\. 19 · ya disponible/)
+  assert.match(embed.description, /-# Manga · En emisión/)
+  // Sin emojis decorativos en encabezado ni cuerpo
+  assert.doesNotMatch(message.content, /[📢🆕📚🟢🔵🟠⚪]/)
+  assert.doesNotMatch(embed.description, /[📢🆕📚🟢🔵🟠⚪]/)
 })
 
 test('Discord: varios capítulos salen juntos y enlazan a la obra', async (t) => {
@@ -111,4 +114,25 @@ test('Discord: NoneOne enlaza al capítulo (/read/<id>) y, con varios, a la obra
   await announce.flush(nn)
   line = sent[1].embeds[0].description.split('\n').find((l) => l.startsWith('**Leer en**'))
   assert.match(line, /https:\/\/www\.noneonescan\.xyz\/series\/katayama-kun-meshiagare\)/)
+})
+
+test('Discord: ManhwaWeb resuelve portada desde lookup, evento o caché sin emojis', async (t) => {
+  const { sent } = fakeDiscord(t)
+  fakeStore()
+
+  // 1) Portada con // en field cover
+  const mwLookupProto = async () => ({ work: { id: 'mw_proto', cover: '//img2mw.xyz/proto.webp', type: 'manhwa', status: 'ongoing' } })
+  announce.record(entry('manhwaweb', 1, { workId: 'mw_proto', workTitle: 'Serie Proto' }))
+  await announce.flush(mwLookupProto)
+  assert.equal(sent[0].embeds[0].image.url, 'https://img2mw.xyz/proto.webp')
+  assert.doesNotMatch(sent[0].content, /[📢🆕📚🟢🔵🟠⚪]/)
+
+  // 2) Portada llega en el evento de subida y queda en caché para futuros envíos sin portada en lookup
+  announce.record(entry('manhwaweb', 2, { workId: 'mw_cached', workTitle: 'Serie Cache', cover: 'https://img2mw.xyz/cache.webp' }))
+  await announce.flush(async () => ({ work: { id: 'mw_cached' } }))
+  assert.equal(sent[1].embeds[0].image.url, 'https://img2mw.xyz/cache.webp')
+
+  announce.record(entry('manhwaweb', 3, { workId: 'mw_cached', workTitle: 'Serie Cache' }))
+  await announce.flush(async () => ({ work: { id: 'mw_cached' } }))
+  assert.equal(sent[2].embeds[0].image.url, 'https://img2mw.xyz/cache.webp')
 })

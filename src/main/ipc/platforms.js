@@ -130,17 +130,16 @@ function register() {
   handle('mangadex:groups', (query) => mangadex.findGroups(String(query || '')))
 
   handle('platform:searchCatalog', withSessions(async (platform, query) => {
-    if (platform === 'mangadex') {
-      return mangadex.searchManga(query)
-    }
-    if (platform === 'manhwaweb') {
-      return manhwaweb.searchCatalog(query)
-    }
-    if (platform === 'noneone') {
-      return noneone.searchCatalog(query)
-    }
-    const res = await lectorxd.searchCatalog(query)
-    return res
+    const target = platforms.isId(platform) ? platform : current()
+    if (target === 'mangadex') return mangadex.searchManga(query)
+    if (target === 'manhwaweb') return manhwaweb.searchCatalog(query)
+    if (target === 'noneone') return noneone.searchCatalog(query)
+    if (target === 'lectorxd') return lectorxd.searchCatalog(query)
+    const list = await platforms.works(target, requireKey)
+    const q = String(query || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    if (!q) return list
+    return list.filter((w) => `${w.title || ''} ${w.alternativeTitle || ''} ${w.slug || ''} ${w.id || ''}`
+      .toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q))
   }))
 
   handle('platform:linkWork', withSessions(async (platform, { mangaId }) => {

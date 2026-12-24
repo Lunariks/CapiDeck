@@ -5,7 +5,7 @@
    La aceleración gráfica se aplica al reiniciar: Electron solo
    deja cambiarla al arrancar.
    ========================================================= */
-const prefs = { gpu: true, gpuActive: true, conversionFormat: 'webp', discordWebhookUrl: '', closeAction: 'ask', trayWanted: true }
+const prefs = { gpu: true, gpuActive: true, conversionFormat: 'webp', discordWebhookUrl: '', closeAction: 'ask', trayWanted: true, desktopNotifications: true }
 
 function renderPrefs() {
   $('#prefGpu').checked = prefs.gpu
@@ -13,6 +13,7 @@ function renderPrefs() {
   $('#prefDiscordWebhook').value = prefs.discordWebhookUrl || ''
   $('#prefCloseAsk').checked = prefs.closeAction === 'ask'
   $('#prefTray').checked = prefs.closeAction === 'ask' ? prefs.trayWanted : prefs.closeAction === 'tray'
+  if ($('#prefDesktopNotifications')) $('#prefDesktopNotifications').checked = prefs.desktopNotifications !== false
   const pending = prefs.gpu !== prefs.gpuActive
   $('#prefGpuState').className = `hint${pending ? ' warn' : ''}`
   $('#prefGpuState').textContent = pending
@@ -29,6 +30,7 @@ async function openPrefs() {
   prefs.conversionFormat = res.data.conversionFormat || 'webp'
   prefs.discordWebhookUrl = res.data.discordWebhookUrl || ''
   prefs.closeAction = res.data.closeAction || 'ask'
+  prefs.desktopNotifications = res.data.desktopNotifications !== false
   fillDiscordStyle(res.data.discordStyle || {})
   $('#prefCreditsDefault').checked = res.data.creditsDefault !== false
   refreshCredits()
@@ -98,6 +100,11 @@ function initSettings() {
   $('#prefsNews').addEventListener('click', () => { closePrefs(); window.capi.settings.openWhatsNew() })
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#prefsModal').hidden) closePrefs() })
   $('#prefConversionFormat').addEventListener('change', (e) => setConversionFormat(e.target.value))
+  $('#prefDesktopNotifications')?.addEventListener('change', async (e) => {
+    prefs.desktopNotifications = e.target.checked
+    const res = await window.capi.settings.setDesktopNotifications(e.target.checked)
+    if (!res.ok) toast('error', 'No se pudo guardar el ajuste', res.error.message)
+  })
   initDiscord()
   initCredits()
 

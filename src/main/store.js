@@ -76,14 +76,38 @@ function getProfileKey(id) {
   return p ? decodeKey(p) : null
 }
 
+const SCAN_LOGO_KEYS = [
+  'fullLogo', 'logoFull', 'scanLogoUrl', 'scanLogo',
+  'logoUrl', 'logo', 'logo_url', 'imageUrl', 'image',
+  'avatarUrl', 'avatar', 'avatar_url', 'iconUrl', 'icon',
+]
+
+function pickScanLogo(scan) {
+  if (!scan || typeof scan !== 'object') return null
+  for (const k of SCAN_LOGO_KEYS) {
+    const raw = scan[k]
+    const v = typeof raw === 'string' ? raw : (raw && typeof raw === 'object' ? raw.url || raw.src || raw.path : '')
+    const clean = String(v || '').trim()
+    if (!clean) continue
+    if (/^https?:\/\//i.test(clean) || clean.startsWith('data:')) return clean
+    if (clean.startsWith('//')) return `https:${clean}`
+    if (scan.url && clean.startsWith('/')) {
+      try { return new URL(clean, scan.url).href } catch { /* ignorar */ }
+    }
+  }
+  return null
+}
+
 /** Agrega o reemplaza (mismo scan) un perfil a partir de la respuesta de GET /me. */
 function upsertProfile(key, me) {
   const existing = getProfile(me.scan.id)
+  const logo = pickScanLogo(me.scan) || existing?.logo || null
   const profile = {
     id: me.scan.id,
     name: me.scan.name,
     slug: me.scan.slug,
     url: me.scan.url,
+    logo,
     prefix: me.key.prefix,
     keyName: me.key.name,
     scopes: me.key.scopes,
@@ -178,7 +202,7 @@ module.exports = {
   init, get, set, isEncryptionAvailable,
   getSecret, setSecret, deleteSecret, forget,
   takeLegacyKey, clearLegacyKey,
-  listProfiles, getProfile, getProfileKey, upsertProfile, updateProfile, removeProfile,
+  listProfiles, getProfile, getProfileKey, pickScanLogo, upsertProfile, updateProfile, removeProfile,
   getActiveId, setActiveId,
   migrateConfig
 }

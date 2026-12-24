@@ -13,7 +13,13 @@ const updater = require('./updater')
 const mainWindow = require('./window')
 const diagnostics = require('./diagnostics')
 const whatsnew = require('./whatsnew')
+const notifications = require('./notifications')
 const { registerIpc, migrateLegacy } = require('./ipc')
+
+// En Windows, las notificaciones nativas requieren el mismo AppUserModelId del instalador.
+if (process.platform === 'win32' && typeof app.setAppUserModelId === 'function') {
+  app.setAppUserModelId(notifications.APP_USER_MODEL_ID)
+}
 
 // Solo en desarrollo (sin empaquetar): las pruebas usan su propia carpeta de configuración
 // para no tocar nunca la del usuario. La app instalada ignora esta variable.

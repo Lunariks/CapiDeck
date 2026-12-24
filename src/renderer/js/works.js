@@ -28,12 +28,159 @@ function workMeta(work) {
 }
 
 const lastWorkKey = () => `lastWorkId:${accountKey()}`
+const lastWorkSnapKey = () => `lastWorkSnap:${accountKey()}`
+
+/* Registro compartido de obras vistas (listWorks + búsquedas remotas + obra elegida),
+ * para que las obras elegidas del catálogo remoto de ManhwaWeb nunca desaparezcan de workById. */
+const knownWorks = new Map()
+
+function mergeWorkMeta(prev, next) {
+  if (!prev) return { ...next }
+  if (!next) return { ...prev }
+  const coverUrl = next.coverUrl || next.cover || prev.coverUrl || prev.cover || null
+  const lastChapter = next.lastChapter ?? prev.lastChapter ?? null
+  const chapters = next.chapters ?? prev.chapters ?? lastChapter ?? null
+  const altTitles = Array.isArray(next.altTitles) && next.altTitles.length
+    ? next.altTitles
+    : (Array.isArray(prev.altTitles) ? prev.altTitles : [])
+  return {
+    ...prev,
+    ...next,
+    title: next.title || prev.title || String(next.id || prev.id),
+    slug: next.slug || prev.slug || String(next.id || prev.id),
+    cover: coverUrl,
+    coverUrl,
+    altTitles,
+    alternativeTitle: next.alternativeTitle || prev.alternativeTitle || null,
+    lastChapter,
+    chapters,
+  }
+}
+
+function rememberKnownWorks(list) {
+  if (!Array.isArray(list)) return
+  for (const w of list) {
+    if (!w || w.id == null) continue
+    const k = String(w.id)
+    knownWorks.set(k, mergeWorkMeta(knownWorks.get(k), w))
+  }
+}
+
+function rememberWork(work) {
+  if (!work || work.id == null) return null
+  const k = String(work.id)
+  const merged = mergeWorkMeta(knownWorks.get(k), work)
+  knownWorks.set(k, merged)
+  const idx = state.works.findIndex((w) => String(w.id) === k)
+  if (idx >= 0) state.works[idx] = mergeWorkMeta(state.works[idx], merged)
+  else state.works.unshift(merged)
+  if (state.selectedWork && String(state.selectedWork.id) === k) {
+    state.selectedWork = state.works.find((w) => String(w.id) === k) || merged
+  }
+  return state.works.find((w) => String(w.id) === k) || merged
+}
+
+function extractWorkIdHint(raw) {
+  const trimmed = String(raw || '').trim()
+  if (!trimmed) return null
+  const urlMatch = /^https?:\/\/(?:www\.)?manhwaweb\.com\/(manhwa|obra|manga|leer)\/([^/?#]+)/i.exec(trimmed)
+  if (urlMatch) {
+    let id = decodeURIComponent(urlMatch[2]).trim()
+    if (urlMatch[1].toLowerCase() === 'leer') id = id.replace(/-\d+(?:[.,]\d+)?$/, '')
+    return id || null
+  }
+  if (!/\s/.test(trimmed) && (/^[a-f0-9]{24}$/i.test(trimmed) || (/^[a-z0-9][a-z0-9._-]{2,}$/i.test(trimmed) && /[-_]|_\d{6,}$/.test(trimmed)))) {
+    return trimmed
+  }
+  return null
+}
+
+function matchesWorkQuery(work, rawQuery) {
+  const raw = String(rawQuery || '').trim()
+  if (!raw) return true
+  const hint = extractWorkIdHint(raw)
+  const idLower = String(work?.id ?? '').toLowerCase()
+  const slugLower = String(work?.slug ?? '').toLowerCase()
+  if (hint) {
+    const h = hint.toLowerCase()
+    if (idLower === h || slugLower === h || idLower.includes(h) || slugLower.includes(h)) return true
+  }
+  const rawLower = raw.toLowerCase()
+  if (idLower.includes(rawLower) || slugLower.includes(rawLower)) return true
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+  const qNorm = norm(hint ? hint.replace(/_\d{8,}$/, '') : raw)
+  if (!qNorm) return true
+  const hay = norm([
+    work?.title,
+    work?.alternativeTitle,
+    ...(Array.isArray(work?.altTitles) ? work.altTitles : []),
+    work?.slug,
+    work?.id,
+  ].filter(Boolean).join(' '))
+  if (hay.includes(qNorm)) return true
+  const tokens = qNorm.split(' ').filter(Boolean)
+  return tokens.length > 0 && tokens.every((tok) => hay.includes(tok))
+}
+
+function readWorkSnapshot(expectedId) {
+  if (!expectedId) return null
+  try {
+    const raw = localStorage.getItem(lastWorkSnapKey())
+    if (!raw) return null
+    const snap = JSON.parse(raw)
+    if (snap && snap.id != null && String(snap.id) === String(expectedId)) return snap
+  } catch { /* sin snapshot válido */ }
+  return null
+}
+
+function saveWorkSnapshot(work) {
+  if (!work || work.id == null) return
+  try {
+    localStorage.setItem(lastWorkSnapKey(), JSON.stringify({
+      id: work.id,
+      slug: work.slug || work.id,
+      title: work.title,
+      altTitles: Array.isArray(work.altTitles) ? work.altTitles : [],
+      alternativeTitle: work.alternativeTitle || null,
+      cover: work.cover || work.coverUrl || null,
+      coverUrl: work.coverUrl || work.cover || null,
+      url: work.url || null,
+      lastChapter: work.lastChapter ?? null,
+      chapters: work.chapters ?? null,
+      type: work.type || null,
+      status: work.status || null,
+      adult: Boolean(work.adult),
+    }))
+  } catch { /* sin espacio en localStorage */ }
+}
+
+function preserveReferencedWorks(list) {
+  const out = Array.isArray(list) ? list.slice() : []
+  const present = new Set(out.map((w) => String(w.id)))
+  const keepIds = new Set()
+  if (state.selectedWork?.id != null) keepIds.add(String(state.selectedWork.id))
+  if (typeof batch !== 'undefined' && Array.isArray(batch.items)) {
+    for (const it of batch.items) {
+      if (it.status !== 'done' && it.workId != null) keepIds.add(String(it.workId))
+    }
+  }
+  if (typeof im !== 'undefined' && im?.workId != null) keepIds.add(String(im.workId))
+  for (const id of keepIds) {
+    if (present.has(id)) continue
+    const ref = (state.selectedWork && String(state.selectedWork.id) === id ? state.selectedWork : null) || knownWorks.get(id)
+    if (ref) {
+      out.unshift(ref)
+      present.add(id)
+    }
+  }
+  return out
+}
 
 async function loadWorks() {
   if (!state.hasKey) return
   const gen = state.scanGen
   state.worksLoading = true
-  $('#reloadWorks').classList.add('spin')
+  $('#reloadWorks')?.classList.add('spin')
   renderWorkTrigger()
   const [meRes, worksRes] = await Promise.all([
     isCapibara() ? window.capi.api.me() : Promise.resolve({ ok: false }),
@@ -41,7 +188,7 @@ async function loadWorks() {
   ])
   if (gen !== state.scanGen) return // se cambió de scan o de plataforma mientras cargaba
   state.worksLoading = false
-  $('#reloadWorks').classList.remove('spin')
+  $('#reloadWorks')?.classList.remove('spin')
 
   if (meRes.ok) { state.me = meRes.data; renderScanChip() }
   if (!worksRes.ok) {
@@ -49,21 +196,49 @@ async function loadWorks() {
     handleApiError(worksRes.error, 'No se pudieron cargar las obras')
     return
   }
-  state.works = worksRes.data.sort((a, b) =>
+  rememberKnownWorks(worksRes.data)
+  const sorted = worksRes.data.slice().sort((a, b) =>
     (b.lastChapterAt || b.createdAt || '').localeCompare(a.lastChapterAt || a.createdAt || ''))
+  state.works = preserveReferencedWorks(sorted)
 
   // La 1.0 guardaba una sola «última obra»; se usa como respaldo la primera vez.
   const remembered = localStorage.getItem(lastWorkKey()) || (isCapibara() ? localStorage.getItem('lastWorkId') : null)
-  const keep = state.selectedWork && state.works.find((w) => w.id === state.selectedWork.id)
-  const pick = keep || state.works.find((w) => String(w.id) === remembered) || null
-  if (pick && !isImportWindow) selectWork(pick, { refreshChapters: !keep })
-  else renderWorkTrigger()
+  const keep = state.selectedWork && state.works.find((w) => String(w.id) === String(state.selectedWork.id))
+  let pick = keep || state.works.find((w) => String(w.id) === String(remembered)) || null
+  let restoredFromSnap = false
+  if (!pick && remembered && searchesRemote()) {
+    const snap = readWorkSnapshot(remembered)
+    if (snap) {
+      pick = rememberWork(snap)
+      restoredFromSnap = true
+    }
+  }
+  if (pick && !isImportWindow) {
+    selectWork(pick, { refreshChapters: !keep })
+    if (restoredFromSnap) {
+      window.capi.platform.searchCatalog('manhwaweb', remembered).then((res) => {
+        if (gen !== state.scanGen || !res.ok || !Array.isArray(res.data)) return
+        rememberKnownWorks(res.data)
+        const fresh = res.data.find((w) => String(w.id) === String(remembered))
+        if (fresh) {
+          rememberWork(fresh)
+          saveWorkSnapshot(workById(remembered) || fresh)
+          renderWorkTrigger()
+          renderWorkList()
+          renderWorkInfo()
+        }
+      }).catch(() => {})
+    }
+  } else {
+    renderWorkTrigger()
+  }
   renderWorkList()
   emit('worksLoaded')
 }
 
 function renderWorkTrigger() {
   const v = $('#workValue')
+  if (!v) return
   v.innerHTML = ''
   const w = state.selectedWork
   if (w) {
@@ -86,42 +261,69 @@ let remoteBusy = false
 
 function searchesRemote() { return state.platform === 'manhwaweb' }
 
+async function runRemoteSearch(q, seq) {
+  const res = await window.capi.platform.searchCatalog('manhwaweb', q)
+  if (seq !== remoteSeq) return []
+  remoteBusy = false
+  if (!res.ok) {
+    if (/session_expired$/.test(res.error?.code || '')) handleApiError(res.error, 'No se pudo buscar en ManhwaWeb')
+    remoteWorks = []
+    renderWorkList()
+    return []
+  }
+  remoteWorks = Array.isArray(res.data) ? res.data : []
+  rememberKnownWorks(remoteWorks)
+  activeIndex = 0
+  renderWorkList()
+  return remoteWorks
+}
+
 function scheduleRemoteSearch() {
   clearTimeout(remoteTimer)
   const q = $('#workSearch').value.trim()
   const seq = ++remoteSeq
   if (!searchesRemote() || q.length < 2) { remoteWorks = []; remoteBusy = false; return }
   remoteBusy = true
-  remoteTimer = setTimeout(async () => {
-    const res = await window.capi.platform.searchCatalog('manhwaweb', q)
-    if (seq !== remoteSeq) return
-    remoteBusy = false
-    remoteWorks = res.ok && Array.isArray(res.data) ? res.data : []
-    activeIndex = 0
-    renderWorkList()
-  }, 300)
+  remoteTimer = setTimeout(() => { runRemoteSearch(q, seq) }, 300)
 }
 
 function filteredWorks() {
-  const q = $('#workSearch').value.trim().toLowerCase()
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-  const base = searchesRemote() && q && remoteWorks.length
-    ? [...state.works, ...remoteWorks.filter((r) => !state.works.some((w) => w.id === r.id))]
-    : state.works
-  return base.filter((w) => {
+  const raw = $('#workSearch').value.trim()
+  const hint = extractWorkIdHint(raw)
+  const merged = []
+  const seen = new Set()
+  const sources = searchesRemote() && raw && remoteWorks.length
+    ? [state.selectedWork, ...remoteWorks, ...state.works]
+    : [state.selectedWork, ...state.works]
+  for (const w of sources) {
+    if (!w || w.id == null) continue
+    const k = String(w.id)
+    if (seen.has(k)) continue
+    seen.add(k)
+    merged.push(w)
+  }
+  const remoteIds = new Set(remoteWorks.map((r) => String(r.id)))
+  const list = merged.filter((w) => {
     // lo que devolvió el servidor ya coincide con la búsqueda aunque el título use otro idioma
-    if (remoteWorks.includes(w)) return !state.langFilter || !w.language || w.language === state.langFilter
+    if (remoteIds.has(String(w.id))) return !state.langFilter || !w.language || w.language === state.langFilter
     if (state.langFilter && w.language && w.language !== state.langFilter) return false
-    if (!q) return true
-    const hay = `${w.title} ${w.alternativeTitle || ''} ${w.slug}`.toLowerCase()
-      .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    return hay.includes(q)
+    return matchesWorkQuery(w, raw)
   })
+  if (hint) {
+    const h = hint.toLowerCase()
+    const idx = list.findIndex((w) => String(w.id).toLowerCase() === h || String(w.slug || '').toLowerCase() === h)
+    if (idx > 0) {
+      const [exact] = list.splice(idx, 1)
+      list.unshift(exact)
+    }
+  }
+  return list
 }
 
 let activeIndex = 0
 function renderWorkList() {
   const list = $('#workList')
+  if (!list) return
   list.innerHTML = ''
   const works = filteredWorks()
   activeIndex = Math.min(activeIndex, Math.max(0, works.length - 1))
@@ -132,7 +334,7 @@ function renderWorkList() {
   works.forEach((w, i) => {
     list.append(el('li', {
       role: 'option',
-      'aria-selected': String(state.selectedWork?.id === w.id),
+      'aria-selected': String(state.selectedWork != null && String(state.selectedWork.id) === String(w.id)),
       class: i === activeIndex ? 'active' : '',
       dataset: { id: w.id },
       onmousemove: () => setActive(i),
@@ -151,18 +353,21 @@ function setActive(i) {
 }
 
 function openCombo() {
-  if (!state.works.length && !state.worksLoading) {
-    if (!state.hasKey) openKeyModal()
+  if (!state.hasKey) {
+    openKeyModal()
     return
   }
+  if (!state.works.length && !state.worksLoading) loadWorks()
   $('#workPop').hidden = false
   $('#workTrigger').setAttribute('aria-expanded', 'true')
-  $('#workSearch').value = ''
+  const search = $('#workSearch')
+  search.placeholder = searchesRemote() ? 'Buscar obra, slug o ID…' : 'Buscar obra…'
+  search.value = ''
   remoteWorks = []; remoteBusy = false; remoteSeq++
-  const idx = filteredWorks().findIndex((w) => w.id === state.selectedWork?.id)
+  const idx = filteredWorks().findIndex((w) => state.selectedWork != null && String(w.id) === String(state.selectedWork.id))
   activeIndex = Math.max(0, idx)
   renderWorkList()
-  $('#workSearch').focus()
+  search.focus()
   $$('#workList li')[activeIndex]?.scrollIntoView({ block: 'nearest' })
 }
 
@@ -172,14 +377,35 @@ function closeCombo() {
 }
 
 function initCombo() {
+  on('scanChanged', () => {
+    knownWorks.clear()
+    remoteWorks = []
+    remoteBusy = false
+    remoteSeq++
+    clearTimeout(remoteTimer)
+  })
   $('#workTrigger').addEventListener('click', () => ($('#workPop').hidden ? openCombo() : closeCombo()))
   $('#reloadWorks').addEventListener('click', () => loadWorks())
   $('#workSearch').addEventListener('input', () => { activeIndex = 0; scheduleRemoteSearch(); renderWorkList() })
-  $('#workSearch').addEventListener('keydown', (e) => {
+  $('#workSearch').addEventListener('keydown', async (e) => {
     const works = filteredWorks()
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.min(works.length - 1, activeIndex + 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(0, activeIndex - 1)) }
-    else if (e.key === 'Enter') { e.preventDefault(); if (works[activeIndex]) { selectWork(works[activeIndex]); closeCombo() } }
+    else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (works[activeIndex]) { selectWork(works[activeIndex]); closeCombo(); return }
+      const q = $('#workSearch').value.trim()
+      if (searchesRemote() && q.length >= 2) {
+        clearTimeout(remoteTimer)
+        remoteBusy = true
+        const seq = ++remoteSeq
+        renderWorkList()
+        await runRemoteSearch(q, seq)
+        const next = filteredWorks()
+        if (next.length) { selectWork(next[0]); closeCombo() }
+      }
+      return
+    }
     else if (e.key === 'Escape') { closeCombo(); $('#workTrigger').focus() }
     else return
     $$('#workList li')[activeIndex]?.scrollIntoView({ block: 'nearest' })
@@ -197,20 +423,25 @@ function initCombo() {
 }
 
 function selectWork(work, { refreshChapters = true } = {}) {
-  const changed = state.selectedWork?.id !== work?.id
-  state.selectedWork = work
-  if (work) localStorage.setItem(lastWorkKey(), String(work.id))
-  $('#workTrigger').classList.remove('invalid')
+  const normalized = work ? rememberWork(work) : null
+  const changed = String(state.selectedWork?.id ?? '') !== String(normalized?.id ?? '')
+  state.selectedWork = normalized
+  if (normalized) {
+    localStorage.setItem(lastWorkKey(), String(normalized.id))
+    saveWorkSnapshot(normalized)
+  }
+  $('#workTrigger')?.classList.remove('invalid')
   renderWorkTrigger()
   if (changed) {
     state.autoNumber = true
     state.autoVolume = true
     state.chapters = []
   }
-  if (work && (changed || refreshChapters)) loadChapters()
+  if (normalized && (changed || refreshChapters)) loadChapters()
   renderWorkInfo()
   validate()
-  if (changed) emit('workSelected', work)
+  const hasOrphans = typeof pendingItems === 'function' && pendingItems().some((i) => i.workId == null || !workById(i.workId))
+  if (changed || hasOrphans) emit('workSelected', normalized)
 }
 
 /*
@@ -337,4 +568,9 @@ function renderWorkInfo() {
   if (isJointWork(w) && !isImportWindow) box.append(jointBar(w))
 }
 
-const workById = (id) => (id == null ? null : state.works.find((w) => w.id === id) || null)
+const workById = (id) => {
+  if (id == null) return null
+  const k = String(id)
+  if (state.selectedWork && String(state.selectedWork.id) === k) return state.selectedWork
+  return state.works.find((w) => String(w.id) === k) || knownWorks.get(k) || null
+}

@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/platforms.css" />
   <link rel="stylesheet" href="css/platform-mangation.css" />
   <link rel="stylesheet" href="css/platform-lectorxd.css" />
+  <link rel="stylesheet" href="css/credits.css" />
 </head>
 <body>
   <!-- ===== Barra superior ===== -->
@@ -990,15 +991,43 @@
         </div>
         <label class="switch"><input type="checkbox" id="prefCloseAsk" /><span></span></label>
       </div>
+      <div class="option">
+        <div class="option-text">
+          <span class="option-title">Notificaciones de escritorio en segundo plano</span>
+          <span class="option-desc">Avisa con una notificación de Windows cuando termina una subida o se envía un aviso programado de Discord mientras CapiDeck está en segundo plano.</span>
+        </div>
+        <label class="switch"><input type="checkbox" id="prefDesktopNotifications" checked /><span></span></label>
+      </div>
       <div class="divider"></div>
       <div class="credits-prefs" id="creditsPrefs">
-        <span class="option-title">Hojas de créditos</span>
-        <p class="hint">Hojas, notas o mensajes que quieres en todos tus capítulos. Se suben al final de cada capítulo sin tener que meterlas tú. Máximo 3; se usan en el orden de la lista.</p>
-        <div class="credits-list" id="creditsList"></div>
-        <div class="credits-actions">
-          <button type="button" class="btn secondary small" id="creditsAdd">Agregar hojas…</button>
-          <span class="hint" id="creditsCount"></span>
+        <span class="option-title">Créditos de inicio y finales</span>
+        <p class="hint">Configura aquí el orden, la posición y las hojas creadas o añadidas. En la pantalla de subida solo se encienden o apagan.</p>
+        <span class="hint credits-scope-hint" id="creditsScopeHint"></span>
+
+        <div class="credits-group" id="creditsStartGroup">
+          <div class="credits-group-head">
+            <span class="credits-group-title">Créditos de inicio</span>
+            <span class="credits-group-sub" id="creditsStartCount">0 de 3</span>
+          </div>
+          <div class="credits-list" id="creditsStartList"></div>
+          <div class="credits-actions">
+            <button type="button" class="btn secondary small" id="creditsStartAdd">Agregar imágenes…</button>
+            <button type="button" class="btn primary small" id="creditsStartCreate">Crear hoja</button>
+          </div>
         </div>
+
+        <div class="credits-group" id="creditsEndGroup">
+          <div class="credits-group-head">
+            <span class="credits-group-title">Créditos finales</span>
+            <span class="credits-group-sub" id="creditsEndCount">0 de 3</span>
+          </div>
+          <div class="credits-list" id="creditsEndList"></div>
+          <div class="credits-actions">
+            <button type="button" class="btn secondary small" id="creditsEndAdd">Agregar imágenes…</button>
+            <button type="button" class="btn primary small" id="creditsEndCreate">Crear hoja</button>
+          </div>
+        </div>
+
         <div class="option">
           <div class="option-text">
             <span class="option-title">Añadirlas por defecto</span>
@@ -1249,6 +1278,378 @@
     </div>
   </div>
 
+  <!-- ===== Modal: editor de hojas de créditos ===== -->
+  <div class="modal" id="creditEditorModal" hidden>
+    <div class="modal-card credit-editor-card" role="dialog" aria-modal="true" aria-labelledby="ceTitle">
+      <div class="modal-head">
+        <div class="modal-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h6M7 16h8"/></svg></div>
+        <div>
+          <h3 id="ceTitle">Crear hoja de <span class="hl">créditos</span></h3>
+          <p class="muted">Composición editorial en vivo para esta obra o todo el scan.</p>
+        </div>
+        <span class="spacer"></span>
+        <button type="button" class="icon-btn small ghost" id="ceClose" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+
+      <div class="ce-mode-tabs" role="tablist" aria-label="Tipo de hoja de créditos">
+        <button type="button" role="tab" class="chip active" id="ceModeStart" data-slot="start">Créditos de inicio</button>
+        <button type="button" role="tab" class="chip" id="ceModeEnd" data-slot="end">Créditos finales</button>
+      </div>
+
+      <div class="ce-layout">
+        <div class="ce-controls">
+          <div class="ce-grid-3">
+            <label class="field">
+              <span class="label">Guardar para</span>
+              <select id="ceScope">
+                <option value="work">Esta obra</option>
+                <option value="scan">Todo el scan</option>
+              </select>
+            </label>
+            <label class="field ce-format-field">
+              <span class="label">Formato</span>
+              <select id="ceFormat">
+                <option value="webp">WebP (recomendado)</option>
+                <option value="png">PNG (sin pérdida)</option>
+                <option value="psd">PSD (capas rasterizadas)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="label">Nombre de hoja</span>
+              <input type="text" id="ceName" maxlength="60" placeholder="Ej. Créditos inicio" autocomplete="off" spellcheck="false" />
+            </label>
+          </div>
+          <div class="ce-psd-row" id="cePsdRow" hidden>
+            <p class="hint ce-psd-hint" id="cePsdHint">El PSD exporta una capa por elemento a 300 PPI. Los textos de color sólido salen como texto editable (TySh) con su píxel de respaldo; contornos, rellenos no sólidos o texto rotado quedan rasterizados. Guardar hoja almacena WebP para subir capítulos.</p>
+            <label class="ce-check"><input type="checkbox" id="cePsdEditableText" checked /><span>Texto editable en PSD (TySh)</span></label>
+          </div>
+
+          <div class="ce-subcard ce-preset-bar">
+            <div class="ce-subcard-head">
+              <span class="ce-subcard-title">Presets reutilizables</span>
+              <span class="hint">Se guardan para esta obra o todo el scan</span>
+            </div>
+            <div class="ce-preset-row">
+              <select id="cePresetSelect" aria-label="Elegir preset guardado">
+                <option value="">Presets guardados…</option>
+              </select>
+              <button type="button" class="btn secondary small" id="cePresetApply" disabled>Aplicar</button>
+              <button type="button" class="btn ghost small" id="cePresetDelete" disabled>Borrar</button>
+            </div>
+            <div class="ce-inline-input">
+              <input type="text" id="cePresetName" maxlength="50" placeholder="Nombre del preset…" autocomplete="off" spellcheck="false" />
+              <button type="button" class="btn ghost small" id="cePresetSave">Guardar preset</button>
+            </div>
+          </div>
+
+          <!-- ===== Controles: Créditos de inicio ===== -->
+          <div class="ce-section" id="ceStartFields">
+            <div class="ce-grid-3">
+              <label class="field">
+                <span class="label">Estilo editorial</span>
+                <select id="ceStartPreset">
+                  <option value="editorial-clean">Arte integrado + placas</option>
+                  <option value="cover-ribbon">Corte manga + cinta</option>
+                  <option value="minimal-dark">Atmosférico oscuro</option>
+                  <option value="poster-links">Póster oscuro + enlaces</option>
+                  <option value="geo-panels">Paneles geométricos + banderín</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="label">Fondo</span>
+                <select id="ceStartBgMode">
+                  <option value="integrated">Arte integrado</option>
+                  <option value="blurred">Portada difuminada</option>
+                  <option value="clean">Fondo limpio</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="label">Placas de staff</span>
+                <select id="ceStartStaffStyle">
+                  <option value="ribbon">Cinta / muesca</option>
+                  <option value="line">Línea limpia</option>
+                  <option value="pill">Pastilla con icono</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="ce-grid-3">
+              <label class="field">
+                <span class="label">Orientación</span>
+                <select id="ceStartOrientation">
+                  <option value="vertical">Vertical (1600×2240)</option>
+                  <option value="horizontal">Horizontal (2560×1440)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="label">Encuadre de portada</span>
+                <select id="ceCoverFrame">
+                  <option value="full">Vertical 5:7</option>
+                  <option value="medium">Encuadre medio</option>
+                  <option value="compact">Compacto</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="label">Textura de papel</span>
+                <select id="ceStartTexture">
+                  <option value="grain">Grano sutil</option>
+                  <option value="halftone">Trama semitono</option>
+                  <option value="none">Sin textura</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="field">
+              <span class="label">Nombre del scan</span>
+              <div class="ce-inline-input">
+                <input type="text" id="ceStartScanName" maxlength="60" placeholder="Nombre del scan" autocomplete="off" spellcheck="false" />
+                <button type="button" class="btn ghost small" id="ceStartScanReset" title="Restablecer al nombre del scan activo">Restablecer texto del scan</button>
+              </div>
+            </label>
+
+            <div class="grid-2">
+              <label class="field">
+                <span class="label">Título principal</span>
+                <input type="text" id="ceHeading" maxlength="90" placeholder="Título de la obra" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span class="label">Título alternativo <small>(opcional)</small></span>
+                <input type="text" id="ceAltHeading" maxlength="110" placeholder="Romaji / inglés / secundario" autocomplete="off" />
+              </label>
+            </div>
+
+            <div class="ce-section" id="ceStartExtraFields" hidden>
+              <div class="grid-2">
+                <label class="field">
+                  <span class="label">Autor <small>(opcional)</small></span>
+                  <input type="text" id="ceStartAuthor" maxlength="80" placeholder="Autor (opcional)" autocomplete="off" />
+                </label>
+                <label class="field">
+                  <span class="label">Nota corta <small>(opcional)</small></span>
+                  <input type="text" id="ceStartNote" maxlength="80" placeholder="Léenos sólo en …" autocomplete="off" />
+                </label>
+              </div>
+              <label class="ce-check"><input type="checkbox" id="ceStartShowLinks" checked /><span>Mostrar enlaces del scan</span></label>
+            </div>
+
+            <div class="ce-inline-row">
+              <label class="ce-check"><input type="checkbox" id="ceShowChapter" checked /><span>Mostrar capítulo</span></label>
+              <label class="ce-check"><input type="checkbox" id="ceAutoChapter" checked /><span>Autocompletar al subir</span></label>
+            </div>
+
+            <div class="ce-grid-3">
+              <label class="field">
+                <span class="label">Cap. (vista previa)</span>
+                <input type="text" id="ceChapterPreview" maxlength="20" placeholder="Ej. 12" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span class="label">Detalle de acento</span>
+                <div class="ce-color-field">
+                  <input type="color" class="ce-color-input" id="ceAccent" value="#b45309" />
+                  <span class="label">Línea / número</span>
+                </div>
+              </label>
+              <label class="field">
+                <span class="label">Posición</span>
+                <select id="cePosition">
+                  <option value="first">Primera página</option>
+                  <option value="after">Después de pág.…</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="field" id="ceAfterPageWrap" hidden>
+              <span class="label">Insertar después de la página</span>
+              <input type="number" id="ceAfterPage" min="1" step="1" value="1" />
+            </label>
+          </div>
+
+          <!-- ===== Controles: Créditos finales ===== -->
+          <div class="ce-section" id="ceEndFields" hidden>
+            <div class="ce-grid-3">
+              <label class="field">
+                <span class="label">Diseño de página</span>
+                <select id="ceEndPreset">
+                  <option value="editorial-art">Editorial con ilustración</option>
+                  <option value="community-banner">Banner limpio de comunidad</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="label">Proporción / ajuste</span>
+                <select id="ceEndRatio">
+                  <option value="auto">Auto-compacto sin huecos</option>
+                  <option value="wide">Banner panorámico (16:9)</option>
+                  <option value="vertical">Vertical compacto</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="label">Textura</span>
+                <select id="ceEndTexture">
+                  <option value="grain">Grano sutil</option>
+                  <option value="halftone">Trama semitono</option>
+                  <option value="none">Sin textura</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="ce-subcard">
+              <div class="ce-subcard-head">
+                <span class="ce-subcard-title">Paleta y colores</span>
+                <div class="ce-palettes" role="group" aria-label="Paletas rápidas">
+                  <button type="button" class="ce-palette-btn" data-palette="warm"><span class="ce-swatch ce-swatch-warm"></span>Papel cálido</button>
+                  <button type="button" class="ce-palette-btn" data-palette="ink"><span class="ce-swatch ce-swatch-ink"></span>Editorial</button>
+                  <button type="button" class="ce-palette-btn" data-palette="dark"><span class="ce-swatch ce-swatch-dark"></span>Carbón</button>
+                  <button type="button" class="ce-palette-btn" data-palette="sage"><span class="ce-swatch ce-swatch-sage"></span>Salvia</button>
+                </div>
+              </div>
+              <div class="ce-color-row">
+                <label class="ce-color-field">
+                  <input type="color" class="ce-color-input" id="ceEndBg" value="#f5f1ea" />
+                  <span class="label">Fondo</span>
+                </label>
+                <label class="ce-color-field">
+                  <input type="color" class="ce-color-input" id="ceEndText" value="#1c1917" />
+                  <span class="label">Texto</span>
+                </label>
+                <label class="ce-color-field">
+                  <input type="color" class="ce-color-input" id="ceEndAccent" value="#b45309" />
+                  <span class="label">Acento</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <label class="field">
+                <span class="label">Nombre del scan</span>
+                <input type="text" id="ceScanName" maxlength="60" placeholder="Tu scan" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span class="label">Llamada / encabezado</span>
+                <input type="text" id="ceEndTagline" maxlength="110" placeholder="Gracias por leer con nosotros" autocomplete="off" />
+              </label>
+            </div>
+
+            <div class="ce-subcard">
+              <div class="ce-subcard-head">
+                <span class="ce-subcard-title">Ilustración / arte (opcional)</span>
+                <span class="ce-asset-name" id="ceArtName">Sin ilustración</span>
+              </div>
+              <div class="ce-asset-row">
+                <button type="button" class="btn secondary small" id="ceArtPick">Subir ilustración</button>
+                <button type="button" class="btn ghost small" id="ceArtClear">Quitar</button>
+                <select id="ceArtSide" class="credit-pos-select" aria-label="Posición de la ilustración">
+                  <option value="right">A la derecha</option>
+                  <option value="left">A la izquierda</option>
+                  <option value="center">Centro / fondo</option>
+                </select>
+              </div>
+              <div class="ce-range-grid" id="ceArtRangeGrid">
+                <label class="ce-range-field">
+                  <span class="ce-range-head"><span>Escala de arte</span><span class="ce-range-val" id="ceArtScaleVal">100%</span></span>
+                  <input type="range" id="ceArtScale" min="70" max="140" step="2" value="100" />
+                </label>
+                <label class="ce-range-field">
+                  <span class="ce-range-head"><span>Opacidad</span><span class="ce-range-val" id="ceArtOpacityVal">92%</span></span>
+                  <input type="range" id="ceArtOpacity" min="20" max="100" step="2" value="92" />
+                </label>
+                <label class="ce-range-field" id="ceArtVeilWrap" hidden>
+                  <span class="ce-range-head"><span>Velo / oscurecido</span><span class="ce-range-val" id="ceArtVeilVal">45%</span></span>
+                  <input type="range" id="ceArtVeil" min="0" max="85" step="5" value="45" />
+                </label>
+              </div>
+            </div>
+
+            <div class="ce-grid-3">
+              <label class="field">
+                <span class="label">Alineación</span>
+                <select id="ceEndAlign">
+                  <option value="left">Izquierda</option>
+                  <option value="center">Centrada</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="label">Espaciado</span>
+                <select id="ceEndSpacing">
+                  <option value="compact">Compacto</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="airy">Amplio</option>
+                </select>
+              </label>
+              <label class="ce-range-field">
+                <span class="ce-range-head"><span>Escala bloque</span><span class="ce-range-val" id="ceEndScaleVal">100%</span></span>
+                <input type="range" id="ceEndScale" min="85" max="115" step="1" value="100" />
+              </label>
+            </div>
+
+            <label class="field">
+              <span class="label">Pie discreto</span>
+              <input type="text" id="ceEndFooter" maxlength="120" placeholder="Traducción sin fines de lucro · Apoya la obra oficial" autocomplete="off" />
+            </label>
+
+            <div class="ce-fixed-note">Posición fija: <strong>Última página</strong>.</div>
+          </div>
+
+          <div class="ce-subcard" id="ceLinksCard">
+            <div class="ce-subcard-head">
+              <span class="ce-subcard-title">Tarjetas de enlace y apoyo</span>
+              <button type="button" class="btn ghost small" id="ceAddLinkRow">+ Añadir enlace</button>
+            </div>
+            <div class="ce-link-list" id="ceLinkRows"></div>
+          </div>
+
+          <div class="field">
+            <span class="label">Marca del scan</span>
+            <div class="ce-inline-row">
+              <label class="ce-check"><input type="checkbox" id="ceShowScanLogo" checked /><span>Mostrar logo del scan</span></label>
+              <label class="ce-check"><input type="checkbox" id="ceShowScanName" checked /><span>Mostrar nombre del scan</span></label>
+            </div>
+            <div class="ce-asset-row">
+              <button type="button" class="btn secondary small" id="ceLogoPick">Subir otro logo</button>
+              <button type="button" class="btn ghost small" id="ceLogoReset">Usar el del scan</button>
+              <span class="ce-asset-name" id="ceLogoName">Logo del scan activo</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">Portada de la obra</span>
+            <div class="ce-asset-row">
+              <label class="ce-check"><input type="checkbox" id="ceShowCover" checked /><span>Incluir portada</span></label>
+              <button type="button" class="btn secondary small" id="ceCoverPick">Subir portada</button>
+              <button type="button" class="btn ghost small" id="ceCoverReset">Usar la de la obra</button>
+            </div>
+          </div>
+
+          <div class="field" id="ceStaffWrap">
+            <span class="label">Staff</span>
+            <div class="ce-staff-grid">
+              <label class="field"><span class="label">Traductor</span><input type="text" id="ceStaffTl" maxlength="50" placeholder="Opcional" autocomplete="off" /></label>
+              <label class="field"><span class="label">Cleaner</span><input type="text" id="ceStaffCl" maxlength="50" placeholder="Opcional" autocomplete="off" /></label>
+              <label class="field"><span class="label">Redraw</span><input type="text" id="ceStaffRd" maxlength="50" placeholder="Opcional" autocomplete="off" /></label>
+              <label class="field"><span class="label">Typer</span><input type="text" id="ceStaffTy" maxlength="50" placeholder="Opcional" autocomplete="off" /></label>
+            </div>
+          </div>
+          <span class="hint error" id="ceError"></span>
+        </div>
+
+        <div class="ce-preview-col">
+          <canvas id="ceCanvas" class="ce-canvas" width="800" height="1200" aria-label="Vista previa de la hoja de créditos"></canvas>
+          <div class="ce-preview-foot">
+            <span class="hint">Arrastra el bloque en el lienzo para ajustar posición.</span>
+            <button type="button" class="btn ghost small" id="ceCenterBtn">Centrar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <span class="hint" id="ceSizeHint">1600 × 2240 px</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="ceCancel">Cancelar</button>
+        <button type="button" class="btn secondary" id="ceDownload">Descargar</button>
+        <button type="button" class="btn primary" id="ceSave">Guardar hoja</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== Modal: páginas de un capítulo (varios) ===== -->
   <div class="modal" id="pagesModal" hidden>
     <div class="modal-card wide">
@@ -1332,6 +1733,7 @@
   <script src="js/update.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/discord.js"></script>
+  <script src="js/credit-editor.js"></script>
   <script src="js/credits.js"></script>
   <script src="js/diagnostics.js"></script>
   <script src="js/views.js"></script>

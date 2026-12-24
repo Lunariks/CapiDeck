@@ -29,7 +29,18 @@ function registerUpload() {
     const main = { platform: platforms.isId(payload.platform) ? payload.platform : 'capibara', workId: payload.workId }
     const also = (Array.isArray(payload.also) ? payload.also : []).filter((t) => platforms.isId(t?.platform) && t.platform !== main.platform && t.workId != null)
     return tasks.upload.run((signal) => platforms.upload(
-      { chapter: payload.chapter, files: payload.files, targets: [main, ...also], workTitle: String(payload.workTitle || ''), announce: Boolean(payload.announce), note: String(payload.note || ''), credits: Boolean(payload.credits), creditsUi: payload.creditsUi },
+      {
+        chapter: payload.chapter,
+        files: payload.files,
+        targets: [main, ...also],
+        workTitle: String(payload.workTitle || ''),
+        workCover: String(payload.workCover || ''),
+        announce: Boolean(payload.announce),
+        note: String(payload.note || ''),
+        credits: Boolean(payload.credits),
+        creditSheets: Array.isArray(payload.creditSheets) ? payload.creditSheets : null,
+        creditsUi: payload.creditsUi,
+      },
       { key: requireKey, signal, onProgress: (p) => mainWindow.send('upload:progress', p) }))
   })
   // Al terminar una tanda se envían (o programan) los avisos de Discord.
@@ -37,8 +48,16 @@ function registerUpload() {
     // La obra de MangaDex puede no estar entre las seguidas: se pide por su id.
     if (platform === 'mangadex') return { work: await mangadex.mangaCard(workId) }
     let work = (await platforms.works(platform, requireKey)).find((w) => String(w.id) === String(workId))
-    // ManhwaWeb solo lista una parte de las obras: si no está, se busca por su título.
-    if (!work && platform === 'manhwaweb' && title) work = (await manhwaweb.searchCatalog(title)).find((w) => String(w.id) === String(workId))
+    // ManhwaWeb solo lista una parte de las obras: si falta la obra o su portada, se busca por ID y luego por título.
+    if (platform === 'manhwaweb' && (!work || !(work.coverUrl || work.cover))) {
+      for (const q of [String(workId || ''), String(title || '')].filter(Boolean)) {
+        const found = (await manhwaweb.searchCatalog(q).catch(() => [])).find((w) => String(w.id) === String(workId))
+        if (found) {
+          work = work ? { ...found, ...work, cover: work.cover || found.cover, coverUrl: work.coverUrl || found.coverUrl } : found
+          if (work.coverUrl || work.cover) break
+        }
+      }
+    }
     if (platform === 'capibara') return { work, scan: store.getProfile(store.get('activeScanId'))?.slug }
     if (platform === 'noneone') return { work, baseUrl: platforms.sessions().noneone?.user?.baseUrl }
     const user = platform === 'lectorxd' ? platforms.sessions().lectorxd?.user : null

@@ -70,9 +70,12 @@ function workLatest(workId) {
  * numeración de los capítulos o en la de los extras.
  */
 function makeNumberAllocator(workId, exclude = null, extra = false, { includeAuto = false } = {}) {
+  const excluded = exclude instanceof Set ? exclude : (exclude ? new Set([exclude]) : new Set())
   const taken = new Set([
     ...workChapters(workId, extra).map(shownNumber),
-    ...batch.items.filter((i) => i.workId === workId && i !== exclude && Boolean(i.extra) === extra && (includeAuto || !i.numberAuto)).map((i) => i.number),
+    ...batch.items
+      .filter((i) => i.status !== 'done' && i.workId != null && workId != null && String(i.workId) === String(workId) && !excluded.has(i) && Boolean(i.extra) === extra && (includeAuto || !i.numberAuto))
+      .map((i) => i.number),
   ].filter((n) => n != null && !Number.isNaN(n)))
   let n = Math.floor(Math.max(0, ...taken)) + 1
   return () => {
@@ -84,11 +87,12 @@ function makeNumberAllocator(workId, exclude = null, extra = false, { includeAut
 
 /** Da número a los capítulos cuya carpeta no lo traía, según la obra que tengan. */
 function allocateAutoNumbers(items) {
+  const targets = new Set(items.filter((it) => it.numberAuto && it.status !== 'done'))
   const byWork = new Map()
   for (const it of items) {
     if (!it.numberAuto || it.status === 'done') continue
     const k = `${it.workId}:${it.extra ? 'e' : 'c'}`
-    if (!byWork.has(k)) byWork.set(k, makeNumberAllocator(it.workId, null, Boolean(it.extra)))
+    if (!byWork.has(k)) byWork.set(k, makeNumberAllocator(it.workId, targets, Boolean(it.extra), { includeAuto: true }))
     it.number = byWork.get(k)()
   }
 }
@@ -222,11 +226,16 @@ async function addChapters({ chapters, skipped, looseFiles, problems, psd }, opt
   const dupes = chapters.length - fresh.length
   const guesses = new Map() // carpeta → obra adivinada sin seguridad
 
+  if (state.selectedWork && typeof rememberWork === 'function') rememberWork(state.selectedWork)
   const items = fresh.map((c) => {
     const p = parseChapterName(c.name)
     const ancestors = c.ancestors || (c.parent ? [c.parent] : [])
-    const match = opts.workId != null ? null : guessWork(ancestors, c.name)
-    if (match && !match.sure) guesses.set(match.from, match.work.title)
+    let match = opts.workId != null ? null : guessWork(ancestors, c.name)
+    if (state.platform === 'manhwaweb' && state.selectedWork && match && !match.sure && String(match.work.id) !== String(state.selectedWork.id)) {
+      match = null
+    }
+    const workGuess = Boolean(match && String(match.work.id) !== String(state.selectedWork?.id))
+    if (workGuess && !match.sure) guesses.set(match.from, match.work.title)
     const volume = p.volume ?? volumeFromFolder(ancestors[0])
     return {
       id: ++batch.seq,
@@ -237,7 +246,7 @@ async function addChapters({ chapters, skipped, looseFiles, problems, psd }, opt
       ancestors,
       files: c.files.map((f) => ({ ...f, id: ++fileSeq, status: null })),
       workId: opts.workId ?? match?.work.id ?? state.selectedWork?.id ?? null,
-      workGuess: Boolean(match),
+      workGuess,
       number: p.number,
       numberAuto: p.number == null,
       parsedNumber: p.number,
@@ -391,13 +400,14 @@ function moveChapter(from, to) {
 /** Cambia la obra de uno o varios capítulos pendientes. */
 async function assignWork(items, work) {
   const targets = items.filter((i) => i.status !== 'done')
-  if (!targets.length) return
+  if (!targets.length || !work) return
+  const resolved = typeof rememberWork === 'function' ? rememberWork(work) : work
   for (const it of targets) {
-    it.workId = work.id
+    it.workId = resolved.id
     it.workGuess = false
     if (it.volumeAuto) it.volume = null
   }
-  await ensureChapters(work.id)
+  await ensureChapters(resolved.id)
   allocateAutoNumbers(targets)
   renderBatch()
   batchValidate()
@@ -425,25 +435,30 @@ function batchOnScanChanged() {
   renderBatch()
 }
 
-/** Al cambiar de plataforma con carpetas en cola, re-asigna los grupos a la obra predeterminada
- *  de la nueva plataforma y recalcula su sugerencia de numeración. */
+/** Al cambiar de plataforma con carpetas en cola, se limpia la asignación anterior para
+ *  que onScanChanged() → loadWorks() asigne las obras reales de la nueva plataforma. */
 function batchOnPlatformChanged() {
   if (state.uploading) return
-  const work = state.platform === 'capibara' ? state.selectedWork : (state.works?.[0] || null)
-  if (!work) return
-  const targets = batch.items.filter((i) => i.status !== 'done' && i.workId !== work.id)
-  if (!targets.length) return
-  assignWork(targets, work)
+  renderBatch()
 }
 
-/** Cuando cargan las obras del scan, se intenta asignar las que quedaron sin obra. */
+/** Cuando cargan las obras del scan, se intenta asignar las que quedaron sin obra o sin referencia válida. */
 async function batchOnWorksLoaded() {
   loadUploaded()
-  const orphans = pendingItems().filter((i) => i.workId == null)
+  const orphans = pendingItems().filter((i) => i.workId == null || !workById(i.workId))
   if (!orphans.length) return
   for (const it of orphans) {
-    const m = guessWork(it.ancestors || [it.parent], it.name)
-    if (m) { it.workId = m.work.id; it.workGuess = true }
+    let m = guessWork(it.ancestors || [it.parent], it.name)
+    if (state.platform === 'manhwaweb' && state.selectedWork && m && !m.sure && String(m.work.id) !== String(state.selectedWork.id)) {
+      m = null
+    }
+    if (m) {
+      it.workId = m.work.id
+      it.workGuess = String(m.work.id) !== String(state.selectedWork?.id)
+    } else if (state.selectedWork) {
+      it.workId = state.selectedWork.id
+      it.workGuess = false
+    }
   }
   await Promise.all([...new Set(orphans.map((i) => i.workId).filter((id) => id != null))].map((id) => ensureChapters(id)))
   allocateAutoNumbers(orphans)
@@ -975,7 +990,7 @@ function initBatchDrop() {
   let from = null
   const clear = () => $$('.chrow.drop-before, .chrow.drop-after').forEach((r) => r.classList.remove('drop-before', 'drop-after'))
   const indexOf = (row) => batch.items.findIndex((i) => String(i.id) === row.dataset.id)
-  const sameWork = (row) => from != null && batch.items[indexOf(row)]?.workId === batch.items[from]?.workId
+  const sameWork = (row) => from != null && String(batch.items[indexOf(row)]?.workId ?? '') === String(batch.items[from]?.workId ?? '')
   list.addEventListener('dragstart', (e) => {
     const row = e.target.closest('.chrow')
     if (!row) return

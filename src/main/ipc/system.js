@@ -6,6 +6,7 @@ const mainWindow = require('../window')
 const whatsnew = require('../whatsnew')
 const { handle, tasks } = require('./core')
 const discord = require('../discord')
+const notifications = require('../notifications')
 
 const BUSY = 'Espera a que termine la subida, la descarga o la importación en curso.'
 
@@ -28,6 +29,7 @@ function register() {
     closeAction: ['tray', 'quit'].includes(store.get('closeAction')) ? store.get('closeAction') : 'ask',
     discordStyle: discord.style(store.get('discordStyle')),
     creditsDefault: store.get('creditsDefault') !== false,
+    desktopNotifications: store.get('desktopNotifications') !== false,
   }))
   handle('settings:setHardwareAcceleration', async (on) => {
     store.set('hardwareAcceleration', Boolean(on))
@@ -58,6 +60,13 @@ function register() {
     store.set('creditsDefault', Boolean(on))
     return true
   })
+
+  handle('settings:setDesktopNotifications', async (on) => {
+    store.set('desktopNotifications', Boolean(on))
+    return true
+  })
+
+  handle('system:notifyUpload', async (payload = {}) => notifications.notifyUploadComplete(payload || {}))
 
   handle('settings:setDiscordStyle', async (style) => {
     store.set('discordStyle', discord.style(style || {}))

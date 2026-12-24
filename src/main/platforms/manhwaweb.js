@@ -27,7 +27,17 @@ const SECRET = 'manhwawebSession'
 const USER = 'manhwawebUser'
 const CHUNK_SIZE = 4
 const MAX_CHAPTER_BYTES = 200 * 1024 * 1024
+const MAX_PAGE_BYTES = 6 * 1024 * 1024
 const MAX_COVER_BYTES = 1 * 1024 * 1024
+const COMPRESS_STEPS = [
+  { quality: 0.85, maxWidth: 0 },
+  { quality: 0.78, maxWidth: 2000 },
+  { quality: 0.7, maxWidth: 1800 },
+  { quality: 0.62, maxWidth: 1500 },
+  { quality: 0.55, maxWidth: 1200 },
+  { quality: 0.5, maxWidth: 1000 },
+]
+const fmtMb = (n) => (n / (1024 * 1024)).toFixed(2)
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 
 const TYPES = [
@@ -231,28 +241,172 @@ function normUser(body = {}, prevActiveGroup = null) {
   }
 }
 
+const cleanStr = (v) => {
+  if (typeof v === 'string') return v.trim()
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v)
+  return ''
+}
+
+const humanizeWorkId = (id) => {
+  const baseId = cleanStr(id).replace(/_\d{8,}$/, '')
+  const words = baseId.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!words) return cleanStr(id)
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+const collectNames = (...sources) => {
+  const out = []
+  const seen = new Set()
+  const add = (raw) => {
+    const s = cleanStr(raw).replace(/\s+/g, ' ')
+    if (!s) return
+    const key = s.toLowerCase()
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push(s)
+  }
+  for (const src of sources) {
+    if (Array.isArray(src)) src.forEach(add)
+    else if (typeof src === 'string' && /[,;\n]/.test(src)) src.split(/[,;\n]/).forEach(add)
+    else add(src)
+  }
+  return out
+}
+
+const extractCoverUrl = (item) => {
+  const fields = [
+    item?._imagen, item?.cover, item?.coverUrl, item?.imagen, item?.image,
+    item?.img, item?.portada, item?._portada, item?.foto, item?.thumbnail,
+    item?.miniatura, item?._miniatura,
+  ]
+  for (const v of fields) {
+    const raw = typeof v === 'string'
+      ? v
+      : (v && typeof v === 'object' ? (v.url || v.src || '') : '')
+    let cover = cleanStr(raw)
+    if (!cover) continue
+    if (cover.startsWith('//')) cover = `https:${cover}`
+    if (/^https?:\/\//i.test(cover)) return cover
+  }
+  return null
+}
+
 function normWork(item) {
-  const id = String(item?._id ?? item?.real_id ?? item?.id ?? item?.slug ?? '').trim()
-  const title = String(item?.name_esp || item?.the_real_name || item?.title || item?.name || '').trim()
-  const rawCover = [item?._imagen, item?.cover, item?.coverUrl, item?.imagen, item?.image, item?.img, item?.portada, item?._portada, item?.foto, item?.thumbnail]
-    .find((v) => typeof v === 'string' && v.trim())
-  let cover = rawCover ? rawCover.trim() : null
-  if (cover && cover.startsWith('//')) cover = `https:${cover}`
-  if (cover && !/^https?:\/\//i.test(cover)) cover = null // ruta relativa: sin dominio conocido no se puede mostrar
+  const rawId = (item?._id && typeof item._id === 'object' ? item._id.$oid : item?._id)
+  const id = cleanStr(rawId)
+    || cleanStr(item?.real_id)
+    || cleanStr(item?.id)
+    || cleanStr(item?.slug)
+    || cleanStr(item?.manga_id)
+    || cleanStr(item?.obra_id)
+  const names = collectNames(
+    item?.name_esp,
+    item?.the_real_name,
+    item?.real_name,
+    item?._name,
+    item?.title,
+    item?.name,
+    item?.nombre,
+    item?.name_raw,
+    item?.titulo,
+  )
+  const extras = collectNames(item?.others_name, item?.altTitles, item?.alternativeTitles)
+  for (const extra of extras) {
+    if (!names.some((n) => n.toLowerCase() === extra.toLowerCase())) names.push(extra)
+  }
+  const title = names[0] || (id ? humanizeWorkId(id) : '')
+  const altTitles = names.slice(1)
+  const cover = extractCoverUrl(item)
   const lastChapter = pickNumber(item?._numero_cap, item?.numero_cap_esp, item?.numero_cap, item?.numero, item?.ultimo_cap, item?._ultimo_cap,
     item?.ultimoCap, item?.last_chapter, item?.lastChapter, item?.chapters, item?.total_caps, item?.caps)
+  const slug = cleanStr(item?.slug) || cleanStr(item?.real_id) || id
   return {
     id,
-    slug: id,
+    slug,
     title,
+    altTitles,
+    alternativeTitle: altTitles.length ? altTitles.join(' · ') : null,
     cover,
     coverUrl: cover,
+    url: id ? `https://manhwaweb.com/manhwa/${encodeURIComponent(id)}` : null,
     lastChapter,
     chapters: lastChapter,
     type: item?._tipo || item?.type || null,
     status: item?._status || item?.status || null,
     adult: item?._erotico === 'si' || Boolean(item?.adult),
   }
+}
+
+function mergeWorkData(baseWork, incoming) {
+  const coverUrl = baseWork.coverUrl || incoming.coverUrl || null
+  const lastChapter = baseWork.lastChapter ?? incoming.lastChapter ?? null
+  const altSet = []
+  const seenAlt = new Set([baseWork.title.toLowerCase()])
+  for (const candidate of [
+    ...(Array.isArray(baseWork.altTitles) ? baseWork.altTitles : []),
+    incoming.title,
+    ...(Array.isArray(incoming.altTitles) ? incoming.altTitles : []),
+  ]) {
+    const s = cleanStr(candidate)
+    if (!s) continue
+    const key = s.toLowerCase()
+    if (seenAlt.has(key)) continue
+    seenAlt.add(key)
+    altSet.push(s)
+  }
+  const title = (baseWork.title && baseWork.title !== humanizeWorkId(baseWork.id))
+    ? baseWork.title
+    : (incoming.title || baseWork.title)
+  return {
+    ...incoming,
+    ...baseWork,
+    title,
+    altTitles: altSet,
+    alternativeTitle: altSet.length ? altSet.join(' · ') : null,
+    cover: coverUrl,
+    coverUrl,
+    url: baseWork.url || incoming.url || null,
+    lastChapter,
+    chapters: lastChapter,
+    type: baseWork.type || incoming.type || null,
+    status: baseWork.status || incoming.status || null,
+    adult: Boolean(baseWork.adult || incoming.adult),
+  }
+}
+
+function parseWorkQuery(raw) {
+  const trimmed = cleanStr(raw)
+  if (!trimmed) return { raw: '', candidateId: null, terms: [] }
+
+  let candidateId = null
+  const urlMatch = /^https?:\/\/(?:www\.)?manhwaweb\.com\/(manhwa|obra|manga|leer)\/([^/?#]+)/i.exec(trimmed)
+  if (urlMatch) {
+    const section = urlMatch[1].toLowerCase()
+    let slugPart = decodeURIComponent(urlMatch[2]).trim()
+    if (section === 'leer') slugPart = slugPart.replace(/-\d+(?:[.,]\d+)?$/, '')
+    if (slugPart) candidateId = slugPart
+  } else if (!/\s/.test(trimmed)) {
+    const looksLikeObjectId = /^[a-f0-9]{24}$/i.test(trimmed)
+    const looksLikeSlugId = /^[a-z0-9][a-z0-9._-]{2,}$/i.test(trimmed) && /[-_]|_\d{6,}$/.test(trimmed)
+    if (looksLikeObjectId || looksLikeSlugId) candidateId = trimmed
+  }
+
+  const terms = []
+  const addTerm = (t) => {
+    const s = cleanStr(t)
+    if (!s || terms.some((x) => x.toLowerCase() === s.toLowerCase())) return
+    terms.push(s)
+  }
+
+  if (candidateId) {
+    const humanized = humanizeWorkId(candidateId)
+    if (humanized && humanized.toLowerCase() !== candidateId.toLowerCase()) addTerm(humanized)
+    if (!urlMatch) addTerm(candidateId)
+  } else {
+    addTerm(trimmed)
+  }
+
+  return { raw: trimmed, candidateId, terms }
 }
 
 function normChapter(c, workId = '') {
@@ -286,48 +440,148 @@ async function fetchMe(session, signal) {
   return normUser(body, store().get(USER)?.activeGroup || null)
 }
 
-function extractWorksArray(body) {
+const WORK_LIST_KEYS = ['data', 'manhwas', 'results', 'docs', 'items', 'list', 'mangas', 'obras', 'rows']
+
+function extractWorksArray(body, depth = 0) {
   if (Array.isArray(body)) return body
-  if (Array.isArray(body?.data)) return body.data
-  if (Array.isArray(body?.manhwas)) return body.manhwas
-  if (Array.isArray(body?.results)) return body.results
-  for (const key of ['items', 'list', 'mangas', 'obras', 'rows']) if (Array.isArray(body?.[key])) return body[key]
-  if (body && typeof body === 'object') {
-    const first = Object.values(body).find((v) => Array.isArray(v) && v.length && typeof v[0] === 'object')
-    if (first) return first
+  if (!body || typeof body !== 'object' || depth > 2) return []
+  for (const key of WORK_LIST_KEYS) {
+    if (Array.isArray(body[key])) return body[key]
   }
-  return []
+  for (const key of ['data', 'result', 'payload']) {
+    if (body[key] && typeof body[key] === 'object' && !Array.isArray(body[key])) {
+      const nested = extractWorksArray(body[key], depth + 1)
+      if (nested.length) return nested
+    }
+  }
+  const first = Object.values(body).find((v) => Array.isArray(v) && v.length && typeof v[0] === 'object')
+  return first || []
+}
+
+async function resolveWorkById(session, candidateId, signal) {
+  const encoded = encodeURIComponent(candidateId)
+  const paths = [`/manhwa/see/${encoded}`, `/comment/see/${encoded}`]
+  for (const apiPath of paths) {
+    try {
+      const body = await request({ session, method: 'GET', path: apiPath, signal })
+      if (!body || typeof body !== 'object') continue
+      const detail = (body.data && typeof body.data === 'object' && !Array.isArray(body.data)) ? body.data : body
+      const chapters = Array.isArray(detail.chapters) ? detail.chapters : (Array.isArray(body.chapters) ? body.chapters : null)
+      const hasMeta = Boolean(
+        cleanStr(detail._id || detail.id || detail.real_id || detail.slug)
+        || cleanStr(detail.name_esp || detail.the_real_name || detail.title || detail.name),
+      )
+      if (!hasMeta && !chapters) continue
+      const nums = chapters
+        ? chapters.map((c) => Number(c?.chapter ?? c?.number)).filter((n) => Number.isFinite(n))
+        : []
+      const merged = {
+        _id: cleanStr(detail._id || detail.id || detail.real_id) || candidateId,
+        ...detail,
+        ...(nums.length && detail._numero_cap == null && detail.last_chapter == null ? { _numero_cap: Math.max(...nums) } : {}),
+      }
+      const work = normWork(merged)
+      if (work.id) {
+        diagnostics.info(ID, `Obra resuelta por ID «${candidateId}» vía ${apiPath}.`)
+        return work
+      }
+    } catch (err) {
+      if (err.code === 'cancelled' || err.code === `${ID}.session_expired`) throw err
+      diagnostics.info(ID, `No se pudo resolver «${candidateId}» en ${apiPath} (${err.status || err.message}).`)
+    }
+  }
+  return null
+}
+
+function appendNormalizedWorks(raw, out, indexById, meta) {
+  for (const item of raw) {
+    const w = normWork(item)
+    if (!meta.sampled) {
+      meta.sampled = true
+      diagnostics.info(ID, `Campos de una obra: ${Object.keys(item || {}).slice(0, 25).join(', ')}${w.coverUrl ? '' : ' · sin portada utilizable'}.`)
+    }
+    if (!w.id) continue
+    const key = w.id.toLowerCase()
+    if (indexById.has(key)) {
+      const idx = indexById.get(key)
+      out[idx] = mergeWorkData(out[idx], w)
+    } else {
+      indexById.set(key, out.length)
+      out.push(w)
+    }
+  }
 }
 
 async function queryCatalog(session, query, signal) {
-  const q = encodeURIComponent(String(query || '').trim())
-  let raw = []
-  try {
-    const body = await request({ session, method: 'GET', path: `/manhwa/buscar_upload?buscar=${q}`, signal })
-    raw = extractWorksArray(body)
-    if (!raw.length) diagnostics.info(ID, `buscar_upload sin obras (respuesta: ${Array.isArray(body) ? 'lista' : Object.keys(body || {}).slice(0, 8).join(', ') || typeof body}).`)
-  } catch (err) {
-    if (err.code === 'cancelled' || err.code === `${ID}.session_expired`) throw err
-    diagnostics.warn(ID, `buscar_upload falló (${err.message}); intentando library.`)
-  }
-
-  if (!raw.length) {
-    const libPath = `/manhwa/library?buscar=${q}&estado=&tipo=&erotico=&demografia=&order_item=alfabetico&order_dir=desc&page=0&generes=`
-    const libBody = await request({ session, method: 'GET', path: libPath, signal })
-    raw = extractWorksArray(libBody)
-  }
-
-  const seen = new Set()
+  const parsed = parseWorkQuery(query)
   const out = []
-  let sampled = false
-  for (const item of raw) {
-    const w = normWork(item)
-    if (!sampled) { sampled = true; diagnostics.info(ID, `Campos de una obra: ${Object.keys(item || {}).slice(0, 25).join(', ')}${w.coverUrl ? '' : ' · sin portada utilizable'}.`) }
-    if (!w.id || !w.title || seen.has(w.id)) continue
-    seen.add(w.id)
-    out.push(w)
+  const indexById = new Map()
+  const meta = { sampled: false }
+
+  if (!parsed.raw) {
+    let raw = []
+    try {
+      const body = await request({ session, method: 'GET', path: '/manhwa/buscar_upload?buscar=', signal })
+      raw = extractWorksArray(body)
+      if (!raw.length) diagnostics.info(ID, `buscar_upload sin obras (respuesta: ${Array.isArray(body) ? 'lista' : Object.keys(body || {}).slice(0, 8).join(', ') || typeof body}).`)
+    } catch (err) {
+      if (err.code === 'cancelled' || err.code === `${ID}.session_expired`) throw err
+      diagnostics.warn(ID, `buscar_upload falló (${err.message}); intentando library.`)
+    }
+    if (!raw.length) {
+      const libPath = '/manhwa/library?buscar=&estado=&tipo=&erotico=&demografia=&order_item=alfabetico&order_dir=desc&page=0&generes='
+      const libBody = await request({ session, method: 'GET', path: libPath, signal })
+      raw = extractWorksArray(libBody)
+    }
+    appendNormalizedWorks(raw, out, indexById, meta)
+    diagnostics.info(ID, `Obras: ${out.length}${out[0] ? ` · portada ${out[0].coverUrl ? String(out[0].coverUrl).slice(0, 60) : 'sin dato'}` : ''}.`)
+    return out
   }
-  diagnostics.info(ID, `Obras${q ? ` para «${decodeURIComponent(q)}»` : ''}: ${out.length}${out[0] ? ` · portada ${out[0].coverUrl ? String(out[0].coverUrl).slice(0, 60) : 'sin dato'}` : ''}.`)
+
+  const terms = parsed.terms.slice(0, 2)
+  let okCalls = 0
+  let lastErr = null
+  for (const term of terms) {
+    const q = encodeURIComponent(term)
+    const endpoints = [
+      { label: 'buscar_upload', path: `/manhwa/buscar_upload?buscar=${q}` },
+      { label: 'library', path: `/manhwa/library?buscar=${q}&estado=&tipo=&erotico=&demografia=&order_item=alfabetico&order_dir=desc&page=0&generes=` },
+    ]
+    for (const ep of endpoints) {
+      try {
+        const body = await request({ session, method: 'GET', path: ep.path, signal })
+        okCalls++
+        const raw = extractWorksArray(body)
+        if (!raw.length && ep.label === 'buscar_upload') {
+          diagnostics.info(ID, `buscar_upload sin obras para «${term}» (respuesta: ${Array.isArray(body) ? 'lista' : Object.keys(body || {}).slice(0, 8).join(', ') || typeof body}).`)
+        }
+        appendNormalizedWorks(raw, out, indexById, meta)
+      } catch (err) {
+        if (err.code === 'cancelled' || err.code === `${ID}.session_expired`) throw err
+        lastErr = err
+        diagnostics.warn(ID, `${ep.label} falló para «${term}» (${err.message}).`)
+      }
+    }
+  }
+
+  if (parsed.candidateId) {
+    const targetLower = parsed.candidateId.toLowerCase()
+    const matchIdx = out.findIndex((w) => w.id.toLowerCase() === targetLower || String(w.slug || '').toLowerCase() === targetLower)
+    if (matchIdx > 0) {
+      const [found] = out.splice(matchIdx, 1)
+      out.unshift(found)
+    } else if (matchIdx === -1) {
+      const resolved = await resolveWorkById(session, parsed.candidateId, signal)
+      if (resolved) {
+        okCalls++
+        out.unshift(resolved)
+      }
+    }
+  }
+
+  if (!okCalls && lastErr) throw lastErr
+
+  diagnostics.info(ID, `Obras para «${parsed.raw}»: ${out.length}${out[0] ? ` · portada ${out[0].coverUrl ? String(out[0].coverUrl).slice(0, 60) : 'sin dato'}` : ''}.`)
   return out
 }
 
@@ -376,7 +630,38 @@ function formatStageError(err, stage, chapterNumber) {
   return new PlatformError(msg, err.code || 'http_error', err.status || 0, { platform: ID })
 }
 
-async function uploadChapter(session, { user, workId, chapter, files, signal, onProgress = () => {} }) {
+async function ensurePagesUnderLimit(files, { toWebp = null, signal, limit = MAX_PAGE_BYTES, log = (m) => diagnostics.info(ID, m) } = {}) {
+  const out = Array.isArray(files) ? files.slice() : []
+  for (let i = 0; i < out.length; i++) {
+    const page = out[i]
+    if (!page || Number(page.size) <= limit) continue
+    const originalSize = Number(page.size)
+    let fixed = null
+    if (typeof toWebp === 'function') {
+      for (const step of COMPRESS_STEPS) {
+        if (signal?.aborted) throw cancelled('Subida cancelada.')
+        const candidate = await toWebp(page, { format: 'webp', force: true, ...step }, signal)
+        if (candidate && Number(candidate.size) <= limit) {
+          fixed = candidate
+          break
+        }
+      }
+    }
+    if (!fixed) {
+      throw new PlatformError(
+        `La página ${i + 1} (${page.name}) pesa ${fmtMb(originalSize)} MB y supera el límite de ${fmtMb(limit)} MB por archivo en ManhwaWeb. Redúcela antes de volver a subir.`,
+        `${ID}.page_too_large`,
+        413,
+      )
+    }
+    log(`Página ${i + 1} (${page.name}) comprimida automáticamente: ${fmtMb(originalSize)} → ${fmtMb(fixed.size)} MB.`)
+    out[i] = { path: fixed.path, name: fixed.name, type: fixed.type, size: fixed.size, converted: true }
+  }
+  return out
+}
+
+async function uploadChapter(session, { user, workId, chapter, files, signal, onProgress = () => {}, toWebp = null }) {
+  files = await ensurePagesUnderLimit(files, { toWebp, signal, limit: MAX_PAGE_BYTES })
   const totalBytes = files.reduce((s, f) => s + f.size, 0)
   if (totalBytes > MAX_CHAPTER_BYTES) {
     throw new PlatformError(`El capítulo pesa ${Math.round(totalBytes / 1048576)} MB y supera el máximo permitido.`, `${ID}.too_large`, 413)
@@ -750,10 +1035,13 @@ module.exports = {
   UPLOADS_URL,
   CHUNK_SIZE,
   MAX_CHAPTER_BYTES,
+  MAX_PAGE_BYTES,
   MAX_COVER_BYTES,
+  COMPRESS_STEPS,
   TYPES,
   STATUSES,
   DEMOGRAPHIES,
+  ensurePagesUnderLimit,
   setBase: (url) => { base = url || DEFAULT_BASE },
   status,
   signIn,
@@ -771,5 +1059,7 @@ module.exports = {
   normUser,
   normWork,
   normChapter,
+  parseWorkQuery,
+  extractWorksArray,
   _setSessionSaver: (fn) => { sessionHolder.save = fn },
 }

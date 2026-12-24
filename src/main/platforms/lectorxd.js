@@ -335,7 +335,9 @@ function normGroups(body) {
     const slug = g?.slug || g?.groupSlug || (g?.id != null ? String(g.id) : null)
     if (!slug || seen.has(slug)) continue
     seen.add(slug)
-    out.push({ slug: String(slug), name: g?.name || g?.title || String(slug), id: g?.id ?? null })
+    const rawLogo = g?.fullLogo || g?.logoFull || g?.logoUrl || g?.logo || g?.logo_url || g?.avatarUrl || g?.avatar || g?.imageUrl || g?.image || g?.icon || null
+    const logo = rawLogo ? coverUrlOf(rawLogo) : null
+    out.push({ slug: String(slug), name: g?.name || g?.title || String(slug), id: g?.id ?? null, logo })
   }
   return out
 }
@@ -346,11 +348,16 @@ function normUser(body = {}, prevActiveGroup = null) {
   const activeGroup = (prevActiveGroup && groups.some((g) => g.slug === prevActiveGroup))
     ? prevActiveGroup
     : (groups[0]?.slug || u.groupSlug || body?.groupSlug || null)
+  const rawAvatar = u.avatarUrl || u.avatar || u.imageUrl || u.image || null
+  const avatar = rawAvatar ? coverUrlOf(rawAvatar) : null
+  const groupLogo = groups.find((g) => g.slug === activeGroup)?.logo || null
   return {
     id: u.id ?? null,
     name: u.name || u.username || u.displayName || null,
     username: u.username || null,
     email: u.email || null,
+    avatar,
+    logo: groupLogo || avatar || null,
     groups,
     activeGroup,
   }
