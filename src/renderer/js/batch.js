@@ -553,6 +553,8 @@ function batchValidate() {
     return existing.get(k)
   }
 
+  const pageLimit = state.platform === 'mangadex' && typeof mdPageLimitBytes === 'function' ? mdPageLimitBytes() : MAX_BYTES
+  const pageLimitMb = Math.round(pageLimit / (1024 * 1024))
   let bad = 0
   for (const it of batch.items) {
     let err = ''
@@ -560,6 +562,7 @@ function batchValidate() {
     if (it.status !== 'done') {
       const s = plan.map.get(it.id) || {}
       const work = workById(it.workId)
+      const mdErr = state.platform === 'mangadex' && typeof mdRowProblem === 'function' ? mdRowProblem(it) : ''
       if (!work) err = state.works.length ? 'Elige la obra de este capítulo.' : 'Cargando las obras del scan…'
       else if (!canUploadTo(work)) { err = JOINT_VIEWER_TEXT; always = true }
       else if (it.number == null || Number.isNaN(it.number)) err = it.extra ? 'Falta el número del extra.' : 'Falta el número del capítulo.'
@@ -571,7 +574,8 @@ function batchValidate() {
       else if (counts.get(itemSlot(it)) > 1) { err = `${it.extra ? 'El extra' : 'El número'} ${it.number} está repetido en «${work.title}».`; always = true }
       else if (it.volume != null && (!Number.isInteger(it.volume) || it.volume < 0)) { err = 'El tomo debe ser un número entero.'; always = true }
       else if (it.files.length > MAX_PAGES) { err = `Tiene ${it.files.length} páginas (máximo ${MAX_PAGES}).`; always = true }
-      else if (it.files.some((f) => f.size > MAX_BYTES)) { err = 'Tiene imágenes de más de 40 MB.'; always = true }
+      else if (it.files.some((f) => f.size > pageLimit)) { err = `Tiene imágenes de más de ${pageLimitMb} MB.`; always = true }
+      else if (mdErr) { err = mdErr; always = true }
       else if (s.publishAt && s.publishAt.getTime() > now + YEAR_MS) { err = 'Su fecha de publicación queda a más de 1 año (máximo de la API).'; always = true }
     }
     if (err) bad++
@@ -605,7 +609,11 @@ function batchValidate() {
   const p = activeProfile()
   if (isCapibara() && ((state.me && !state.me.key.scopes.includes('chapters:write')) || (p && !canWrite(p)))) errors.scope = 'La clave de este scan no tiene el permiso chapters:write.'
   if (!state.hasKey) errors.key = isCapibara() ? 'Agrega un scan.' : `Inicia sesión en ${plat().full}.`
+  if (state.platform === 'mangadex' || (typeof isPaused === 'function' && isPaused(state.platform))) {
+    errors.platform = 'MangaDex no está disponible por el momento.'
+  }
   $('#workTrigger').classList.remove('invalid')
+  if (state.platform === 'mangadex' && typeof mdBatchValidate === 'function') mdBatchValidate(queue, errors)
 
   renderBatchSummary(plan, errors)
   const ok = Object.keys(errors).length === 0
@@ -693,7 +701,9 @@ function updateRowStatus(it) {
 function chapterRow(it) {
   const locked = state.uploading || it.status === 'done'
   const total = sumSize(it.files)
-  const tooBig = it.files.filter((f) => f.size > MAX_BYTES).length
+  const pageLimit = state.platform === 'mangadex' && typeof mdPageLimitBytes === 'function' ? mdPageLimitBytes() : MAX_BYTES
+  const pageLimitMb = Math.round(pageLimit / (1024 * 1024))
+  const tooBig = it.files.filter((f) => f.size > pageLimit).length
 
   const num = el('input', {
     type: 'number', step: 'any', min: '0', placeholder: '—', value: it.number ?? '', disabled: locked, title: it.extra ? 'Número del extra' : 'Número de capítulo',
@@ -743,7 +753,7 @@ function chapterRow(it) {
         el('span', { text: `${it.files.length} pág. · ${formatBytes(total)}` }),
         countSingles(it.files) ? el('span', { class: 'singles', text: `${countSingles(it.files)} simple${countSingles(it.files) === 1 ? '' : 's'}` }) : null,
         featuredLabel(it.files) ? el('span', { class: 'featured', text: featuredLabel(it.files) }) : null,
-        tooBig ? el('span', { class: 'bad', text: `${tooBig} > 40 MB` }) : null,
+        tooBig ? el('span', { class: 'bad', text: `${tooBig} > ${pageLimitMb} MB` }) : null,
         el('span', { class: 'sep' }),
         when),
       note,
@@ -864,8 +874,10 @@ function renderPm() {
   $('#pmSort').disabled = locked
   const list = $('#pmThumbs')
   list.innerHTML = ''
+  const pageLimit = state.platform === 'mangadex' && typeof mdPageLimitBytes === 'function' ? mdPageLimitBytes() : MAX_BYTES
+  const pageLimitMb = Math.round(pageLimit / (1024 * 1024))
   it.files.forEach((f, i) => {
-    const big = f.size > MAX_BYTES
+    const big = f.size > pageLimit
     list.append(el('li', {
       class: `thumb${big ? ' bad' : ''}${f.single ? ' single' : ''}${f.featured ? ' featured' : ''}`,
       draggable: locked ? 'false' : 'true',
@@ -889,7 +901,7 @@ function renderPm() {
       featuredToggle(f, it.files, locked, renderPm)),
     el('div', { class: 'thumb-meta' },
       el('span', { class: 'thumb-name', text: f.name }),
-      el('span', { class: 'thumb-size', text: big ? `${formatBytes(f.size)} · supera 40 MB` : formatBytes(f.size) }))))
+      el('span', { class: 'thumb-size', text: big ? `${formatBytes(f.size)} · supera ${pageLimitMb} MB` : formatBytes(f.size) }))))
   })
 }
 
@@ -1038,7 +1050,7 @@ function initBatchDrop() {
 
 function setMode(mode) {
   if (state.uploading) return
-  state.mode = mode === 'batch' && state.platform !== 'mangadex' ? 'batch' : 'single'
+  state.mode = (mode === 'batch' && state.platform !== 'mangadex' && (typeof isPaused !== 'function' || !isPaused(state.platform))) ? 'batch' : 'single'
   localStorage.setItem('mode', state.mode)
   document.body.classList.toggle('mode-batch', state.mode === 'batch')
   $$('#modeSwitch button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === state.mode)))

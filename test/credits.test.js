@@ -677,6 +677,90 @@ test('Créditos (editor <canvas> editorial): renderiza variantes de inicio y fin
   assert.ok(loadedSrcs.slice(prevLen).includes('data:image/png;base64,MANUAL'), 'usa logo manual')
   assert.ok(manualExport.layers.some((l) => l.name === 'Logo del scan'), 'exporta capa Logo del scan')
 
+  // 3f) Finales sin elipsis (…) en nombre de scan, llamada y pie + preset opt-in editorial-colophon con TySh
+  const longScan = 'Colectivo Editorial de Traducción Nocturna'
+  const longTagline = 'Gracias por leer cada capítulo con nosotros en nuestra web oficial y comunidad'
+  const longFooter = 'Nos vemos en el próximo capítulo — ¡gracias por tu apoyo!'
+  for (const endPreset of ['editorial-art', 'community-banner', 'editorial-colophon']) {
+    const ops = []
+    await vmCtx.renderCreditCanvas(mkCanvas(ops), {
+      slot: 'end',
+      endPreset,
+      endRatio: 'auto',
+      endBg: '#f5f1ea',
+      endText: '#1c1816',
+      accent: '#992b32',
+      scanName: longScan,
+      tagline: longTagline,
+      footerNote: longFooter,
+      showScanLogo: true,
+      showScanName: true,
+      linkRows: [
+        { enabled: true, type: 'web', label: 'Sitio web', url: 'noneonescan.xyz' },
+        { enabled: true, type: 'discord', label: 'Discord', url: 'discord.gg/noneone' },
+      ],
+      staff: { tl: 'NoEnFinales' },
+    }, { isPreview: false })
+    const allEndTexts = ops.filter((o) => o[0] === 'text' || o[0] === 'strokeText').map((o) => o[1]).join(' ')
+    assert.doesNotMatch(allEndTexts, /…|\.\.\./, `${endPreset} no trunca scanName, tagline ni footerNote con elipsis`)
+    assert.match(allEndTexts, /Colectivo Editorial/)
+    assert.match(allEndTexts, /próximo capítulo/)
+    assert.doesNotMatch(allEndTexts, /NoEnFinales/, `${endPreset} nunca renderiza staff`)
+  }
+
+  // Auditoría completa de editorial-colophon: artSide (right/left/center), 4 toggles logo/nombre y paridad TySh
+  for (const artSide of ['right', 'left', 'center']) {
+    for (const [showScanLogo, showScanName] of [[true, true], [true, false], [false, true], [false, false]]) {
+      const layered = await vmCtx.ceRenderLayeredExport({
+        slot: 'end',
+        endPreset: 'editorial-colophon',
+        artSide,
+        artDataUrl: 'data:image/webp;base64,AAAA',
+        endBg: '#16171b',
+        endText: '#f3f1ec',
+        accent: '#992b32',
+        scanName: longScan,
+        tagline: longTagline,
+        footerNote: longFooter,
+        showScanLogo,
+        showScanName,
+        logoDataUrl: 'data:image/webp;base64,AAAA',
+        linkRows: [
+          { enabled: true, type: 'web', label: 'Sitio web', url: 'noneonescan.xyz' },
+          { enabled: true, type: 'discord', label: 'Discord', url: 'discord.gg/noneone' },
+          { enabled: true, type: 'patreon', label: 'Patreon', url: 'patreon.com/noneone' },
+        ],
+      }, { isPreview: false })
+
+      const hasLogoLayer = layered.layers.some((l) => l.name === 'Logo del scan')
+      const scanTySh = layered.layers.find((l) => l.text && l.name.startsWith('Nombre del scan / cabecera'))
+      const tagTySh = layered.layers.find((l) => l.text && l.name.startsWith('Llamada / encabezado'))
+      const footerTySh = layered.layers.find((l) => l.text && l.name.startsWith('Pie / llamada'))
+      const linkTySh = layered.layers.filter((l) => l.text && l.name.startsWith('Enlace - '))
+
+      assert.equal(hasLogoLayer, showScanLogo, `colophon ${artSide} (${showScanLogo},${showScanName}): capa logo`)
+      assert.equal(Boolean(scanTySh), showScanName, `colophon ${artSide} (${showScanLogo},${showScanName}): capa TySh nombre`)
+      if (scanTySh) {
+        assert.equal(scanTySh.text.value, longScan)
+        assert.equal(scanTySh.text.justification, artSide === 'center' ? 'center' : 'left')
+      }
+      assert.ok(tagTySh, `colophon ${artSide}: capa TySh tagline`)
+      assert.equal(tagTySh.text.justification, artSide === 'center' ? 'center' : 'left')
+      assert.ok(footerTySh && footerTySh.text.value === longFooter, `colophon ${artSide}: capa TySh pie completo`)
+      assert.equal(footerTySh.text.justification, 'center')
+
+      // Todas las filas de enlace comparten la misma guía vertical x y justificación izquierda, sin elipsis y con piso legible
+      assert.ok(linkTySh.length >= 6, `colophon ${artSide}: exporta etiquetas y URLs de enlace en TySh`)
+      const xs = new Set(linkTySh.map((l) => l.text.x))
+      assert.equal(xs.size, 1, `colophon ${artSide}: todas las filas de enlaces alinean en la misma columna x (${[...xs].join(',')})`)
+      for (const l of linkTySh) {
+        assert.equal(l.text.justification, 'left')
+        assert.doesNotMatch(String(l.text.value), /…|\.\.\./)
+        assert.ok(l.text.fontSize >= 20, `piso tipográfico 2x >= 20px (obtuvo ${l.text.fontSize})`)
+      }
+    }
+  }
+
   // 4) Retrocompatibilidad de plantillas anteriores (links[] y support) en renderTemplateToDataUrl
   const legacyNorm = vmCtx.ceNormalizeConfig({
     slot: 'end',

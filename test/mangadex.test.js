@@ -49,8 +49,9 @@ const os = require('node:os')
 const path = require('node:path')
 const { validateChapterInput, imageSize } = require('../src/main/utils/mangadex-validator')
 
+const GROUP_UUID = '11111111-2222-3333-4444-555555555555'
 const jwt = (secondsLeft) => token({ exp: Math.floor(Date.now() / 1000) + secondsLeft })
-const draft = { chapter: '6', translatedLanguage: 'es-la', accepted: true, groups: ['g1'] }
+const draft = { chapter: '6', translatedLanguage: 'es-la', accepted: true, groups: [GROUP_UUID] }
 
 function pages(t, count) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-'))
@@ -109,7 +110,7 @@ test('MangaDex: sube por tandas de 10 y confirma en el orden de lectura', async 
   const mangadex = require('../src/main/platforms/mangadex')
   const res = await mangadex.uploadChapter({}, { workId: UUID, chapter: draft, files: pages(t, 12) })
   assert.equal(res.url, 'https://mangadex.org/chapter/CAP')
-  assert.deepEqual(JSON.parse(calls.find((c) => c.path === '/upload/begin').body), { manga: UUID, groups: ['g1'] })
+  assert.deepEqual(JSON.parse(calls.find((c) => c.path === '/upload/begin').body), { manga: UUID, groups: [GROUP_UUID] })
   assert.equal(calls.filter((c) => c.path === '/upload/S').length, 2)
   assert.ok(calls.every((c) => !c.headers?.['Content-Length']))
   const commit = JSON.parse(calls.find((c) => c.path.endsWith('/commit')).body)

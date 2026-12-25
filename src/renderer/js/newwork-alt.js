@@ -25,9 +25,14 @@ function awOptions(select, list, value) {
 
 async function openAltWork({ title = '', onCreated = null } = {}) {
   const p = state.platform
+  if (p === 'mangadex' || (typeof isPaused === 'function' && isPaused(p))) {
+    return toast('info', `${plat(p).full} no permite crear obras desde CapiDeck`, 'Selecciona una obra existente por título, URL o UUID.')
+  }
   if (!state.hasKey) return openAccountModal(p)
   const info = state.platformInfo?.[p]
-  if (!info && p !== 'lectorxd') return toast('info', `Crea la serie en ${plat(p).full}`, `Por ahora las series de ${plat(p).full} se crean desde su web.`)
+  if ((!info || !Array.isArray(info.types) || !info.types.length) && p !== 'lectorxd') {
+    return toast('info', `Crea la serie en ${plat(p).full}`, `Por ahora las series de ${plat(p).full} se crean desde su web.`)
+  }
   aw.platform = p
   aw.onCreated = onCreated
   aw.chosen = new Set()

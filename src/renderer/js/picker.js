@@ -75,14 +75,20 @@ function positionWorkPicker() {
 }
 
 async function runPickerRemoteSearch(q, seq) {
+  if (typeof isPaused === 'function' && isPaused(state.platform)) {
+    pickerRemoteBusy = false
+    pickerRemoteWorks = []
+    return []
+  }
   try {
-    const res = await window.capi.platform.searchCatalog('manhwaweb', q)
+    const label = plat().label
+    const res = await window.capi.platform.searchCatalog(state.platform, q)
     if (seq !== pickerRemoteSeq) return []
     pickerRemoteBusy = false
     if (!res.ok) {
       pickerRemoteWorks = []
-      pickerRemoteError = res.error?.message || 'No se pudo buscar en ManhwaWeb.'
-      if (/session_expired$/.test(res.error?.code || '')) handleApiError(res.error, 'No se pudo buscar en ManhwaWeb')
+      pickerRemoteError = res.error?.message || `No se pudo buscar en ${label}.`
+      if (/session_expired$/.test(res.error?.code || '')) handleApiError(res.error, `No se pudo buscar en ${label}`)
       renderWorkPicker()
       positionWorkPicker()
       return []
@@ -98,7 +104,7 @@ async function runPickerRemoteSearch(q, seq) {
     if (seq !== pickerRemoteSeq) return []
     pickerRemoteBusy = false
     pickerRemoteWorks = []
-    pickerRemoteError = err?.message || 'No se pudo buscar en ManhwaWeb.'
+    pickerRemoteError = err?.message || `No se pudo buscar en ${plat().label}.`
     renderWorkPicker()
     positionWorkPicker()
     return []
@@ -131,7 +137,7 @@ function renderWorkPicker() {
   const current = new Set(pickerTargets.map((i) => (i.workId == null ? null : String(i.workId))))
   if (!works.length) {
     const msg = pickerRemoteBusy
-      ? 'Buscando en ManhwaWeb…'
+      ? `Buscando en ${plat().label}…`
       : pickerRemoteError
         ? pickerRemoteError
         : state.worksLoading
@@ -153,12 +159,13 @@ function renderWorkPicker() {
       el('span', { class: 'work-title', text: w.title, title: w.title }), workMeta(w))))
   })
   if (pickerRemoteBusy) {
-    list.append(el('li', { class: 'empty', text: 'Buscando más en ManhwaWeb…' }))
+    list.append(el('li', { class: 'empty', text: `Buscando más en ${plat().label}…` }))
   }
 }
 
 function openWorkPicker(anchor, items, onPick = null) {
   if (state.uploading && !onPick) return
+  if (typeof isPaused === 'function' && isPaused(state.platform) && !onPick) return
   pickerTargets = items
   pickerOnPick = onPick
   pickerAnchor = anchor

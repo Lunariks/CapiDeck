@@ -124,8 +124,10 @@ function renderThumbs() {
     : 'Arrastra para reordenar. Se suben en este orden de lectura.'
 
   list.innerHTML = ''
+  const pageLimit = state.platform === 'mangadex' && typeof mdPageLimitBytes === 'function' ? mdPageLimitBytes() : MAX_BYTES
+  const pageLimitMb = Math.round(pageLimit / (1024 * 1024))
   state.files.forEach((f, i) => {
-    const bad = f.size > MAX_BYTES
+    const bad = f.size > pageLimit
     const li = el('li', {
       class: `thumb${bad ? ' bad' : ''}${f.single ? ' single' : ''}${f.featured ? ' featured' : ''}`,
       draggable: state.uploading ? 'false' : 'true',
@@ -146,7 +148,7 @@ function renderThumbs() {
     ),
     el('div', { class: 'thumb-meta' },
       el('span', { class: 'thumb-name', text: f.name }),
-      el('span', { class: 'thumb-size', text: bad ? `${formatBytes(f.size)} · supera 40 MB` : formatBytes(f.size) })))
+      el('span', { class: 'thumb-size', text: bad ? `${formatBytes(f.size)} · supera ${pageLimitMb} MB` : formatBytes(f.size) })))
     list.append(li)
   })
   if (has && !state.uploading && state.files.length < MAX_PAGES) {
@@ -339,8 +341,12 @@ function setHint(id, text, kind = '') {
 }
 
 function validate() {
-  if (state.platform === 'mangadex') return mdValidate()
+  if (typeof isPaused === 'function' && isPaused(state.platform)) {
+    $('#uploadBtn').disabled = true
+    return { ok: false, form: {}, errors: { platform: PLATFORM_PAUSED[state.platform] || 'No disponible por el momento' } }
+  }
   if (state.mode === 'batch') return batchValidate()
+  if (state.platform === 'mangadex') return mdValidate()
   const form = readForm()
   const errors = {}
   const show = state.attempted
@@ -465,7 +471,7 @@ function resetForm(full) {
   state.attempted = false
   $('#chTitle').value = ''
   // MangaDex: se conservan grupo e idioma.
-  ;['#mdVolume', '#mdChapter', '#mdTitle', '#mdDiscordNote'].forEach((id) => { $(id).value = '' })
+  ;['#mdVolume', '#mdChapter', '#mdTitle', '#mdExternalUrl', '#mdPublishAt', '#mdDiscordNote'].forEach((id) => { const n = $(id); if (n) n.value = '' })
   $('#mdOneshot').checked = $('#mdAccept').checked = false
   if (full) {
     $('#scheduleToggle').checked = false
@@ -512,6 +518,9 @@ function setProgress(pct, text) {
 }
 
 async function startUpload() {
+  if (typeof isPaused === 'function' && isPaused(state.platform)) {
+    return toast('info', `${plat().full}: ${PLATFORM_PAUSED[state.platform] || 'No disponible por el momento'}`, 'Elige otra plataforma en «Subir a».')
+  }
   if (state.platform === 'mangadex') return mdUpload()
   state.attempted = true
   const { ok, form, errors } = validate()

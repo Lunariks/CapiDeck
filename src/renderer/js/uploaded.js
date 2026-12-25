@@ -214,6 +214,23 @@ async function uploadedActions(e) {
  */
 async function altUploadedActions(e) {
   const name = `${chapterLabel(e.number, false)} de «${e.workTitle || 'la obra'}»`
+  if (state.platform === 'mangadex') {
+    const choice = await ask({
+      kind: 'info',
+      title: name,
+      text: e.kind === 'existing'
+        ? 'Ya estaba publicado en MangaDex cuando agregaste su carpeta.'
+        : 'Lo subiste a MangaDex desde CapiDeck. Para editar o eliminar un capítulo en MangaDex, usa su web.',
+      buttons: [
+        { value: 'close', label: 'Cerrar', cancel: true },
+        ...(e.dir ? [{ value: 'requeue', label: 'Poner su carpeta en la cola' }] : []),
+        ...(e.url ? [{ value: 'open', label: 'Abrir en MangaDex', kind: 'primary' }] : []),
+      ],
+    })
+    if (choice === 'open' && e.url) window.capi.system.openExternal(e.url)
+    if (choice === 'requeue') requeueUploaded(e)
+    return
+  }
   if (e.kind === 'trashed') {
     if (!e.dir) return toast('info', `${name} se borró`, `Ya no está en ${plat().label}.`)
     const c = await ask({ kind: 'info', title: `${name} se borró`, text: 'Si quieres subirlo otra vez, vuelve a poner su carpeta en la cola.', buttons: [{ value: 'close', label: 'Cerrar', cancel: true }, { value: 'requeue', label: 'Poner su carpeta en la cola', kind: 'primary' }] })

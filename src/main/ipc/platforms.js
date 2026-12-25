@@ -17,7 +17,12 @@ const { handle, requireKey, tasks } = require('./core')
 // Solo se aceptan imágenes de obra elegidas con el diálogo de la app (no rutas cualesquiera).
 const pickedImages = new Set()
 
-const current = () => (platforms.isId(store.get('platform')) ? store.get('platform') : 'capibara')
+const PAUSED = new Set(['mangadex'])
+
+const current = () => {
+  const saved = store.get('platform')
+  return platforms.isId(saved) && !PAUSED.has(saved) ? saved : 'capibara'
+}
 const sessionsChanged = () => mainWindow.sendAll('platform:sessions', platforms.sessions())
 
 function assertRemote(platform) {
@@ -30,6 +35,7 @@ function register() {
 
   handle('platform:setActive', async (platform) => {
     if (!platforms.isId(platform)) throw new Error('Plataforma no válida.')
+    if (PAUSED.has(platform)) throw new Error('MangaDex no está disponible por el momento.')
     if (tasks.upload.busy) throw new Error('Hay una subida en curso: espera a que termine para cambiar de plataforma.')
     store.set('platform', platform)
     mainWindow.sendAll('platform:changed', { active: platform })
@@ -90,6 +96,9 @@ function register() {
   })
 
   handle('platform:createWork', withSessions(async (platform, fields = {}, images = {}) => {
+    if (platform === 'mangadex') {
+      throw new Error('MangaDex no permite crear obras desde CapiDeck. Selecciona una obra existente por título, URL o UUID.')
+    }
     if (platform === 'lectorxd') {
       const data = {
         title: fields.title || '',

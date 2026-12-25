@@ -42,7 +42,7 @@ let generation = 0
 let idleTimer = null
 // Sin órdenes durante este tiempo, el motor se cierra para liberar memoria.
 // Solo en desarrollo, CAPI_ENGINE_IDLE_MS acorta el plazo para probarlo; la app instalada lo ignora.
-const IDLE_MS = (!app.isPackaged && Number(process.env.CAPI_ENGINE_IDLE_MS)) || 10 * 60e3
+const IDLE_MS = (!app?.isPackaged && Number(process.env.CAPI_ENGINE_IDLE_MS)) || 10 * 60e3
 const pending = new Map() // id → { resolve, reject }
 const windows = new Set()
 

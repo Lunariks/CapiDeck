@@ -9,8 +9,9 @@ Usa esta skill al modificar presets, layouts, tipografía, contrastes o logos en
 
 ## Reglas de composición
 - **Safe zones y proporciones:** respeta márgenes de seguridad en **Vertical** (`1600×2240`) y **Horizontal** (`2560×1440`). Nada de staff, enlaces ni `CAP. X` debe tocar el borde ni invadir el área principal de la portada.
-- **Títulos sin truncar:** evita `...` en títulos principales y alternativos; ajusta escala con piso legible y salto controlado, manteniendo coherencia con las capas `TySh` del PSD.
+- **Títulos y textos sin truncar:** evita `...`/`…` en títulos principales, alternativos, nombre del scan, llamada y pie de finales (`ceFitWrappedText` / `ceFitSingleLine`); ajusta escala con piso legible y salto controlado, manteniendo coherencia con las capas `TySh` del PSD.
 - **Centrado geométrico:** en `geo-panels`, centra `CAP. X` (y su nota opcional) respecto al centro visual real del polígono banderín, no al borde de la caja.
+- **Presets vigentes y variantes editoriales:** no reescribas el layout base de los 5 presets de inicio ni de los 2 presets de finales existentes; agrega nuevas estéticas editoriales/impresas como presets opt-in (p. ej. `editorial-colophon` en finales: papel mate, marco fino con esquineros y filas tipográficas con filetes, 100% compatible con `TySh`).
 
 ## Marca y logos del scan
 - **Toggles independientes:** soporta mostrar/ocultar logo y nombre por separado en inicio y finales.

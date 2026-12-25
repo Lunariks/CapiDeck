@@ -26,6 +26,8 @@ function handle(channel, fn) {
           traceId: err.traceId || null, retryAfter: err.retryAfter ?? null, limit: err.limit || null,
           // Subidas a varias plataformas: cuál falló y cómo le fue a cada una.
           platform: err.platform || null, results: err.results || null,
+          // MangaDex: resultado del rollback si falló o se canceló la subida.
+          rollback: err.rollback || null,
         },
       }
     }

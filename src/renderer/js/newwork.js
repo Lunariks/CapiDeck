@@ -37,6 +37,9 @@ const canCreateWorks = () => Boolean(state.me?.key?.scopes?.includes('works:writ
  * opts.onCreated(work): se llama con la obra ya cargada en la lista.
  */
 async function openNewWork({ title = '', language = '', onCreated = null } = {}) {
+  if (state.platform === 'mangadex' || (typeof isPaused === 'function' && isPaused(state.platform))) {
+    return toast('info', `${plat().full}: no disponible por el momento`, 'Las obras de MangaDex no se crean desde CapiDeck.')
+  }
   if (!isCapibara()) {
     if (state.platform === 'lectorxd') {
       return openAltWork({ title, onCreated })

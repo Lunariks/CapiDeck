@@ -9,6 +9,9 @@
 /* ---------- Subida en cola ---------- */
 
 async function batchStart() {
+  if (state.platform === 'mangadex' || (typeof isPaused === 'function' && isPaused(state.platform))) {
+    return toast('info', 'MangaDex: No disponible por el momento', 'Elige otra plataforma en «Subir a».')
+  }
   state.attempted = true
   const v = batchValidate()
   if (!v.ok) {
@@ -82,11 +85,16 @@ async function batchStart() {
     const creditSheets = typeof resolveCreditsForChapter === 'function'
       ? await resolveCreditsForChapter({ workId: work.id, work, chapterNumber: it.number })
       : []
-    const res = !targets ? { ok: true, data: { skipped: true } } : await window.capi.upload.start({
+    const isMd = state.platform === 'mangadex'
+    const uploader = (isMd && window.capi.upload.mangadex) ? window.capi.upload.mangadex : window.capi.upload.start
+    const mdChapter = isMd && typeof mdBatchChapterPayload === 'function' ? mdBatchChapterPayload(it, sched) : null
+    const announceOpts = isMd && typeof mdDiscordPayload === 'function' ? mdDiscordPayload() : discordPayload()
+    const res = !targets ? { ok: true, data: { skipped: true } } : await uploader({
       ...targets,
+      ...(isMd ? { mangaId: work.id } : {}),
       workTitle: work.title,
       workCover: work.coverUrl || work.cover || '',
-      ...discordPayload(),
+      ...announceOpts,
       credits: creditsPayload() || creditSheets.length > 0,
       creditSheets,
       creditsUi: creditsUiState(),
@@ -99,6 +107,7 @@ async function batchStart() {
         notify: plan.notify,
         announcePage: announcePageFor(it.files),
         extra: Boolean(it.extra),
+        ...(mdChapter ? { mangadex: mdChapter } : {}),
       },
     })
     bytesBefore += sumSize(it.files)
@@ -145,8 +154,11 @@ async function batchStart() {
       if (await waitRateLimit(res.error)) { pos--; continue }
       stopped = true
     } else {
+      const rbNote = state.platform === 'mangadex' && typeof mdRollbackSummary === 'function'
+        ? mdRollbackSummary(res.error.rollback)
+        : ''
       it.status = 'error'
-      it.error = withTrace(res.error)
+      it.error = `${withTrace(res.error)}${rbNote}`
       failed++
       tally.failed++
       if (res.error.code === 'api.key_invalid' || res.error.code === 'api.key_missing') {
@@ -178,12 +190,13 @@ async function batchStart() {
     return
   }
   const singleWorkTitle = workIds.length === 1 ? (workById(workIds[0])?.title || '') : `${workIds.length} obras`
+  if (state.platform === 'mangadex' && ok > 0 && $('#mdAccept')) $('#mdAccept').checked = false
   window.capi.system.notifyUpload?.({
     platformLabel: plat().label,
     workTitle: singleWorkTitle,
     ok,
     failed,
-    scheduled: Boolean(plan.schedule && plan.base),
+    scheduled: Boolean((plan.schedule && plan.base) || (state.platform === 'mangadex' && ($('#mdPublishAt')?.value || '').trim())),
     batch: true,
   })
   showBatchDone(plan, perWork, { ok, failed, pending })

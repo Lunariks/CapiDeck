@@ -11,10 +11,10 @@ const { net } = require('electron')
 const fetch = (...args) => (net?.fetch ? net.fetch(...args) : globalThis.fetch(...args))
 
 const { PlatformError, createClient, createPacer, multipart, filePart } = require('./http')
-const { cancelled } = require('../util')
+const { cancelled, sleep } = require('../util')
 const diagnostics = require('../diagnostics')
 const store = () => require('../store')
-const { validateChapterInput } = require('../utils/mangadex-validator')
+const { validateChapterInput, validateUploadTarget, UUID_RE } = require('../utils/mangadex-validator')
 
 const ID = 'mangadex'
 const LABEL = 'MangaDex'
@@ -31,9 +31,40 @@ const DRAFT_KEY = 'mangadexUploadSession'
 const USER_AGENT = 'CapiDeck/1.6.0 (+https://github.com/Lunariks/CapiDeck)'
 const BATCH_FILES = 10
 const BATCH_BYTES = 40 * 1024 * 1024
+const MAX_RETRY_MS = 120 * 1000
+const DEFAULT_RETRY_BASE_MS = 500
+const MAX_RETRY_429 = 3
+const MAX_RETRY_5XX = 3
 
-// UUID regex (MangaDex usa UUID v4 para todo)
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Lee `Retry-After` (segundos o fecha HTTP) o `X-RateLimit-Retry-After` (epoch segundos). */
+function parseRetryAfterMs(headers) {
+  if (!headers || typeof headers.get !== 'function') return null
+  const raw = headers.get('retry-after')
+  if (raw != null && String(raw).trim() !== '') {
+    const text = String(raw).trim()
+    const num = Number(text)
+    if (Number.isFinite(num) && num >= 0) return Math.min(Math.round(num * 1000), MAX_RETRY_MS)
+    const dateMs = Date.parse(text)
+    if (!Number.isNaN(dateMs)) return Math.min(Math.max(0, dateMs - Date.now()), MAX_RETRY_MS)
+  }
+  const rl = headers.get('x-ratelimit-retry-after')
+  if (rl != null && String(rl).trim() !== '') {
+    const epochSec = Number(String(rl).trim())
+    if (Number.isFinite(epochSec) && epochSec > 0) {
+      return Math.min(Math.max(0, Math.round(epochSec * 1000 - Date.now())), MAX_RETRY_MS)
+    }
+  }
+  return null
+}
+
+function apiErrorDetail(body) {
+  if (!body) return ''
+  if (typeof body === 'string') return body.trim().slice(0, 300)
+  if (Array.isArray(body.errors)) {
+    return body.errors.map((e) => e?.detail || e?.title).filter(Boolean).join(' ').slice(0, 300)
+  }
+  return String(body.message || body.error || '').trim().slice(0, 300)
+}
 
 const client = createClient({
   id: ID,
@@ -44,8 +75,33 @@ const client = createClient({
     const { 'Content-Length': length, ...rest } = headers
     return fetch(url, { ...opts, headers: rest })
   },
-  pacer: createPacer({ concurrency: 3, minGapMs: 200 }),
+  pacer: createPacer({ concurrency: 2, minGapMs: 200 }),
   auth: (session) => ({ Authorization: `Bearer ${session.accessToken}` }),
+  classify: (res, body) => {
+    if (res.status === 429) {
+      const retryAfterMs = parseRetryAfterMs(res.headers)
+      return new PlatformError(
+        'MangaDex pide esperar antes de seguir.',
+        'api.rate_limited',
+        429,
+        {
+          retryAfter: retryAfterMs != null ? Math.max(1, Math.ceil(retryAfterMs / 1000)) : null,
+          retryAfterMs,
+        },
+      )
+    }
+    if (res.status >= 500 && res.status < 600) {
+      const retryAfterMs = res.status === 503 ? parseRetryAfterMs(res.headers) : null
+      const detail = apiErrorDetail(body)
+      return new PlatformError(
+        detail || `MangaDex respondió con un error del servidor (HTTP ${res.status}).`,
+        'http_error',
+        res.status,
+        { retryAfterMs, serverMessage: detail || null },
+      )
+    }
+    return null
+  },
 })
 
 /* ---------- Sesión (OAuth2 con MangaDex) ---------- */
@@ -266,7 +322,7 @@ async function searchManga(query) {
     const manga = await client.request({ path: `/manga/${encodeURIComponent(uuid)}` })
     return [normalizeManga(manga?.data)].filter(Boolean)
   }
-  const body = await client.request({ path: `/manga?title=${encodeURIComponent(q)}&limit=10&order[relevance]=desc` })
+  const body = await client.request({ path: `/manga?title=${encodeURIComponent(q)}&limit=10&order[relevance]=desc&includes[]=cover_art` })
   return (Array.isArray(body?.data) ? body.data : []).map(normalizeManga).filter(Boolean)
 }
 
@@ -293,14 +349,10 @@ async function listWorks(session, user) {
     const body = await client.request({
       session: { accessToken },
       method: 'GET',
-      path: '/user/follows/manga?limit=100',
+      path: '/user/follows/manga?limit=100&includes[]=cover_art',
     })
     const results = Array.isArray(body?.data) ? body.data : []
-    return results.map((m) => {
-      const attrs = m.attributes || {}
-      const title = attrs.title?.en || attrs.title?.['es-la'] || Object.values(attrs.title || {})[0] || ''
-      return { id: m.id, title }
-    })
+    return results.map(normalizeManga).filter(Boolean)
   }).catch(() => [])
 }
 
@@ -328,6 +380,8 @@ function normalizeManga(data) {
   if (!data) return null
   const attrs = data.attributes || {}
   const title = attrs.title?.en || attrs.title?.['es-la'] || Object.values(attrs.title || {})[0] || ''
+  const relCover = data.relationships?.find((r) => r.type === 'cover_art')?.attributes?.fileName || null
+  const coverFileName = attrs.coverArt?.fileName || relCover
   return {
     id: data.id,
     title,
@@ -336,7 +390,8 @@ function normalizeManga(data) {
     year: attrs.year || null,
     contentRating: attrs.contentRating || null,
     tags: (attrs.tags || []).map((t) => ({ id: t.id, name: t.name?.en || t.name?.['es-la'] || '' })),
-    coverArtFileName: attrs.coverArt?.fileName || null,
+    coverArtFileName: coverFileName,
+    coverUrl: coverFileName ? `https://uploads.mangadex.org/covers/${data.id}/${coverFileName}.512.jpg` : null,
     originalLanguage: attrs.originalLanguage || null,
     lastChapter: attrs.latestUploadedChapter || null,
   }
@@ -393,57 +448,202 @@ async function pagesForm(batch) {
   return { contentType: form.contentType, length: body.length, stream: () => body }
 }
 
-/**
- * chapter: { volume, chapter, title, translatedLanguage, groups: [id], oneshot, accepted }
- * files: [{ path, type, size, width, height }] ya en JPEG, PNG o GIF.
- */
-async function uploadChapter(session, { workId, chapter, files, signal, onProgress = () => {} }) {
-  const check = validateChapterInput(chapter, files)
-  if (!check.isValid) throw new PlatformError(check.errors.slice(0, 3).join(' '), `${ID}.invalid`, 400)
+/** Normaliza `publishAt` al formato `YYYY-MM-DDTHH:mm:ss` exigido por MangaDex. */
+function formatPublishAt(value) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return null
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(raw)) return raw
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return null
+  return d.toISOString().slice(0, 19)
+}
 
-  const call = async (opts) => {
+/** Enmascara UUIDs para logs de diagnóstico sin exponer IDs largos. */
+const maskPath = (p) => String(p).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')
+
+/**
+ * Ejecuta una petición de subida con reintentos controlados:
+ * - en `429`: respeta `Retry-After` / `X-RateLimit-Retry-After` (o backoff exponencial) hasta `max429`;
+ * - en `5xx`: solo si `retry5xx` es true (p. ej. subida de páginas), hasta `max5xx`.
+ */
+async function requestWithRetry(session, opts, {
+  signal,
+  retry429 = true,
+  retry5xx = false,
+  max429 = MAX_RETRY_429,
+  max5xx = MAX_RETRY_5XX,
+  retryBaseMs = DEFAULT_RETRY_BASE_MS,
+} = {}) {
+  let attempts429 = 0
+  let attempts5xx = 0
+  for (;;) {
     if (signal?.aborted) throw cancelled()
     session.accessToken = await accessToken() // una subida larga puede pasar de los 15 minutos
     try {
-      return await client.request({ session, signal, ...opts })
+      return await client.request({ session, signal, retry: false, ...opts })
     } catch (err) {
-      diagnostics.warn(ID, `${opts.method || 'GET'} ${String(opts.path).replace(/[0-9a-f-]{36}/g, ':id')} → ${err.status || ''} ${err.message}`)
+      if (err.code === 'cancelled' || signal?.aborted) throw cancelled()
+      const is429 = err.status === 429
+      const is5xx = err.status >= 500 && err.status < 600
+      if (is429 && retry429 && attempts429 < max429) {
+        const waitMs = err.retryAfterMs != null ? err.retryAfterMs : Math.min(retryBaseMs * (2 ** attempts429), 15e3)
+        attempts429++
+        diagnostics.warn(ID, `${opts.method || 'GET'} ${maskPath(opts.path)} → 429. Esperando ${waitMs} ms (reintento ${attempts429}/${max429}).`)
+        await sleep(waitMs, signal)
+        continue
+      }
+      if (is5xx && retry5xx && attempts5xx < max5xx) {
+        const waitMs = err.retryAfterMs != null ? err.retryAfterMs : Math.min(retryBaseMs * (2 ** attempts5xx), 15e3)
+        attempts5xx++
+        diagnostics.warn(ID, `${opts.method || 'GET'} ${maskPath(opts.path)} → ${err.status}. Esperando ${waitMs} ms (reintento ${attempts5xx}/${max5xx}).`)
+        await sleep(waitMs, signal)
+        continue
+      }
+      diagnostics.warn(ID, `${opts.method || 'GET'} ${maskPath(opts.path)} → ${err.status || ''} ${err.message}`)
       throw err
     }
   }
-  const abandon = async (id) => {
+}
+
+/**
+ * Rollback ante fallo o cancelación: elimina los archivos subidos y cierra/borra la sesión huérfana.
+ * Nunca pasa el AbortSignal cancelado para poder limpiar la cuenta de MangaDex.
+ */
+async function rollbackSession(session, uploadId, uploadedFileIds = []) {
+  const rollback = {
+    attempted: true,
+    sessionId: uploadId,
+    deletedFiles: [],
+    failedFiles: [],
+    sessionClosed: false,
+    sessionError: null,
+    ok: false,
+  }
+  const uniqueFiles = [...new Set((uploadedFileIds || []).filter(Boolean))]
+  try {
+    session.accessToken = await accessToken()
+  } catch (err) {
+    diagnostics.warn(ID, `Rollback sin renovar token (${uploadId}): ${err.message}`)
+  }
+
+  for (const fileId of uniqueFiles) {
     try {
-      session.accessToken = await accessToken()
-      await client.request({ session, method: 'DELETE', path: `/upload/${encodeURIComponent(id)}` })
+      await client.request({
+        session,
+        method: 'DELETE',
+        path: `/upload/${encodeURIComponent(uploadId)}/${encodeURIComponent(fileId)}`,
+        retry: false,
+      })
+      rollback.deletedFiles.push(fileId)
     } catch (err) {
-      diagnostics.warn(ID, `No se pudo descartar la subida ${id}: ${err.message}`)
+      if (err.status === 404) {
+        rollback.deletedFiles.push(fileId)
+      } else {
+        rollback.failedFiles.push({ fileId, message: err.message, status: err.status || null })
+        diagnostics.warn(ID, `Rollback: no se pudo borrar el archivo ${fileId} de la sesión ${uploadId}: ${err.message}`)
+      }
     }
   }
 
+  try {
+    await client.request({
+      session,
+      method: 'DELETE',
+      path: `/upload/${encodeURIComponent(uploadId)}`,
+      retry: false,
+    })
+    rollback.sessionClosed = true
+  } catch (err) {
+    if (err.status === 404) {
+      rollback.sessionClosed = true
+    } else {
+      rollback.sessionError = err.message
+      diagnostics.warn(ID, `Rollback: no se pudo cerrar la sesión ${uploadId}: ${err.message}`)
+    }
+  }
+
+  rollback.ok = rollback.sessionClosed && rollback.failedFiles.length === 0
+  if (rollback.ok) {
+    diagnostics.info(ID, `Rollback completado para sesión ${uploadId} (${rollback.deletedFiles.length} archivo(s) eliminado(s)).`)
+  } else {
+    diagnostics.warn(ID, `Rollback incompleto para sesión ${uploadId}: ${rollback.failedFiles.length} archivo(s) sin borrar, sesión cerrada=${rollback.sessionClosed}.`)
+  }
+  return rollback
+}
+
+/**
+ * Sube un capítulo a MangaDex en 4 pasos:
+ *   1. Crear sesión (`POST /upload/begin`) vinculada a `manga` UUID y `groups`.
+ *   2. Subir páginas (`POST /upload/{sessionId}`) en orden (secuencial, tandas de hasta 10 / 40 MB)
+ *      con soporte de `Retry-After` en 429, reintentos en 5xx, `onProgress` y `AbortSignal`.
+ *   3. Confirmar sesión (`POST /upload/{sessionId}/commit`) con `chapterDraft` y `pageOrder`.
+ *   4. Ante fallo o cancelación: rollback borrando archivos (`DELETE /upload/{sessionId}/{fileId}`)
+ *      y cerrando la sesión huérfana (`DELETE /upload/{sessionId}`), devolviendo `err.rollback`.
+ *
+ * chapter: { volume, chapter, title, translatedLanguage, groups: [uuid], externalUrl, publishAt, oneshot, accepted }
+ * files: [{ path, type, size, width, height }] ya en JPEG, PNG o GIF.
+ */
+async function uploadChapter(session, { workId, mangaId, chapter = {}, files = [], signal, onProgress = () => {}, retryBaseMs = DEFAULT_RETRY_BASE_MS }) {
+  const target = validateUploadTarget({
+    mangaId: mangaId ?? workId,
+    groups: chapter?.groups ?? [],
+    translatedLanguage: chapter?.translatedLanguage,
+  })
+  const check = validateChapterInput(chapter, files)
+  const errors = [...new Set([...target.errors, ...check.errors])]
+  if (!files.length && !String(chapter?.externalUrl ?? '').trim()) {
+    errors.push('Agrega al menos una página (o indica una URL externa).')
+  }
+  if (errors.length) {
+    throw new PlatformError(errors.slice(0, 3).join(' '), `${ID}.invalid`, 400)
+  }
+
+  const call = (opts, retryOpts = {}) => requestWithRetry(session, opts, { signal, retryBaseMs, ...retryOpts })
+
   // MangaDex permite una sola subida abierta por cuenta. Solo se descarta si la abrió CapiDeck.
-  const active = await call({ path: '/upload' }).catch((err) => { if (err.code === `${ID}.not_found`) return null; throw err })
+  const active = await call({ path: '/upload' }, { retry429: true, retry5xx: true }).catch((err) => {
+    if (err.code === `${ID}.not_found` || err.status === 404) return null
+    throw err
+  })
   if (active?.data?.id) {
     if (active.data.id !== store().get(DRAFT_KEY)) {
       throw new PlatformError('Ya tienes una subida abierta en MangaDex. Termínala o descártala en la web y vuelve a intentarlo.', `${ID}.busy`, 409)
     }
-    await abandon(active.data.id)
+    await rollbackSession(session, active.data.id, [])
   }
 
-  const begin = await call({ method: 'POST', path: '/upload/begin', json: { manga: String(workId), groups: chapter.groups || [] } })
+  const groups = Array.isArray(chapter.groups) ? chapter.groups.map((g) => String(g).trim()).filter(Boolean) : []
+  const begin = await call(
+    { method: 'POST', path: '/upload/begin', json: { manga: target.mangaId, groups } },
+    { retry429: true, retry5xx: false },
+  )
   const uploadId = begin?.data?.id
   if (!uploadId) throw new PlatformError('MangaDex no abrió la sesión de subida.', `${ID}.upload_failed`)
   store().set(DRAFT_KEY, uploadId)
+  onProgress({ phase: 'sign', sessionId: uploadId })
+  diagnostics.info(ID, `Sesión de subida iniciada (${uploadId}) para manga ${target.mangaId} (${files.length} página(s)).`)
 
+  const uploadedFileIds = new Set()
   try {
     const totalBytes = files.reduce((n, f) => n + f.size, 0)
     const pageOrder = new Array(files.length)
     let doneBytes = 0
     let done = 0
     for (const batch of batches(files)) {
+      if (signal?.aborted) throw cancelled()
       batch.forEach((p) => onProgress({ phase: 'file', index: p.index, status: 'uploading' }))
-      const res = await call({ method: 'POST', path: `/upload/${encodeURIComponent(uploadId)}`, form: await pagesForm(batch), timeoutMs: 10 * 60e3 })
+      const res = await call(
+        { method: 'POST', path: `/upload/${encodeURIComponent(uploadId)}`, form: await pagesForm(batch), timeoutMs: 10 * 60e3 },
+        { retry429: true, retry5xx: true },
+      )
+      // Registrar todos los fileId devueltos antes de validar: si falla una página de la tanda,
+      // rollback también elimina los archivos que sí fueron aceptados.
+      const returned = Array.isArray(res?.data) ? res.data : []
+      for (const item of returned) {
+        if (item?.id) uploadedFileIds.add(item.id)
+      }
       for (const p of batch) {
-        const id = res?.data?.find((d) => d.attributes?.originalFileName === p.name)?.id
+        const id = returned.find((d) => d.attributes?.originalFileName === p.name)?.id
         if (!id) {
           onProgress({ phase: 'file', index: p.index, status: 'error' })
           const detail = res?.errors?.map((e) => e.detail || e.title).filter(Boolean).join(' ')
@@ -457,28 +657,46 @@ async function uploadChapter(session, { workId, chapter, files, signal, onProgre
       onProgress({ phase: 'upload', doneBytes, totalBytes, done, total: files.length })
     }
 
+    if (signal?.aborted) throw cancelled()
     onProgress({ phase: 'create' })
-    const commit = await call({
-      method: 'POST',
-      path: `/upload/${encodeURIComponent(uploadId)}/commit`,
-      json: {
-        chapterDraft: {
-          volume: chapter.oneshot ? null : chapter.volume || null,
-          chapter: chapter.oneshot ? null : String(chapter.chapter),
-          title: chapter.title || null,
-          translatedLanguage: chapter.translatedLanguage,
-        },
-        pageOrder,
+    const chapterDraft = {
+      volume: chapter.oneshot ? null : (chapter.volume || null),
+      chapter: chapter.oneshot ? null : String(chapter.chapter),
+      title: chapter.title || null,
+      translatedLanguage: chapter.translatedLanguage,
+    }
+    const externalUrl = String(chapter.externalUrl ?? '').trim()
+    if (externalUrl) chapterDraft.externalUrl = externalUrl
+    const publishAt = formatPublishAt(chapter.publishAt)
+    if (publishAt) chapterDraft.publishAt = publishAt
+
+    const commit = await call(
+      {
+        method: 'POST',
+        path: `/upload/${encodeURIComponent(uploadId)}/commit`,
+        json: { chapterDraft, pageOrder },
       },
-    })
+      { retry429: true, retry5xx: false },
+    )
     const id = commit?.data?.id
     if (!id) throw new PlatformError('MangaDex no confirmó el capítulo. Revisa tus subidas en la web antes de reintentar.', `${ID}.upload_failed`)
-    return { id, number: chapter.oneshot ? null : Number(chapter.chapter), url: `https://mangadex.org/chapter/${id}` }
-  } catch (err) {
-    await abandon(uploadId)
-    throw err
-  } finally {
     store().set(DRAFT_KEY, null)
+    diagnostics.info(ID, `Capítulo confirmado en MangaDex (id ${id}, ${pageOrder.length} página(s)).`)
+    return {
+      id,
+      sessionId: uploadId,
+      number: chapter.oneshot ? null : Number(chapter.chapter),
+      pages: pageOrder.length,
+      state: publishAt ? 'scheduled' : 'published',
+      publishAt: publishAt || null,
+      url: `https://mangadex.org/chapter/${id}`,
+    }
+  } catch (err) {
+    const rollback = await rollbackSession(session, uploadId, [...uploadedFileIds])
+    onProgress({ phase: 'rollback', rollback })
+    err.rollback = rollback
+    if (rollback.sessionClosed) store().set(DRAFT_KEY, null)
+    throw err
   }
 }
 
@@ -495,4 +713,7 @@ module.exports = {
   listChapters,
   validateMangaUuid,
   uploadChapter,
+  _parseRetryAfterMs: parseRetryAfterMs,
+  _formatPublishAt: formatPublishAt,
+  _rollbackSession: rollbackSession,
 }

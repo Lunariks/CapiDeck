@@ -225,13 +225,14 @@ function renderImTarget() {
       pick))
     return
   }
+  const isMd = state.platform === 'mangadex'
   box.append(el('div', { class: 'im-warn' },
     el('span', { html: ICONS.warn }),
     el('div', {},
-      el('strong', { text: `«${im.manga.title}» no está entre las obras de tu scan.` }),
-      el('p', { text: 'Créala aquí mismo con su ficha, o elígela si ya existe con otro nombre.' }),
+      el('strong', { text: isMd ? `Elige la obra de MangaDex para «${im.manga.title}».` : `«${im.manga.title}» no está entre las obras de tu scan.` }),
+      el('p', { text: isMd ? 'MangaDex gestiona las obras en su sitio web. Elige una obra existente por título, URL o UUID.' : 'Créala aquí mismo con su ficha, o elígela si ya existe con otro nombre.' }),
       el('div', { class: 'im-warn-actions' },
-        el('button', {
+        isMd ? null : el('button', {
           type: 'button', class: 'btn primary small', disabled: im.running,
           onclick: () => openNewWork({ title: im.manga.title, onCreated: imSetWork }),
         }, `Crear la obra en ${plat().label}`),
@@ -239,7 +240,7 @@ function renderImTarget() {
         el('button', {
           type: 'button', class: 'btn ghost small', disabled: im.running,
           onclick: async () => { await loadWorks(); if (im.manga) await imPrepare() },
-        }, 'Ya la creé: recargar obras'),
+        }, isMd ? 'Recargar obras' : 'Ya la creé: recargar obras'),
         activeProfile()?.url ? el('button', { type: 'button', class: 'btn ghost small', onclick: () => window.capi.system.openExternal(activeProfile().url) }, 'Abrir mi scan') : null))))
 }
 
@@ -368,6 +369,9 @@ function renderImList() {
 }
 
 function imProblems() {
+  if (state.platform === 'mangadex' || (typeof isPaused === 'function' && isPaused(state.platform))) {
+    return 'MangaDex no está disponible por el momento. Cambia de plataforma en la ventana principal.'
+  }
   const chosen = imChosen()
   const existing = imExisting()
   const dupes = imDupes()

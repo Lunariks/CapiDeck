@@ -37,16 +37,19 @@ function renderCreditsToggle() {
   const ns = startSheets().length
   const ne = endSheets().length
   const toggle = $('#creditsToggle')
+  const mdToggle = $('#mdCreditsToggle')
   toggle.disabled = n === 0
   if (n === 0) toggle.checked = false
-  if (!n) {
-    $('#creditsDesc').textContent = 'Aún no tienes hojas guardadas. Créalas o agrégalas en Gestionar.'
-  } else {
-    const parts = []
-    if (ns) parts.push(`${ns} inicio`)
-    if (ne) parts.push(`${ne} ${ne === 1 ? 'final' : 'finales'}`)
-    $('#creditsDesc').textContent = `Activas: ${parts.join(' · ')}. El orden y la posición se cambian en Ajustes.`
+  if (mdToggle) {
+    mdToggle.disabled = n === 0
+    mdToggle.checked = toggle.checked
   }
+  const desc = !n
+    ? 'Aún no tienes hojas guardadas. Créalas o agrégalas en Gestionar.'
+    : `Activas: ${[ns ? `${ns} inicio` : '', ne ? `${ne} ${ne === 1 ? 'final' : 'finales'}` : ''].filter(Boolean).join(' · ')}. El orden y la posición se cambian en Ajustes.`
+  $('#creditsDesc').textContent = desc
+  const mdDesc = $('#mdCreditsDesc')
+  if (mdDesc) mdDesc.textContent = desc
 }
 
 function buildCreditRow(s, i, groupList) {
@@ -136,8 +139,10 @@ function applyCredits(data, { keepToggle = true } = {}) {
   if (data.max) credits.max = data.max
   const before = $('#creditsToggle').checked
   renderCreditsToggle()
-  if (credits.list.length && !keepToggle) $('#creditsToggle').checked = credits.defaultOn
-  else if (credits.list.length) $('#creditsToggle').checked = before
+  const nextChecked = credits.list.length ? (keepToggle ? before : credits.defaultOn) : false
+  if (credits.list.length) $('#creditsToggle').checked = nextChecked
+  const mdToggle = $('#mdCreditsToggle')
+  if (mdToggle) mdToggle.checked = $('#creditsToggle').checked
   renderCreditsPrefs()
 }
 
@@ -230,10 +235,19 @@ function initCredits() {
   $('#creditsEndAdd').addEventListener('click', () => addCredits('end'))
   $('#creditsStartCreate').addEventListener('click', () => openCreditEditor('start'))
   $('#creditsEndCreate').addEventListener('click', () => openCreditEditor('end'))
+  const mainToggle = $('#creditsToggle')
+  const mdToggle = $('#mdCreditsToggle')
+  mainToggle.addEventListener('change', () => { if (mdToggle) mdToggle.checked = mainToggle.checked })
+  if (mdToggle) mdToggle.addEventListener('change', () => { mainToggle.checked = mdToggle.checked })
+  const mdManage = $('#mdCreditsManage')
+  if (mdManage) mdManage.addEventListener('click', () => $('#prefsBtn').click())
   $('#creditsManage').addEventListener('click', () => $('#prefsBtn').click())
   $('#prefCreditsDefault').addEventListener('change', async (e) => {
     credits.defaultOn = e.target.checked
-    if (credits.list.length) $('#creditsToggle').checked = credits.defaultOn
+    if (credits.list.length) {
+      mainToggle.checked = credits.defaultOn
+      if (mdToggle) mdToggle.checked = credits.defaultOn
+    }
     const res = await window.capi.settings.setCreditsDefault(e.target.checked)
     if (!res.ok) toast('error', 'No se pudo guardar el ajuste', res.error.message)
   })

@@ -19,7 +19,9 @@ const also = {
 const alsoOnKey = () => `also:${state.platform}`
 const alsoMapKey = (p) => `alsoMap:${state.platform}:${accountKey()}:${p}`
 // MangaDex pide grupo, idioma y condiciones propios: no entra en «También a…».
-const otherPlatforms = () => (state.platform === 'mangadex' ? [] : PLATFORM_IDS.filter((p) => p !== state.platform && p !== 'mangadex'))
+const otherPlatforms = () => (state.platform === 'mangadex'
+  ? []
+  : PLATFORM_IDS.filter((p) => p !== state.platform && p !== 'mangadex' && (typeof isPaused !== 'function' || !isPaused(p))))
 
 function alsoMap(p) {
   try { return JSON.parse(localStorage.getItem(alsoMapKey(p)) || '{}') } catch { return {} }

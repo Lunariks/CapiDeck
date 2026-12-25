@@ -436,6 +436,20 @@ function ceWrapWordsNoEllipsis(ctx, text, maxWidth) {
   return lines
 }
 
+/** Ajusta tamaño de fuente en una sola línea sin truncar con «…». */
+function ceFitSingleLine(ctx, text, { maxWidth, maxFontSize = 28, minFontSize = 11, fontTemplate }) {
+  const raw = String(text || '').trim()
+  if (!raw) return { text: '', fontSize: maxFontSize }
+  const start = Math.max(minFontSize, Math.round(maxFontSize))
+  const floor = Math.max(8, Math.round(minFontSize))
+  for (let sz = start; sz >= floor; sz -= 1) {
+    ctx.font = fontTemplate(sz)
+    if (ctx.measureText(raw).width <= maxWidth) return { text: raw, fontSize: sz }
+  }
+  ctx.font = fontTemplate(floor)
+  return { text: raw, fontSize: floor }
+}
+
 /** Ajusta tamaño de fuente y saltos de línea sin truncar nunca con «…». */
 function ceFitWrappedText(ctx, text, { maxWidth, maxLines = 3, maxFontSize = 32, minFontSize = 14, fontTemplate, lineHeightRatio = 1.15 }) {
   const raw = String(text || '').trim()
@@ -673,12 +687,16 @@ function ceDrawLogoOrMonogram(ctx, logoImg, x, y, size, scanName, accent, textHe
 
 function ceActiveScanName() {
   if (typeof isCapibara === 'function' && isCapibara()) return activeProfile()?.name || 'Mi Scan'
+  if (state.platform === 'mangadex' && typeof md !== 'undefined' && !md.noGroup && md.groups?.[0]?.name) {
+    return md.groups[0].name
+  }
   return (typeof accountName === 'function' && accountName(state.platform)) || plat().full || 'Mi Scan'
 }
 
 const CE_PLATFORM_LOGO_ASSETS = {
   capibara: 'assets/logo-capibara.png',
   lectorxd: 'assets/logo-lectorxd.png',
+  mangadex: 'assets/logo-mangadex.svg',
   noneone: 'assets/logo-noneone.png',
 }
 
@@ -843,7 +861,7 @@ function ceNormalizeConfig(raw = {}) {
   const startStaffStyle = ['ribbon', 'line', 'pill'].includes(raw.startStaffStyle)
     ? raw.startStaffStyle
     : 'ribbon'
-  const endPreset = ['editorial-art', 'community-banner'].includes(raw.endPreset)
+  const endPreset = ['editorial-art', 'community-banner', 'editorial-colophon'].includes(raw.endPreset)
     ? raw.endPreset
     : 'editorial-art'
   const endRatio = ['auto', 'wide', 'vertical'].includes(raw.endRatio) ? raw.endRatio : 'auto'
@@ -935,8 +953,11 @@ function ceComputeEndLayoutMetrics(cfg, { hasArt = false, hasCover = false } = {
   const alignCenter = (cfg.endAlign === 'center' && !useSideArt) || useCenterArt
   const hasLogo = cfg.showScanLogo !== false
   const hasScanName = cfg.showScanName !== false
-  const cardH = Math.round((isWide ? 82 : 86) * (cfg.endSpacing === 'compact' ? 0.9 : 1))
-  const cardGap = Math.round((isWide ? 14 : 13) * gapMul)
+  const isColophon = cfg.endPreset === 'editorial-colophon'
+  const cardH = isColophon
+    ? Math.round((isWide ? 66 : 68) * (cfg.endSpacing === 'compact' ? 0.92 : (cfg.endSpacing === 'airy' ? 1.1 : 1)))
+    : Math.round((isWide ? 82 : 86) * (cfg.endSpacing === 'compact' ? 0.9 : 1))
+  const cardGap = isColophon ? 0 : Math.round((isWide ? 14 : 13) * gapMul)
   const logoSz = hasLogo && !hasScanName ? (isWide ? 184 : 158) : (isWide ? 138 : 118)
   const logoMaxW = hasLogo && !hasScanName ? (isWide ? 420 : 340) : logoSz
   let headerH = 0
@@ -3103,6 +3124,80 @@ function ceDrawEndLinkCardBicolor(ctx, row, x, y, w, h, { accentHex, isDark, sho
   }
 }
 
+function ceColophonIconColWidth(activeLinks, cardH, brandIcons, scanLogoImg) {
+  const iconSz = Math.min(30, cardH - 18)
+  let maxW = Math.max(32, iconSz)
+  for (const row of activeLinks || []) {
+    const brandImg = (brandIcons && brandIcons[row.type]) || (row.type === 'web' ? scanLogoImg : null)
+    if (brandImg && brandImg.width && brandImg.height && (brandImg.width / brandImg.height) > 1.8) {
+      maxW = Math.max(maxW, Math.min(78, Math.round(iconSz * 2.2)))
+    }
+  }
+  return maxW
+}
+
+function ceDrawEndLinkRowEditorial(ctx, row, x, y, w, h, { textHex, accentHex, isDark, brandIcons = null, scanLogoImg = null, isFirst = false, iconColW = 36 }) {
+  const meta = CE_LINK_TYPES.find((t) => t.value === row.type) || CE_LINK_TYPES[0]
+  const topLabel = (row.label || meta.defaultLabel).toUpperCase()
+  const mainVal = row.url || meta.placeholder
+  const ruleColor = ceHexToRgba(textHex, isDark ? 0.24 : 0.2)
+  const topY = Math.round(y) + 0.5
+  const botY = Math.round(y + h) + 0.5
+
+  if (isFirst) {
+    ctx.strokeStyle = ruleColor
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(x, topY)
+    ctx.lineTo(x + w, topY)
+    ctx.stroke()
+  }
+
+  ctx.strokeStyle = ruleColor
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(x, botY)
+  ctx.lineTo(x + w, botY)
+  ctx.stroke()
+
+  const iconSz = Math.min(30, h - 18)
+  const brandImg = (brandIcons && brandIcons[row.type]) || (row.type === 'web' ? scanLogoImg : null)
+  const imgRatio = brandImg && brandImg.width && brandImg.height ? brandImg.width / brandImg.height : 1
+  const iconBoxW = brandImg && imgRatio > 1.8 ? Math.min(iconColW, Math.round(iconSz * 2.2)) : Math.min(iconColW, iconSz)
+  const iconY = Math.round(y + (h - iconSz) / 2)
+
+  if (brandImg) {
+    ceDrawContainImage(ctx, brandImg, x + 2, iconY, iconBoxW, iconSz, 0, 0.5)
+  } else {
+    ceDrawLinkGlyph(ctx, row.type, x + Math.round(iconBoxW / 2) + 2, y + h / 2, accentHex)
+  }
+
+  const textX = x + iconColW + 16
+  const maxTextW = Math.max(100, w - (textX - x) - 8)
+  ctx.textAlign = 'left'
+
+  const lblFit = ceFitSingleLine(ctx, topLabel, {
+    maxWidth: maxTextW,
+    maxFontSize: 11.5,
+    minFontSize: 10,
+    fontTemplate: (sz) => `700 ${sz}px "Segoe UI", system-ui, sans-serif`,
+  })
+  const labelColor = isDark && ceIsDark(accentHex) ? ceMixHex(accentHex, textHex, 0.45) : accentHex
+  ctx.fillStyle = labelColor
+  ctx.font = `700 ${lblFit.fontSize}px "Segoe UI", system-ui, sans-serif`
+  ctx.fillText(lblFit.text, textX, Math.round(y + h * 0.37))
+
+  const valFit = ceFitSingleLine(ctx, mainVal, {
+    maxWidth: maxTextW,
+    maxFontSize: 19,
+    minFontSize: 13,
+    fontTemplate: (sz) => `700 ${sz}px Georgia, "Times New Roman", serif`,
+  })
+  ctx.fillStyle = textHex
+  ctx.font = `700 ${valFit.fontSize}px Georgia, "Times New Roman", serif`
+  ctx.fillText(valFit.text, textX, Math.round(y + h * 0.77))
+}
+
 function ceDrawEndCenterArt(ctx, w, h, artImg, cfg, bgHex, isDark, { drawImage = true, drawVeil = true } = {}) {
   if (!artImg) return
   if (drawImage) {
@@ -3162,15 +3257,46 @@ function ceRenderEnd(ctx, w, h, cfg, assets = {}) {
   const logoImg = assets.logoImg || null
   const coverImg = cfg.showCover ? assets.coverImg : null
   const brandIcons = assets.brandIcons || null
+  const isColophon = cfg.endPreset === 'editorial-colophon'
   const m = ceComputeEndLayoutMetrics(cfg, { hasArt: Boolean(artImg), hasCover: Boolean(coverImg) })
 
+  const drawColophonFrame = () => {
+    const inset = 22
+    const fx = inset + 0.5
+    const fy = inset + 0.5
+    const fw = w - inset * 2 - 1
+    const fh = h - inset * 2 - 1
+    const tick = 16
+    ctx.save()
+    ctx.strokeStyle = ceHexToRgba(textHex, isDark ? 0.24 : 0.22)
+    ctx.lineWidth = 1
+    ctx.strokeRect(fx, fy, fw, fh)
+    ctx.strokeStyle = ceHexToRgba(accentHex, isDark ? 0.55 : 0.48)
+    ctx.lineWidth = 1.5
+    ctx.lineCap = 'square'
+    ctx.beginPath()
+    ctx.moveTo(fx, fy + tick); ctx.lineTo(fx, fy); ctx.lineTo(fx + tick, fy)
+    ctx.moveTo(fx + fw - tick, fy); ctx.lineTo(fx + fw, fy); ctx.lineTo(fx + fw, fy + tick)
+    ctx.moveTo(fx, fy + fh - tick); ctx.lineTo(fx, fy + fh); ctx.lineTo(fx + tick, fy + fh)
+    ctx.moveTo(fx + fw - tick, fy + fh); ctx.lineTo(fx + fw, fy + fh); ctx.lineTo(fx + fw, fy + fh - tick)
+    ctx.stroke()
+    ctx.restore()
+  }
+
   if (showBg) {
-    const g = ctx.createLinearGradient(0, 0, w, h)
-    g.addColorStop(0, bgHex)
-    g.addColorStop(1, bgEnd)
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, w, h)
-    ceApplyTexture(ctx, w, h, cfg.texture, isDark)
+    if (isColophon) {
+      ctx.fillStyle = bgHex
+      ctx.fillRect(0, 0, w, h)
+      ceApplyTexture(ctx, w, h, cfg.texture, isDark)
+      if (!artImg) drawColophonFrame()
+    } else {
+      const g = ctx.createLinearGradient(0, 0, w, h)
+      g.addColorStop(0, bgHex)
+      g.addColorStop(1, bgEnd)
+      ctx.fillStyle = g
+      ctx.fillRect(0, 0, w, h)
+      ceApplyTexture(ctx, w, h, cfg.texture, isDark)
+    }
   }
 
   if (m.useCenterArt && artImg) {
@@ -3191,6 +3317,10 @@ function ceRenderEnd(ctx, w, h, cfg, assets = {}) {
     }
   }
 
+  if (isColophon && artImg && (mask === 'all' || (m.useCenterArt ? showVeil : showBg))) {
+    drawColophonFrame()
+  }
+
   const artOnRight = cfg.artSide !== 'left'
   const padX = m.isWide ? 66 : 56
   const colW = m.useSideArt ? Math.round(w * 0.51) : (m.useCenterArt ? Math.min(720, w - padX * 2) : (w - padX * 2))
@@ -3208,6 +3338,13 @@ function ceRenderEnd(ctx, w, h, cfg, assets = {}) {
   const logoMaxW = m.logoMaxW || logoSz
   const hasLogo = m.hasLogo !== false
   const hasScanName = m.hasScanName !== false
+  const scanDisplayFont = isColophon
+    ? (sz) => `700 ${sz}px Georgia, "Times New Roman", serif`
+    : (sz) => `800 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+  const scanSoloFont = isColophon
+    ? (sz) => `700 ${sz}px Georgia, "Times New Roman", serif`
+    : (sz) => `900 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+
   if (hasLogo && hasScanName) {
     if (alignCenter) {
       if (showLogo) {
@@ -3217,10 +3354,16 @@ function ceRenderEnd(ctx, w, h, cfg, assets = {}) {
       if (showScan) {
         ctx.textAlign = 'center'
         ctx.fillStyle = textHex
-        ctx.font = '800 36px "Segoe UI Variable Display", "Segoe UI", sans-serif'
-        ctx.fillText(ceClipText(ctx, cfg.scanName || 'Mi Scan', colW), anchorX, y + 28)
+        const sFit = ceFitSingleLine(ctx, cfg.scanName || 'Mi Scan', {
+          maxWidth: colW,
+          maxFontSize: 36,
+          minFontSize: 18,
+          fontTemplate: scanDisplayFont,
+        })
+        ctx.font = scanDisplayFont(sFit.fontSize)
+        ctx.fillText(sFit.text, anchorX, y + 28)
         ctx.fillStyle = accentHex
-        ctx.fillRect(anchorX - 24, y + 40, 48, 3)
+        ctx.fillRect(anchorX - 24, y + 40, 48, isColophon ? 2 : 3)
       }
       y += 62
     } else {
@@ -3232,10 +3375,16 @@ function ceRenderEnd(ctx, w, h, cfg, assets = {}) {
         const bw = colW - logoSz - 22
         ctx.textAlign = 'left'
         ctx.fillStyle = textHex
-        ctx.font = `800 ${m.isWide ? 40 : 34}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
-        ctx.fillText(ceClipText(ctx, cfg.scanName || 'Mi Scan', bw), bx, y + logoSz * 0.56)
+        const sFit = ceFitSingleLine(ctx, cfg.scanName || 'Mi Scan', {
+          maxWidth: bw,
+          maxFontSize: m.isWide ? 40 : 34,
+          minFontSize: 18,
+          fontTemplate: scanDisplayFont,
+        })
+        ctx.font = scanDisplayFont(sFit.fontSize)
+        ctx.fillText(sFit.text, bx, y + logoSz * 0.56)
         ctx.fillStyle = accentHex
-        ctx.fillRect(bx, y + logoSz * 0.72, 46, 3.5)
+        ctx.fillRect(bx, y + logoSz * 0.72, 46, isColophon ? 2 : 3.5)
       }
       y += logoSz + 24
     }
@@ -3251,27 +3400,42 @@ function ceRenderEnd(ctx, w, h, cfg, assets = {}) {
     y += logoSz + 22
   } else if (hasScanName) {
     if (showScan) {
-      const fSz = m.isWide ? 50 : 44
-      ctx.font = `900 ${fSz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+      const sFit = ceFitSingleLine(ctx, cfg.scanName || 'Mi Scan', {
+        maxWidth: colW,
+        maxFontSize: m.isWide ? 50 : 44,
+        minFontSize: 20,
+        fontTemplate: scanSoloFont,
+      })
+      ctx.font = scanSoloFont(sFit.fontSize)
       ctx.textAlign = alignCenter ? 'center' : 'left'
       ctx.fillStyle = textHex
-      ctx.fillText(ceClipText(ctx, cfg.scanName || 'Mi Scan', colW), anchorX, y + fSz * 0.85)
+      ctx.fillText(sFit.text, anchorX, y + sFit.fontSize * 0.85)
       ctx.fillStyle = accentHex
-      if (alignCenter) ctx.fillRect(anchorX - 36, y + fSz + 6, 72, 4)
-      else ctx.fillRect(colX, y + fSz + 6, 68, 4)
+      if (alignCenter) ctx.fillRect(anchorX - 36, y + sFit.fontSize + 6, 72, isColophon ? 2 : 4)
+      else ctx.fillRect(colX, y + sFit.fontSize + 6, 68, isColophon ? 2 : 4)
     }
     y += (m.isWide ? 72 : 64) + 18
   }
 
   if (cfg.tagline) {
-    ctx.font = `600 ${m.isWide ? 22 : 19}px "Segoe UI", system-ui, sans-serif`
-    const tLines = ceWrapLines(ctx, cfg.tagline, colW, 2)
+    const tagFont = isColophon
+      ? (sz) => `italic 400 ${sz}px Georgia, "Times New Roman", serif`
+      : (sz) => `600 ${sz}px "Segoe UI", system-ui, sans-serif`
+    const tFit = ceFitWrappedText(ctx, cfg.tagline, {
+      maxWidth: colW,
+      maxLines: 2,
+      maxFontSize: m.isWide ? 22 : 19,
+      minFontSize: 13,
+      fontTemplate: tagFont,
+      lineHeightRatio: 1.25,
+    })
     if (showTagline) {
       ctx.textAlign = alignCenter ? 'center' : 'left'
       ctx.fillStyle = ceHexToRgba(textHex, 0.88)
-      tLines.forEach((line, i) => ctx.fillText(line, anchorX, y + 20 + i * 27))
+      ctx.font = tagFont(tFit.fontSize)
+      tFit.lines.forEach((line, i) => ctx.fillText(line, anchorX, y + 20 + i * tFit.lineHeight))
     }
-    y += tLines.length * 27 + 20
+    y += tFit.lines.length * tFit.lineHeight + 20
   }
 
   if (coverImg) {
@@ -3308,41 +3472,84 @@ function ceRenderEnd(ctx, w, h, cfg, assets = {}) {
   }
 
   let webTabUsed = false
+  const colophonIconColW = isColophon ? ceColophonIconColWidth(m.activeLinks, m.cardH, brandIcons, logoImg) : 0
   m.activeLinks.forEach((row, idx) => {
     const showTab = row.type === 'web' && !webTabUsed
     if (showTab) webTabUsed = true
     if (showLinks && (linkOnlyIdx == null || linkOnlyIdx === idx)) {
-      ceDrawEndLinkCardBicolor(ctx, row, colX, y, colW, m.cardH, {
-        accentHex,
-        isDark,
-        showTab,
-        brandIcons,
-        scanLogoImg: logoImg,
-      })
+      if (isColophon) {
+        ceDrawEndLinkRowEditorial(ctx, row, colX, y, colW, m.cardH, {
+          textHex,
+          accentHex,
+          isDark,
+          brandIcons,
+          scanLogoImg: logoImg,
+          isFirst: idx === 0,
+          iconColW: colophonIconColW,
+        })
+      } else {
+        ceDrawEndLinkCardBicolor(ctx, row, colX, y, colW, m.cardH, {
+          accentHex,
+          isDark,
+          showTab,
+          brandIcons,
+          scanLogoImg: logoImg,
+        })
+      }
     }
     y += m.cardH + m.cardGap
   })
 
   if (cfg.footerNote && showFooter) {
     y += 14
-    const pillW = Math.min(colW, 220)
-    const pillH = 30
+    const footerFont = isColophon
+      ? (sz) => `700 ${sz}px Georgia, "Times New Roman", serif`
+      : (sz) => `700 ${sz}px "Segoe UI", system-ui, sans-serif`
+    const maxNoteW = Math.max(120, colW - 36)
+    const fFit = ceFitSingleLine(ctx, cfg.footerNote, {
+      maxWidth: maxNoteW,
+      maxFontSize: 13.5,
+      minFontSize: 11,
+      fontTemplate: footerFont,
+    })
+    ctx.font = footerFont(fFit.fontSize)
+    const measuredW = ctx.measureText(fFit.text).width
     const fcx = alignCenter ? anchorX : colX + colW / 2
-    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.6)'
-    ceRoundRect(ctx, fcx - pillW / 2, y, pillW, pillH, 99)
-    ctx.fill()
-    ctx.strokeStyle = accentHex
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(fcx - pillW / 2 - 24, y + pillH / 2)
-    ctx.lineTo(fcx - pillW / 2 - 8, y + pillH / 2)
-    ctx.moveTo(fcx + pillW / 2 + 8, y + pillH / 2)
-    ctx.lineTo(fcx + pillW / 2 + 24, y + pillH / 2)
-    ctx.stroke()
-    ctx.textAlign = 'center'
-    ctx.fillStyle = textHex
-    ctx.font = '700 13.5px "Segoe UI", system-ui, sans-serif'
-    ctx.fillText(ceClipText(ctx, cfg.footerNote, pillW - 24), fcx, y + 20)
+    if (isColophon) {
+      const ruleSpan = Math.min(colW, Math.max(180, Math.round(measuredW + 56)))
+      const sideLen = Math.floor((ruleSpan - measuredW) / 2) - 12
+      if (sideLen >= 10) {
+        const ruleY = Math.round(y + 15) + 0.5
+        ctx.strokeStyle = accentHex
+        ctx.lineWidth = 1.25
+        ctx.beginPath()
+        ctx.moveTo(fcx - ruleSpan / 2, ruleY)
+        ctx.lineTo(fcx - measuredW / 2 - 12, ruleY)
+        ctx.moveTo(fcx + measuredW / 2 + 12, ruleY)
+        ctx.lineTo(fcx + ruleSpan / 2, ruleY)
+        ctx.stroke()
+      }
+      ctx.textAlign = 'center'
+      ctx.fillStyle = textHex
+      ctx.fillText(fFit.text, fcx, y + 20)
+    } else {
+      const pillW = Math.min(colW, Math.max(180, Math.round(measuredW + 36)))
+      const pillH = 30
+      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.6)'
+      ceRoundRect(ctx, fcx - pillW / 2, y, pillW, pillH, 99)
+      ctx.fill()
+      ctx.strokeStyle = accentHex
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(fcx - pillW / 2 - 24, y + pillH / 2)
+      ctx.lineTo(fcx - pillW / 2 - 8, y + pillH / 2)
+      ctx.moveTo(fcx + pillW / 2 + 8, y + pillH / 2)
+      ctx.lineTo(fcx + pillW / 2 + 24, y + pillH / 2)
+      ctx.stroke()
+      ctx.textAlign = 'center'
+      ctx.fillStyle = textHex
+      ctx.fillText(fFit.text, fcx, y + 20)
+    }
   }
 
   ctx.restore()

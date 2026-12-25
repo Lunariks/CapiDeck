@@ -33,6 +33,9 @@ const LOCAL_NOTES = {
       '### Exportación PSD y presets',
       '- Exportación **PSD a 300 PPI** con capas individuales por elemento y texto editable (`TySh`), además de descarga en **WebP** y **PNG**.',
       '- **Presets reutilizables** por orientación y mejora visual de los menús desplegables en tema oscuro y claro.',
+      '',
+      '### MangaDex',
+      '- **Pausado temporalmente** en la interfaz por cambios de API/permisos de Personal Client; el módulo de subida y rollback permanece integrado para reactivarse más adelante.',
     ].join('\n'),
   },
   '1.8.1': {

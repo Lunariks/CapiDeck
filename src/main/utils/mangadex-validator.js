@@ -11,14 +11,45 @@ const MAX_CHAPTER_BYTES = 300 * MB
 const MAX_SIDE = 10000
 const MAX_PAGES = 500
 const TYPES = ['image/jpeg', 'image/png', 'image/gif']
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const EXTERNAL_URL_RE = /^https?:\/\/.+/i
 const NUMBER = /^(0|[1-9]\d*)(\.\d+)?$/
 const NUMBER_IN_TITLE = /\b(vol(umen|ume)?|tomo|cap([ií]tulo)?|ch(apter)?)\.?\s*\d/i
+
+/** Extrae un UUID válido de MangaDex desde un ID directo o una URL /title/<uuid>. */
+function extractMangaId(raw) {
+  const value = String(raw ?? '').trim()
+  if (!value) return null
+  const fromUrl = /\/title\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(value)?.[1]
+  if (fromUrl) return fromUrl
+  return UUID_RE.test(value) ? value : null
+}
+
+/** Valida los requisitos previos de destino para una subida a MangaDex. */
+function validateUploadTarget({ mangaId, workId, groups = [], translatedLanguage } = {}) {
+  const errors = []
+  const resolvedId = extractMangaId(mangaId ?? workId)
+  if (!resolvedId) {
+    errors.push('El ID de la obra de MangaDex debe ser un UUID válido.')
+  }
+  if (!Array.isArray(groups)) {
+    errors.push('La lista de grupos de MangaDex no es válida.')
+  } else if (groups.some((g) => !UUID_RE.test(String(g ?? '').trim()))) {
+    errors.push('Cada grupo de MangaDex debe ser un UUID válido.')
+  }
+  if (!String(translatedLanguage ?? '').trim()) {
+    errors.push('Elige el idioma de traducción.')
+  }
+  return { isValid: errors.length === 0, errors, mangaId: resolvedId }
+}
 
 function validateChapterInput(chapter = {}, files = []) {
   const errors = []
   const volume = String(chapter.volume ?? '').trim()
   const number = String(chapter.chapter ?? '').trim()
   const title = String(chapter.title ?? '').trim()
+  const externalUrl = String(chapter.externalUrl ?? '').trim()
+  const publishAt = String(chapter.publishAt ?? '').trim()
 
   if (!chapter.oneshot) {
     if (!number) errors.push('Indica el número de capítulo (o marca Oneshot).')
@@ -28,6 +59,17 @@ function validateChapterInput(chapter = {}, files = []) {
   if (NUMBER_IN_TITLE.test(title)) errors.push('El nombre del capítulo no debe incluir el tomo ni el número.')
   if (!chapter.translatedLanguage) errors.push('Elige el idioma de traducción.')
   if (!chapter.accepted) errors.push('Confirma las condiciones de MangaDex.')
+  if (externalUrl) {
+    if (externalUrl.length > 512) errors.push('La URL externa no puede superar los 512 caracteres.')
+    else if (!EXTERNAL_URL_RE.test(externalUrl)) errors.push('La URL externa debe empezar por http:// o https://.')
+  }
+  if (publishAt && Number.isNaN(new Date(publishAt).getTime())) {
+    errors.push('La fecha de publicación programada no es válida.')
+  }
+  if (chapter.groups !== undefined) {
+    if (!Array.isArray(chapter.groups)) errors.push('La lista de grupos de MangaDex no es válida.')
+    else if (chapter.groups.some((g) => !UUID_RE.test(String(g ?? '').trim()))) errors.push('Cada grupo de MangaDex debe ser un UUID válido.')
+  }
 
   if (files.length > MAX_PAGES) errors.push(`Máximo ${MAX_PAGES} páginas por capítulo.`)
   let total = 0
@@ -59,4 +101,15 @@ function imageSize(buf) {
   return {}
 }
 
-module.exports = { validateChapterInput, imageSize, TYPES }
+module.exports = {
+  validateChapterInput,
+  validateUploadTarget,
+  extractMangaId,
+  imageSize,
+  TYPES,
+  UUID_RE,
+  MAX_PAGE_BYTES,
+  MAX_CHAPTER_BYTES,
+  MAX_SIDE,
+  MAX_PAGES,
+}

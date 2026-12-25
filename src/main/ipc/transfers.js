@@ -43,6 +43,24 @@ function registerUpload() {
       },
       { key: requireKey, signal, onProgress: (p) => mainWindow.send('upload:progress', p) }))
   })
+  // Canal dedicado para subir capítulos a MangaDex (sin creación de obra, con rollback).
+  handle('mangadex:uploadChapter', async (payload = {}) => {
+    const workId = payload.workId ?? payload.mangaId
+    return tasks.upload.run((signal) => platforms.upload(
+      {
+        chapter: payload.chapter,
+        files: payload.files,
+        targets: [{ platform: 'mangadex', workId }],
+        workTitle: String(payload.workTitle || ''),
+        workCover: String(payload.workCover || ''),
+        announce: Boolean(payload.announce),
+        note: String(payload.note || ''),
+        credits: Boolean(payload.credits),
+        creditSheets: Array.isArray(payload.creditSheets) ? payload.creditSheets : null,
+        creditsUi: payload.creditsUi,
+      },
+      { key: requireKey, signal, onProgress: (p) => mainWindow.send('upload:progress', p) }))
+  })
   // Al terminar una tanda se envían (o programan) los avisos de Discord.
   handle('discord:flush', () => announce.flush(async (platform, workId, title) => {
     // La obra de MangaDex puede no estar entre las seguidas: se pide por su id.

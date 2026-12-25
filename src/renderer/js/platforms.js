@@ -109,6 +109,10 @@ function refreshConnected() {
 /* ---------- Aplicar la plataforma activa ---------- */
 
 function renderPlatform() {
+  if (isPaused(state.platform)) {
+    state.platform = usable(state.platform)
+    refreshConnected()
+  }
   const p = plat()
   document.body.dataset.platform = state.platform
   document.body.dataset.caps = p.caps.join(' ')
@@ -140,7 +144,7 @@ function renderPlatform() {
   renderPlatformMenu()
 }
 
-/** Plataformas en pausa: se ven en el menú pero no se pueden elegir. Poner en true para reactivar MangaDex. */
+/** Plataformas en pausa: se ven en el menú pero no se pueden elegir. */
 const PLATFORM_PAUSED = { mangadex: 'No disponible por el momento' }
 const isPaused = (id) => Boolean(PLATFORM_PAUSED[id])
 const usable = (id) => (PLATFORMS[id] && !isPaused(id) ? id : 'capibara')
@@ -219,6 +223,7 @@ function applyActivePlatform(id, { animate = false } = {}) {
 let accountFor = null
 
 function openAccountModal(p = state.platform) {
+  if (isPaused(p)) return toast('info', `${plat(p).full}: ${PLATFORM_PAUSED[p]}`)
   if (isCapibara(p)) return openKeyModal()
   accountFor = p
   const meta = plat(p)
@@ -235,7 +240,9 @@ function openAccountModal(p = state.platform) {
     $('#accountPass').closest('label').querySelector('.label').textContent = meta.passLabel || 'Contraseña'
     $('#accountUser').type = p === 'mangation' ? 'email' : 'text'
     $('#accountUser').placeholder = meta.userPlaceholder || ''
-    $('#accountUser').value = s?.user?.baseUrl || meta.defaultBase || ''
+    $('#accountUser').value = meta.defaultBase
+      ? (s?.user?.baseUrl || meta.defaultBase || '')
+      : (s?.user?.username || s?.user?.email || '')
     $('#accountPass').value = ''
     $('#accountPass').type = 'password'
   }
@@ -357,6 +364,24 @@ function onSessionExpired(error) {
   if (!isImportWindow) openAccountModal(p)
 }
 
+/** Actualiza el botón selector de obra de MangaDex con portada, título y UUID. */
+function renderMangaWorkTrigger() {
+  const value = $('#mangaWorkValue')
+  if (!value) return
+  const work = state.selectedWork
+  if (!work) {
+    value.replaceChildren(el('span', { class: 'placeholder', text: 'Buscar obra o pegar UUID / URL…' }))
+    return
+  }
+  const hasCover = Boolean(work.coverUrl || work.cover)
+  const nodes = []
+  if (hasCover && typeof coverImg === 'function') nodes.push(coverImg(work, 'cover lg'))
+  nodes.push(el('div', { class: 'work-text' },
+    el('span', { class: 'work-title', text: work.title || work.id, title: work.title || work.id }),
+    el('small', { class: 'muted', text: work.id })))
+  value.replaceChildren(...nodes)
+}
+
 /* ---------- Arranque ---------- */
 
 async function initPlatforms() {
@@ -367,6 +392,7 @@ async function initPlatforms() {
     state.platformInfo = res.data.info || null
     for (const p of PLATFORM_IDS) appliedSession[p] = sessionSig(state.sessions[p])
   }
+  refreshConnected()
   renderPlatform()
 
   $('#platformBtn').addEventListener('click', () => ($('#platformMenu').hidden ? openPlatformMenu() : closePlatformMenu()))
@@ -400,13 +426,84 @@ async function initPlatforms() {
   const mangaWorkTrigger = $('#mangaWorkTrigger')
   const mangaWorkPop = $('#mangaWorkPop')
   const mangaWorkSearch = $('#mangaWorkSearch')
-  const mangaWorkValue = $('#mangaWorkValue')
   const mangaWorkList = $('#mangaWorkList')
   let mangaSearchTimer = null
+  let mangaActiveIndex = 0
+  let mangaItems = []
 
   function closeMangaWorkPop() {
     mangaWorkPop.hidden = true
     mangaWorkTrigger.setAttribute('aria-expanded', 'false')
+  }
+
+  const mangaMessage = (text) => {
+    mangaItems = []
+    mangaActiveIndex = 0
+    mangaWorkList.replaceChildren(el('li', { class: 'empty', text }))
+  }
+
+  function pickMangaWork(w) {
+    if (!w) return
+    const title = w.title || w.id
+    closeMangaWorkPop()
+    selectWork({ ...w, id: w.id, title, coverUrl: w.coverUrl || w.cover || null }, { refreshChapters: true })
+    renderMangaWorkTrigger()
+  }
+
+  function setMangaActive(i) {
+    const options = $$('#mangaWorkList li[role="option"]')
+    if (!options.length) return
+    mangaActiveIndex = Math.max(0, Math.min(options.length - 1, i))
+    options.forEach((li, idx) => li.classList.toggle('active', idx === mangaActiveIndex))
+    options[mangaActiveIndex]?.scrollIntoView?.({ block: 'nearest' })
+  }
+
+  function renderMangaResults(list, emptyText = 'Sin resultados.') {
+    if (!Array.isArray(list) || !list.length) return mangaMessage(emptyText)
+    mangaItems = list
+    mangaActiveIndex = 0
+    mangaWorkList.replaceChildren(...list.map((w, i) => {
+      const thumb = (w.coverUrl || w.cover) && typeof coverImg === 'function' ? coverImg(w) : null
+      return el('li', {
+        role: 'option',
+        class: i === mangaActiveIndex ? 'active' : '',
+        'aria-selected': String(state.selectedWork != null && String(state.selectedWork.id) === String(w.id)),
+        onmousemove: () => setMangaActive(i),
+        onclick: () => pickMangaWork(w),
+      }, thumb, el('div', { class: 'work-text' },
+        el('span', { class: 'work-title', text: w.title || '(sin título)', title: w.title || w.id }),
+        el('small', { class: 'muted', text: w.id })))
+    }))
+  }
+
+  function knownMangaWorks() {
+    if (typeof pickerBaseWorks === 'function') return pickerBaseWorks()
+    return Array.isArray(state.works) ? state.works : []
+  }
+
+  function renderDefaultMangaWorks() {
+    const known = knownMangaWorks()
+    if (known.length) return renderMangaResults(known)
+    if (state.worksLoading) return mangaMessage('Cargando obras seguidas…')
+    mangaMessage(state.hasKey
+      ? 'Escribe un título, URL o UUID para buscar en MangaDex.'
+      : 'Escribe un título, URL o UUID (el catálogo es público).')
+  }
+
+  let mangaSearchSeq = 0
+
+  async function runMangaSearch(q, seq) {
+    mangaMessage('Buscando…')
+    const res = await window.capi.platform.searchCatalog('mangadex', q)
+    if (seq !== mangaSearchSeq) return []
+    if (!res.ok) {
+      mangaMessage(res.error.message)
+      return []
+    }
+    const list = Array.isArray(res.data) ? res.data : []
+    if (typeof rememberKnownWorks === 'function') rememberKnownWorks(list)
+    renderMangaResults(list)
+    return list
   }
 
   mangaWorkTrigger.addEventListener('click', () => {
@@ -414,7 +511,12 @@ async function initPlatforms() {
     const open = !mangaWorkPop.hidden
     mangaWorkPop.hidden = open
     mangaWorkTrigger.setAttribute('aria-expanded', String(!open))
-    if (!open) mangaWorkSearch.focus()
+    if (!open) {
+      mangaWorkSearch.value = ''
+      if (state.hasKey && !state.works.length && !state.worksLoading && typeof loadWorks === 'function') loadWorks()
+      renderDefaultMangaWorks()
+      mangaWorkSearch.focus()
+    }
   })
 
   document.addEventListener('mousedown', (e) => {
@@ -422,38 +524,47 @@ async function initPlatforms() {
     if (!$('#mangaWorkCombo').contains(e.target)) closeMangaWorkPop()
   })
 
-  let mangaSearchSeq = 0
-  const mangaMessage = (text) => mangaWorkList.replaceChildren(el('li', { class: 'empty', text }))
-
   mangaWorkSearch.addEventListener('input', (e) => {
     if (state.platform !== 'mangadex') return
     clearTimeout(mangaSearchTimer)
     const q = e.target.value.trim()
     const seq = ++mangaSearchSeq // una respuesta vieja no pisa a la nueva
-    mangaWorkList.replaceChildren()
-    if (!q) return
-    mangaSearchTimer = setTimeout(async () => {
-      mangaMessage('Buscando…')
-      const res = await window.capi.platform.searchCatalog('mangadex', q)
-      if (seq !== mangaSearchSeq) return
-      if (!res.ok) return mangaMessage(res.error.message)
-      if (!res.data.length) return mangaMessage('Sin resultados.')
-      mangaWorkList.replaceChildren(...res.data.map((w) => el('li', {
-        role: 'option',
-        onclick: () => {
-          const title = w.title || w.id
-          mangaWorkValue.replaceChildren(el('span', { class: 'work-title', text: title }))
-          closeMangaWorkPop()
-          selectWork({ id: w.id, title }, { refreshChapters: false })
-        },
-      }, el('div', { class: 'work-text' },
-        el('span', { class: 'work-title', text: w.title || '(sin título)', title: w.title }),
-        el('small', { class: 'muted', text: w.id })))))
-    }, 300)
+    if (!q) {
+      renderDefaultMangaWorks()
+      return
+    }
+    mangaMessage('Buscando…')
+    mangaSearchTimer = setTimeout(() => { runMangaSearch(q, seq) }, 300)
+  })
+
+  mangaWorkSearch.addEventListener('keydown', async (e) => {
+    if (state.platform !== 'mangadex') return
+    if (e.key === 'ArrowDown') { e.preventDefault(); setMangaActive(mangaActiveIndex + 1) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setMangaActive(mangaActiveIndex - 1) }
+    else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (mangaItems[mangaActiveIndex]) return pickMangaWork(mangaItems[mangaActiveIndex])
+      const q = mangaWorkSearch.value.trim()
+      if (!q) return
+      clearTimeout(mangaSearchTimer)
+      const seq = ++mangaSearchSeq
+      const list = await runMangaSearch(q, seq)
+      if (list.length && !mangaWorkPop.hidden) pickMangaWork(list[0])
+    } else if (e.key === 'Escape') {
+      e.stopPropagation()
+      closeMangaWorkPop()
+      mangaWorkTrigger.focus()
+    }
   })
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !mangaWorkPop.hidden) closeMangaWorkPop()
+  })
+
+  on('worksLoaded', () => {
+    if (state.platform === 'mangadex' && !mangaWorkPop.hidden && !mangaWorkSearch.value.trim()) {
+      renderDefaultMangaWorks()
+    }
   })
 
   // Cambios hechos en la otra ventana de la app.

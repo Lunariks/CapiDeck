@@ -168,24 +168,25 @@
           <span class="step">1</span>
           <div>
             <h2>MangaDex - <span class="hl">Obra</span></h2>
-            <p class="muted">MangaDex gestiona las obras en su sitio web. Ingresa la URL o UUID de la obra existente.</p>
+            <p class="muted"><span class="single-only">Selecciona una obra existente por título, URL o UUID (sin creación de obra).</span><span class="batch-only">Obra predeterminada para las carpetas que agregues. Cada grupo puede ir a otra obra existente de MangaDex.</span></p>
           </div>
         </div>
         <div class="combo" id="mangaWorkCombo">
           <button type="button" class="combo-trigger" id="mangaWorkTrigger" aria-haspopup="listbox" aria-expanded="false">
             <span class="combo-value" id="mangaWorkValue">
-              <span class="placeholder">Ingresa UUID o URL de la obra</span>
+              <span class="placeholder">Buscar obra o pegar UUID / URL…</span>
             </span>
             <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
           </button>
           <div class="combo-pop" id="mangaWorkPop" hidden>
             <div class="combo-search">
               <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-              <input type="text" id="mangaWorkSearch" placeholder="Buscar o pegar UUID/URL...>" autocomplete="off" spellcheck="false" />
+              <input type="text" id="mangaWorkSearch" placeholder="Buscar por título o pegar UUID / URL…" autocomplete="off" spellcheck="false" />
             </div>
             <ul class="combo-list" id="mangaWorkList" role="listbox"></ul>
           </div>
         </div>
+        <div class="work-info" id="mangaWorkInfo" hidden></div>
       </div>
 
       <!-- MangaDex: primero el grupo, como en su web -->
@@ -216,14 +217,31 @@
         </div>
         <p class="muted" id="mdLocked">Elige primero el grupo.</p>
         <fieldset class="md-fields" id="mdFields">
-          <label class="md-check"><input type="checkbox" id="mdOneshot" /><span>Es un Oneshot</span></label>
-          <div class="grid-2">
-            <label class="field"><span class="label">Tomo</span><input type="text" id="mdVolume" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></label>
-            <label class="field"><span class="label">Capítulo <em>*</em></span><input type="text" id="mdChapter" inputmode="decimal" placeholder="Ej. 6 o 1.5" autocomplete="off" /></label>
+          <div class="single-only md-single-fields">
+            <label class="md-check"><input type="checkbox" id="mdOneshot" /><span>Es un Oneshot</span></label>
+            <div class="grid-2">
+              <label class="field"><span class="label">Tomo</span><input type="text" id="mdVolume" inputmode="decimal" placeholder="Opcional" autocomplete="off" /></label>
+              <label class="field"><span class="label">Capítulo <em>*</em></span><input type="text" id="mdChapter" inputmode="decimal" placeholder="Ej. 6 o 1.5" autocomplete="off" /></label>
+            </div>
+            <label class="field"><span class="label">Nombre del capítulo</span><input type="text" id="mdTitle" maxlength="255" placeholder="Opcional, sin número ni tomo" autocomplete="off" /></label>
+            <label class="field"><span class="label">URL externa</span><input type="url" id="mdExternalUrl" maxlength="512" placeholder="Opcional (https://...)" autocomplete="off" /></label>
           </div>
           <label class="field"><span class="label">Idioma de traducción <em>*</em></span><select id="mdLanguage"></select></label>
-          <label class="field"><span class="label">Nombre del capítulo</span><input type="text" id="mdTitle" maxlength="255" placeholder="Opcional, sin número ni tomo" autocomplete="off" /></label>
+          <label class="field">
+            <span class="label">Publicación programada</span>
+            <input type="datetime-local" id="mdPublishAt" />
+            <span class="hint">Opcional. Si se deja vacío se publica al procesarse.</span>
+          </label>
           <label class="md-check"><input type="checkbox" id="mdAccept" /><span>Al subir confirmo que: he leído y acepto los Términos de Servicio; he leído y acepto la Política de Contenido; y estoy autorizado por el titular de los derechos para subir este contenido a MangaDex.</span></label>
+          <div class="divider"></div>
+          <div class="option" id="mdCreditsOption">
+            <div class="option-text">
+              <span class="option-title">Hojas de créditos</span>
+              <span class="option-desc" id="mdCreditsDesc">Se añaden solas respetando el orden configurado en Ajustes.</span>
+            </div>
+            <button type="button" class="btn ghost small" id="mdCreditsManage">Gestionar</button>
+            <label class="switch"><input type="checkbox" id="mdCreditsToggle" /><span></span></label>
+          </div>
           <div class="divider"></div>
           <label class="md-check"><input type="checkbox" id="mdDiscord" checked /><span>Anunciar en Discord al terminar la subida</span></label>
           <label class="field"><span class="label">Nota del aviso</span><input type="text" id="mdDiscordNote" maxlength="500" placeholder="Opcional: Nuevo cap X!!!" /></label>
@@ -1472,6 +1490,7 @@
                 <select id="ceEndPreset">
                   <option value="editorial-art">Editorial con ilustración</option>
                   <option value="community-banner">Banner limpio de comunidad</option>
+                  <option value="editorial-colophon">Colofón editorial (impreso)</option>
                 </select>
               </label>
               <label class="field">

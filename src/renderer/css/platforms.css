@@ -174,14 +174,45 @@ main[data-pane="upload"] .step::before { counter-increment: paso; content: count
 
 
 /* ----- Tema MangaDex (naranja característico #ff6740) ----- */
-body[data-platform="mangadex"] {
+body[data-platform="mangadex"],
+[data-theme="dark"] body[data-platform="mangadex"] {
+  --grid-line: rgba(255, 103, 64, .035);
+  --grid-glow: rgba(255, 103, 64, .09);
   --accent: #ff6740;
-  --on-accent: #212121;
+  --accent-2: #ff7f5e;
+  --accent-soft: rgba(255, 103, 64, .16);
+  --accent-text: #ff8566;
+  --on-accent: #1d120f;
 }
-/* MangaDex usa sus propias tarjetas y sube de a un capítulo. */
-body[data-platform="mangadex"] [data-pane="upload"] .column-form .card:not(.mangadex-only),
-body[data-platform="mangadex"] #modeSwitch,
+[data-theme="light"] body[data-platform="mangadex"] {
+  --grid-line: rgba(230, 82, 44, .05);
+  --grid-glow: rgba(255, 103, 64, .12);
+  --accent: #e6522c;
+  --accent-2: #ff6740;
+  --accent-soft: rgba(230, 82, 44, .13);
+  --accent-text: #b83b1c;
+  --on-accent: #ffffff;
+}
+/* MangaDex usa sus propias tarjetas, admite modo único y lotes, y no entra en «También a…». */
+body[data-platform="mangadex"] [data-pane="upload"] .column-form .card:not(.mangadex-only):not(.batch-only),
 body[data-platform="mangadex"] #alsoWrap { display: none !important; }
+body[data-platform="mangadex"]:not(.mode-batch) [data-pane="upload"] .column-form .card.batch-only { display: none !important; }
+body[data-platform="mangadex"] .platform-btn .platform-mark {
+  background: var(--surface-2) url('../assets/logo-mangadex.svg') center / 74% no-repeat;
+  border: 1px solid var(--border); color: transparent; font-size: 0;
+}
+body[data-platform="mangadex"] .brand-logo {
+  background: var(--surface-2) url('../assets/logo-mangadex.svg') center / 74% no-repeat;
+  border: 1px solid var(--border); box-shadow: none;
+}
+body[data-platform="mangadex"] .brand-logo svg { display: none; }
+body[data-platform="mangadex"] .brand-sub { color: var(--accent-text); font-weight: 700; }
+body[data-platform="mangadex"] .hero h1 .hl,
+body[data-platform="mangadex"] h2 .hl { color: var(--accent); }
+body[data-platform="mangadex"] .step { background: var(--accent); color: var(--on-accent); }
+.sk-stat-label { height: 10px; width: 60%; }
+.sk-stat-val { height: 14px; width: 40%; margin-top: 6px; }
+.md-single-fields { display: flex; flex-direction: column; gap: 12px; }
 .md-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .md-chips:not(:empty) { margin-bottom: 10px; }
 .md-search { display: flex; gap: 8px; }

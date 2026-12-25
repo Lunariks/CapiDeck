@@ -17,7 +17,7 @@ let win = null
 let importWin = null
 let tray = null
 let quitting = false
-app.on('before-quit', () => { quitting = true })
+app?.on?.('before-quit', () => { quitting = true })
 
 const CLOSE_ACTIONS = ['ask', 'tray', 'quit']
 /** Qué hace la «X» de la ventana principal: preguntar, pasar a segundo plano o cerrar el programa. */

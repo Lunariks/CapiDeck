@@ -35,8 +35,10 @@ function scanStatus(p) {
 function renderScanChip() {
   const dot = $('#scanDot')
   dot.className = 'dot'
+  const scanNameSpan = $('#scanName')
+  scanNameSpan?.parentNode?.querySelector?.('.scan-mode-badge')?.remove()
   if (!isCapibara()) {
-    // Mangation: el chip muestra la cuenta y abre su inicio de sesión.
+    // Plataformas remotas: el chip muestra la cuenta y abre su inicio de sesión.
     const name = accountName(state.platform)
     $('#scanName').textContent = name || 'Iniciar sesión'
     dot.classList.add(name ? 'ok' : 'err')
@@ -67,10 +69,6 @@ function renderScanChip() {
     modeBadge.title = 'Modo: ' + sessionScope
   }
   // Insertar el badge después del nombre del scan
-  const scanNameSpan = $('#scanName')
-  // Remover badge anterior si existe
-  const existingBadge = scanNameSpan.parentNode.querySelector('.scan-mode-badge')
-  if (existingBadge) existingBadge.remove()
   scanNameSpan.parentNode.insertBefore(modeBadge, scanNameSpan.nextSibling)
   $('#scanChip').title = state.profiles.length > 1 ? 'Cambiar de scan' : 'Tus scans'
   renderScanMenu()

@@ -83,6 +83,9 @@ function rememberWork(work) {
 function extractWorkIdHint(raw) {
   const trimmed = String(raw || '').trim()
   if (!trimmed) return null
+  const mdUrlMatch = /^https?:\/\/(?:www\.)?mangadex\.org\/title\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(trimmed)
+  if (mdUrlMatch) return mdUrlMatch[1]
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) return trimmed
   const urlMatch = /^https?:\/\/(?:www\.)?manhwaweb\.com\/(manhwa|obra|manga|leer)\/([^/?#]+)/i.exec(trimmed)
   if (urlMatch) {
     let id = decodeURIComponent(urlMatch[2]).trim()
@@ -178,6 +181,7 @@ function preserveReferencedWorks(list) {
 
 async function loadWorks() {
   if (!state.hasKey) return
+  if (state.platform === 'mangadex' && typeof isPaused === 'function' && isPaused('mangadex')) return
   const gen = state.scanGen
   state.worksLoading = true
   $('#reloadWorks')?.classList.add('spin')
@@ -216,7 +220,7 @@ async function loadWorks() {
   if (pick && !isImportWindow) {
     selectWork(pick, { refreshChapters: !keep })
     if (restoredFromSnap) {
-      window.capi.platform.searchCatalog('manhwaweb', remembered).then((res) => {
+      window.capi.platform.searchCatalog(state.platform, remembered).then((res) => {
         if (gen !== state.scanGen || !res.ok || !Array.isArray(res.data)) return
         rememberKnownWorks(res.data)
         const fresh = res.data.find((w) => String(w.id) === String(remembered))
@@ -237,6 +241,7 @@ async function loadWorks() {
 }
 
 function renderWorkTrigger() {
+  if (typeof renderMangaWorkTrigger === 'function') renderMangaWorkTrigger()
   const v = $('#workValue')
   if (!v) return
   v.innerHTML = ''
@@ -259,14 +264,16 @@ let remoteSeq = 0
 let remoteTimer = null
 let remoteBusy = false
 
-function searchesRemote() { return state.platform === 'manhwaweb' }
+function searchesRemote() {
+  return state.platform === 'manhwaweb' || (state.platform === 'mangadex' && (typeof isPaused !== 'function' || !isPaused('mangadex')))
+}
 
 async function runRemoteSearch(q, seq) {
-  const res = await window.capi.platform.searchCatalog('manhwaweb', q)
+  const res = await window.capi.platform.searchCatalog(state.platform, q)
   if (seq !== remoteSeq) return []
   remoteBusy = false
   if (!res.ok) {
-    if (/session_expired$/.test(res.error?.code || '')) handleApiError(res.error, 'No se pudo buscar en ManhwaWeb')
+    if (/session_expired$/.test(res.error?.code || '')) handleApiError(res.error, `No se pudo buscar en ${plat().label}`)
     remoteWorks = []
     renderWorkList()
     return []
@@ -540,8 +547,32 @@ function applyChapterSuggestions() {
 }
 
 function renderWorkInfo() {
-  const box = $('#workInfo')
   const w = state.selectedWork
+  const mdBox = $('#mangaWorkInfo')
+  if (mdBox) {
+    mdBox.hidden = !w || state.platform !== 'mangadex'
+    if (w && state.platform === 'mangadex') {
+      mdBox.replaceChildren()
+      if (state.chaptersLoading) {
+        for (let i = 0; i < 2; i++) {
+          mdBox.append(el('div', { class: 'stat' },
+            el('div', { class: 'skeleton sk-stat-label' }),
+            el('div', { class: 'skeleton sk-stat-val' })))
+        }
+      } else {
+        const last = latestChapter()
+        const lastNumber = last ? last.number : (w.lastChapter != null ? w.lastChapter : fallbackLastChapterNumber())
+        const lastNum = lastNumber != null ? `#${lastNumber}${last?.volumeNumber != null ? ` · Vol. ${last.volumeNumber}` : ''}` : '—'
+        const totalCount = state.chapters.length || (w.chapters != null ? w.chapters : 0)
+        mdBox.append(
+          el('div', { class: 'stat' }, el('div', { class: 'stat-label', text: 'Último cap.' }), el('div', { class: 'stat-value', text: lastNum })),
+          el('div', { class: 'stat' }, el('div', { class: 'stat-label', text: 'Capítulos' }), el('div', { class: 'stat-value', text: formatNumber(totalCount) })),
+        )
+      }
+    }
+  }
+  const box = $('#workInfo')
+  if (!box) return
   box.hidden = !w
   if (!w) return
   box.innerHTML = ''

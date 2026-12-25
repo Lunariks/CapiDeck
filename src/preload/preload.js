@@ -79,6 +79,7 @@ contextBridge.exposeInMainWorld('capi', {
     createWork: (platform, fields, images) => invoke('platform:createWork', platform, fields, images),
     searchCatalog: (session, query) => invoke('platform:searchCatalog', session, query),
     mangadexGroups: (query) => invoke('mangadex:groups', query),
+    mangadexUploadChapter: (payload) => invoke('mangadex:uploadChapter', payload),
     linkWork: (session, { mangaId }) => invoke('platform:linkWork', session, { mangaId }),
     deleteChapter: (platform, workId, chapterId) => invoke('platform:deleteChapter', platform, workId, chapterId),
     onChanged: (cb) => ipcRenderer.on('platform:changed', (_e, s) => cb(s)),
@@ -137,6 +138,7 @@ contextBridge.exposeInMainWorld('capi', {
   },
   upload: {
     start: (payload) => invoke('chapter:upload', payload),
+    mangadex: (payload) => invoke('mangadex:uploadChapter', payload),
     cancel: () => invoke('chapter:cancel'),
     keepOnly: (paths) => invoke('upload:keepOnly', paths),
     onProgress: (cb) => {

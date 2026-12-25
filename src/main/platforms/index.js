@@ -21,6 +21,7 @@ const { imageSize, TYPES } = require('../utils/mangadex-validator')
 // El convertidor usa Electron: se carga solo cuando hace falta (y las pruebas no lo necesitan).
 const webp = () => require('../webp')
 const { describeFile } = require('../files')
+const { cancelled } = require('../util')
 const credits = require('../credits')
 const { packPages } = require('../utils/noneone-pack')
 const diagnostics = require('../diagnostics')
@@ -213,10 +214,16 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
   // Hojas de créditos (inicio y finales): se aplican respetando el orden y la posición antes de convertir a WebP.
   const chapter = payload.chapter || {}
   const label = `${chapter.extra ? 'Extra' : 'Cap'} ${chapter.number}`
+  const isMdExternalOnly = targets.length === 1
+    && targets[0].platform === 'mangadex'
+    && entries.length === 0
+    && Boolean(String((chapter.mangadex || chapter)?.externalUrl ?? '').trim())
   const customSheets = Array.isArray(payload.creditSheets)
     ? payload.creditSheets.filter((s) => s && credits.isSafeCreditPath(s.path))
     : null
-  if (payload.credits) {
+  if (isMdExternalOnly) {
+    diagnostics.info('mangadex', `${label}: capítulo con enlace externo sin páginas locales; se omiten hojas de créditos.`)
+  } else if (payload.credits) {
     const resolvedSheets = customSheets && customSheets.length ? customSheets : credits.list()
     entries = credits.applyCredits(entries, resolvedSheets)
     diagnostics.info('credits', resolvedSheets.length ? `${label}: +${resolvedSheets.length} hoja(s) de créditos aplicada(s).` : `${label}: créditos activado pero no hay hojas válidas.`)
@@ -224,9 +231,8 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
     diagnostics.info('credits', `${label}: hojas de créditos desactivadas para esta subida (interruptor: ${JSON.stringify(payload.creditsUi ?? null)}).`)
   }
 
-
   onProgress({ phase: 'prepare' })
-  const pages = await capibaraUpload.readFiles(entries.map((e) => e.path))
+  const pages = isMdExternalOnly ? [] : await capibaraUpload.readFiles(entries.map((e) => e.path))
   const mixer = progressMixer(targets, entries.length, pages.reduce((n, f) => n + f.size, 0), onProgress)
   let conversion = null
   const converted = () => {
@@ -272,6 +278,7 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
   const mangadexPages = async () => {
     const out = []
     for (const [i, f] of pages.entries()) {
+      if (signal?.aborted) throw cancelled()
       const page = TYPES.includes(f.type) ? f : await webp().toWebp(f, { format: 'png' }, signal)
       out.push({ ...page, ...imageSize(await fs.promises.readFile(page.path)) })
       onProgress({ phase: 'convert', done: i + 1, total: pages.length })
@@ -293,11 +300,27 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
     if (platform === 'mangadex') {
       // Va sola: tiene su propio formulario (grupos, idioma y condiciones).
       if (targets.length > 1) throw new Error('MangaDex se sube por separado.')
+      const rawMd = chapter.mangadex || chapter
+      const mdChapter = {
+        oneshot: Boolean(rawMd.oneshot),
+        volume: rawMd.volume != null && String(rawMd.volume).trim() !== '' ? String(rawMd.volume).trim() : (rawMd.volumeNumber != null ? String(rawMd.volumeNumber) : ''),
+        chapter: rawMd.chapter != null ? String(rawMd.chapter).trim() : (rawMd.number != null && !rawMd.oneshot ? String(rawMd.number).trim() : ''),
+        title: rawMd.title != null ? String(rawMd.title).trim() : '',
+        translatedLanguage: String(rawMd.translatedLanguage || '').trim(),
+        groups: Array.isArray(rawMd.groups) ? rawMd.groups : [],
+        externalUrl: rawMd.externalUrl != null ? String(rawMd.externalUrl).trim() : '',
+        publishAt: rawMd.publishAt || null,
+        accepted: Boolean(rawMd.accepted),
+      }
       const data = await mangadex.withSession(async (session) => mangadex.uploadChapter(session, {
-        workId: String(t.workId), chapter: chapter.mangadex || {}, files: await mangadexPages(), signal, onProgress: report,
+        workId: String(t.workId),
+        chapter: mdChapter,
+        files: await mangadexPages(),
+        signal,
+        onProgress: report,
       }))
       diagnostics.info(platform, `Capítulo → obra ${t.workId}: subido (id ${data.id}).`)
-      notify(platform, { number: data.number, oneshot: data.number == null, url: data.url })
+      notify(platform, { number: data.number, oneshot: data.number == null, url: data.url, publishAt: mdChapter.publishAt || (data.publishAt ? `${data.publishAt}Z` : null) })
       return data
     }
     if (chapter.extra) {
@@ -380,7 +403,7 @@ async function upload(payload, { key, signal, onProgress = () => {} }) {
   return { ...first, results }
 }
 
-const errorInfo = (err) => ({ message: err.message, code: err.code || null, status: err.status || null, retryAfter: err.retryAfter ?? null, traceId: err.traceId || null })
+const errorInfo = (err) => ({ message: err.message, code: err.code || null, status: err.status || null, retryAfter: err.retryAfter ?? null, traceId: err.traceId || null, rollback: err.rollback || null })
 
 /* ---------- Cuenta, obras y capítulos de Mangation ---------- */
 
@@ -398,6 +421,9 @@ const setGroup = (platform, groupSlug) => {
 }
 
 async function createWork(platform, fields, images) {
+  if (platform === 'mangadex') {
+    throw new Error('MangaDex no permite crear obras desde CapiDeck. Selecciona una obra existente por título, URL o UUID.')
+  }
   const mod = remoteOf(platform)
   const prepared = {}
   for (const kind of ['cover']) {
@@ -413,6 +439,9 @@ async function createWork(platform, fields, images) {
 
 async function deleteChapter(platform, workId, chapterId) {
   const mod = remoteOf(platform)
+  if (typeof mod.deleteChapter !== 'function') {
+    throw new Error(`${LABELS[platform] || platform} no permite borrar capítulos desde CapiDeck.`)
+  }
   const ok = await mod.withSession((s) => mod.deleteChapter(s, String(workId), chapterId))
   existing.delete(`${platform}|${workId}`)
   return ok
