@@ -1,5 +1,3 @@
-cd C:\CapiTest
-@'
 # AGENTS.md — CapiDeck (C:\CapiTest)
 
 ## Proyecto
@@ -19,4 +17,26 @@ cd C:\CapiTest
 ## Verificación antes de cerrar tarea
 1. Revisar sintaxis de los archivos `.js` modificados con `node --check <archivo>`.
 2. Confirmar que los cambios no rompen el flujo de subida por tandas ni el log en Diagnóstico.
-'@ | Set-Content -LiteralPath "AGENTS.md" -Encoding UTF8; Write-Output "Creado: C:\CapiTest\AGENTS.md"
+
+## Agent skills
+
+### Issue tracker
+
+Local Markdown tickets in `docs/tickets/` and specs in `docs/specs/`. Before closing any ticket, run `npm run check` and `npm test`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` at repo root on demand, ADRs in `docs/adr/`, specs in `docs/specs/`). See `docs/agents/domain.md`.
+
+### Project skills
+
+- `uploader-lectorxd`: subida por chunks, OAuth/Cloudflare y programación MX (`.agents/skills/uploader-lectorxd/SKILL.md`).
+- `uploader-mangation`: cookie `__Host-manga_session`, WebP y envío único `<= 200 MB` (`.agents/skills/uploader-mangation/SKILL.md`).
+- `uploader-capibara`: API v1, URLs firmadas, joints, rate limits y caché 45 min (`.agents/skills/uploader-capibara/SKILL.md`).
+- `uploader-noneone`: `noneone-pack.js` (WebP q0.8 `<= 1800 px`) y tandas `< 3.0 MB` (`.agents/skills/uploader-noneone/SKILL.md`).
+- `credits-psd-export`: PSD v1 PackBits RLE, bloques `TySh` y gestión de hojas (`.agents/skills/credits-psd-export/SKILL.md`).
+- `credits-art-direction`: dirección artística, canvas, presets y logos sin marco (`.agents/skills/credits-arts-direction/SKILL.md`).
