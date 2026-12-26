@@ -85,6 +85,18 @@ contextBridge.exposeInMainWorld('capi', {
     onChanged: (cb) => ipcRenderer.on('platform:changed', (_e, s) => cb(s)),
     onSessions: (cb) => ipcRenderer.on('platform:sessions', (_e, s) => cb(s)),
   },
+  // Integración dedicada de NoneOne (Scan API Key + catálogo + creación de obras).
+  noneone: {
+    link: (opts) => invoke('noneone:link', opts),
+    verify: () => invoke('noneone:verify'),
+    unlink: () => invoke('noneone:unlink'),
+    me: () => invoke('noneone:me'),
+    catalog: () => invoke('noneone:catalog'),
+    searchSeries: (query, limit) => invoke('noneone:searchSeries', query, limit),
+    pickImage: (kind) => invoke('noneone:pickImage', kind),
+    uploadSeriesImage: (kind, filePath) => invoke('noneone:uploadSeriesImage', kind, filePath),
+    createSeries: (payload) => invoke('noneone:createSeries', payload),
+  },
   // Crear obras nuevas (la clave necesita works:write).
   works: {
     catalog: () => invoke('works:catalog'),

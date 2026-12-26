@@ -130,12 +130,13 @@
             <p class="muted"><span class="single-only">Elige a qué obra pertenece el capítulo.</span><span class="batch-only">Obra predeterminada para las carpetas que agregues. Cada grupo puede ir a otra obra.</span></p>
           </div>
           <button class="btn small secondary" id="newWorkBtn" type="button" title="Crear una obra nueva">
-            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nueva obra
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span id="newWorkBtnText">Nueva obra</span>
           </button>
           <button class="icon-btn small ghost" id="reloadWorks" type="button" title="Recargar obras">
             <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>
           </button>
         </div>
+        <p class="hint warn nn-key-notice" id="noneoneKeyNotice" hidden>Vincula tu Scan API Key de NoneOne en «Mis scans» para crear obras.</p>
 
         <div class="combo" id="workCombo">
           <button type="button" class="combo-trigger" id="workTrigger" aria-haspopup="listbox" aria-expanded="false">
@@ -808,6 +809,49 @@
           <button type="button" class="btn primary" id="keySave">Verificar y agregar</button>
         </div>
       </div>
+
+      <section class="nn-key-section" id="nnKeySection" aria-labelledby="nnKeyHeading">
+        <div class="nn-key-head">
+          <div class="nn-key-title-wrap">
+            <span class="platform-mark nn-key-mark" aria-hidden="true">NN</span>
+            <div>
+              <h4 id="nnKeyHeading">NoneOne</h4>
+              <p class="muted">Vincula tu Scan API Key para publicar capítulos y enviar obras a aprobación.</p>
+            </div>
+          </div>
+          <span class="badge" id="nnKeyStatusBadge">Sin vincular</span>
+        </div>
+
+        <div class="nn-connected-card" id="nnConnectedCard" hidden>
+          <div class="nn-scan-logo" aria-hidden="true">
+            <img id="nnScanLogoImg" alt="Logo del scan en NoneOne" hidden />
+            <span id="nnScanLogoFallback">N</span>
+          </div>
+          <div class="nn-scan-meta">
+            <div class="nn-scan-name" id="nnScanNameText"></div>
+            <div class="nn-scan-slug" id="nnScanSlugText"></div>
+            <div class="nn-scan-counts" id="nnScanCountsText"></div>
+          </div>
+          <button type="button" class="btn ghost small danger" id="nnUnlinkBtn">Desvincular</button>
+        </div>
+
+        <label class="field nn-key-field">
+          <span class="label">Scan API Key de NoneOne</span>
+          <div class="input-group">
+            <input type="password" id="nnKeyInput" placeholder="ck_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" spellcheck="false" />
+            <button type="button" class="icon-btn small ghost" id="nnKeyReveal" title="Mostrar u ocultar la API Key" aria-label="Mostrar u ocultar la API Key">
+              <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <span class="hint error" id="nnKeyError"></span>
+        </label>
+
+        <div class="modal-actions nn-key-actions">
+          <p class="hint">Se verifica contra <code>https://www.noneonescan.xyz</code> y se guarda cifrada con Windows.</p>
+          <span class="spacer"></span>
+          <button type="button" class="btn primary" id="nnKeySaveBtn">Vincular / Verificar</button>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -1296,6 +1340,147 @@
     </div>
   </div>
 
+  <!-- ===== Modal: nueva obra en NoneOne ===== -->
+  <div class="modal" id="nnWorkModal" hidden>
+    <div class="modal-card nw-card nnw-card" role="dialog" aria-modal="true" aria-labelledby="nnwModalTitle">
+      <div class="modal-head">
+        <div class="modal-icon platform-mark" aria-hidden="true">NN</div>
+        <div>
+          <h3 id="nnwModalTitle">Nueva obra en <span class="hl">NoneOne</span></h3>
+          <p class="muted">Se envía con estado <b>PENDIENTE</b> para aprobación del administrador de NoneOne.</p>
+        </div>
+        <span class="spacer"></span>
+        <button type="button" class="icon-btn small ghost" id="nnwClose" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+
+      <div class="nw-body nnw-body">
+        <div class="nnw-dup-card">
+          <label class="field">
+            <span class="label">Verificar si ya existe en NoneOne</span>
+            <div class="inline">
+              <input type="text" id="nnwDupQuery" placeholder="Busca por título o título alternativo…" autocomplete="off" spellcheck="false" />
+              <button type="button" class="btn secondary small" id="nnwDupBtn">Buscar</button>
+            </div>
+          </label>
+          <div class="nnw-dup-results" id="nnwDupResults" hidden></div>
+        </div>
+
+        <label class="field">
+          <span class="label">Título principal <em>*</em> <span class="counter" id="nnwTitleCount">0/200</span></span>
+          <input type="text" id="nnwTitle" maxlength="200" placeholder="Título principal de la obra" autocomplete="off" spellcheck="false" />
+        </label>
+
+        <div class="field">
+          <span class="label">Títulos alternativos</span>
+          <div class="nnw-alt-grid" id="nnwAltGrid"></div>
+        </div>
+
+        <label class="field">
+          <span class="label">Descripción / sinopsis <em>*</em> <span class="counter" id="nnwDescCount">0/5000</span></span>
+          <textarea id="nnwDesc" maxlength="5000" rows="4" placeholder="Escribe la sinopsis de la obra…"></textarea>
+        </label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span class="label">Tipo</span>
+            <select id="nnwType"></select>
+          </label>
+          <label class="field">
+            <span class="label">Estado</span>
+            <select id="nnwStatus"></select>
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span class="label">Demografía</span>
+            <select id="nnwDemographic"></select>
+          </label>
+          <label class="field">
+            <span class="label">Modo de lectura por defecto</span>
+            <select id="nnwReaderMode"></select>
+          </label>
+        </div>
+
+        <div class="nnw-meta-grid">
+          <label class="field">
+            <span class="label">Autor <small>(opcional)</small></span>
+            <input type="text" id="nnwAuthor" maxlength="160" placeholder="Nombre del autor" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span class="label">Artista <small>(opcional)</small></span>
+            <input type="text" id="nnwArtist" maxlength="160" placeholder="Nombre del artista" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span class="label">Año <small>(opcional)</small></span>
+            <input type="number" id="nnwYear" min="1900" max="2100" step="1" placeholder="2026" />
+          </label>
+        </div>
+
+        <div class="field">
+          <span class="label">Géneros <span class="counter" id="nnwGenreCount">0 seleccionados</span></span>
+          <input type="text" id="nnwGenreSearch" placeholder="Filtrar géneros…" autocomplete="off" spellcheck="false" />
+          <div class="nw-genres nnw-genres" id="nnwGenres"></div>
+        </div>
+
+        <div class="option">
+          <div class="option-text">
+            <span class="option-title">Contenido para adultos (+18)</span>
+            <span class="option-desc">Marca esta opción si la obra contiene material adulto.</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="nnwAdult" /><span></span></label>
+        </div>
+
+        <div class="nw-images nnw-images">
+          <div class="field">
+            <span class="label">Portada <span class="counter">opcional · máx. 8 MB</span></span>
+            <div class="nw-image nw-image-cover">
+              <div class="nnw-img-slot" id="nnwCoverSlot">
+                <img id="nnwCoverImg" class="nw-preview nnw-preview-cover" alt="Vista previa de portada" hidden />
+                <button type="button" class="nw-image-empty" id="nnwCoverEmpty">
+                  <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                  <span>Elegir portada</span>
+                  <span class="muted">JPEG, PNG o WebP</span>
+                </button>
+              </div>
+              <div class="nw-image-actions">
+                <button type="button" class="btn secondary small" id="nnwCoverPick">Elegir</button>
+                <button type="button" class="btn ghost small" id="nnwCoverClear" hidden>Quitar</button>
+              </div>
+              <span class="hint" id="nnwCoverInfo">Si no eliges portada, NoneOne generará un marcador temporal.</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">Banner <span class="counter">opcional · máx. 8 MB</span></span>
+            <div class="nw-image nw-image-banner">
+              <div class="nnw-img-slot" id="nnwBannerSlot">
+                <img id="nnwBannerImg" class="nw-preview nnw-preview-banner" alt="Vista previa de banner" hidden />
+                <button type="button" class="nw-image-empty" id="nnwBannerEmpty">
+                  <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                  <span>Elegir banner</span>
+                  <span class="muted">JPEG, PNG o WebP</span>
+                </button>
+              </div>
+              <div class="nw-image-actions">
+                <button type="button" class="btn secondary small" id="nnwBannerPick">Elegir</button>
+                <button type="button" class="btn ghost small" id="nnwBannerClear" hidden>Quitar</button>
+              </div>
+              <span class="hint" id="nnwBannerInfo">Opcional. Máximo 8 MB.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <span class="hint error nw-error" id="nnwError"></span>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="nnwCancel">Cancelar</button>
+        <button type="button" class="btn primary" id="nnwSubmit">Enviar obra a aprobación</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== Modal: editor de hojas de créditos ===== -->
   <div class="modal" id="creditEditorModal" hidden>
     <div class="modal-card credit-editor-card" role="dialog" aria-modal="true" aria-labelledby="ceTitle">
@@ -1748,6 +1933,7 @@
   <script src="js/import.js"></script>
   <script src="js/newwork.js"></script>
   <script src="js/newwork-alt.js"></script>
+  <script src="js/noneone-work.js"></script>
   <script src="js/also.js"></script>
   <script src="js/update.js"></script>
   <script src="js/settings.js"></script>

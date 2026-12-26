@@ -10,19 +10,132 @@ function coverImg(work, cls = 'cover') {
     : el('div', { class: cls })
 }
 
+const NONEONE_PUBLIC_BASE = 'https://www.noneonescan.xyz'
+const ICON_EXTERNAL_SM = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
+
+function noneOneApprovalTag(work) {
+  if (state.platform !== 'noneone' || !work?.approvalStatus) return null
+  const st = String(work.approvalStatus).toUpperCase()
+  if (st === 'PENDING') {
+    return el('span', {
+      class: 'tag nn-pending',
+      text: 'Pendiente',
+      title: 'Pendiente de aprobación en /admin antes de verse pública en NoneOne.',
+    })
+  }
+  if (st === 'REJECTED') {
+    return el('span', {
+      class: 'tag nn-rejected',
+      text: 'Rechazada',
+      title: 'Obra rechazada en la revisión de /admin en NoneOne.',
+    })
+  }
+  if (st === 'APPROVED') {
+    return el('span', {
+      class: 'tag nn-approved',
+      text: 'Aprobada',
+      title: work.isPublished === false
+        ? 'Obra aprobada en NoneOne (aún oculta hasta publicarse).'
+        : 'Obra aprobada en NoneOne.',
+    })
+  }
+  return null
+}
+
+function noneOneSeriesUrl(work) {
+  if (state.platform !== 'noneone' || !work) return null
+  const slug = typeof work.slug === 'string' ? work.slug.trim() : ''
+  if (!slug) return null
+  const st = work.approvalStatus ? String(work.approvalStatus).toUpperCase() : null
+  if (st === 'PENDING' || st === 'REJECTED') return null
+  if (work.isPublished === false) return null
+  if (st === 'APPROVED' || work.isPublished === true) {
+    return `${NONEONE_PUBLIC_BASE}/series/${encodeURIComponent(slug)}`
+  }
+  return null
+}
+
+function noneOneOpenButton(work, { compact = true } = {}) {
+  const url = noneOneSeriesUrl(work)
+  if (!url) return null
+  if (compact) {
+    return el('button', {
+      type: 'button',
+      class: 'icon-btn small ghost work-open-btn',
+      title: 'Abrir en NoneOne',
+      'aria-label': `Abrir «${work.title || work.slug}» en NoneOne`,
+      html: ICON_EXTERNAL_SM,
+      onmousedown: (e) => e.stopPropagation(),
+      onclick: (e) => {
+        e.stopPropagation()
+        window.capi.system.openExternal(url)
+      },
+    })
+  }
+  return el('button', {
+    type: 'button',
+    class: 'btn ghost small nn-open-btn',
+    title: `Abrir ${url} en el navegador`,
+    onclick: () => window.capi.system.openExternal(url),
+  }, el('span', { class: 'nn-open-icon', html: ICON_EXTERNAL_SM }), 'Abrir en NoneOne')
+}
+
+function noneOneWorkBar(work) {
+  if (state.platform !== 'noneone' || !work) return null
+  const st = work.approvalStatus ? String(work.approvalStatus).toUpperCase() : null
+  if (st === 'PENDING') {
+    return el('div', { class: 'nn-work-bar pending', role: 'status' },
+      el('span', { class: 'nn-work-bar-icon', html: ICONS.warn }),
+      el('span', {
+        class: 'nn-work-bar-text',
+        text: 'Pendiente de aprobación: los capítulos se subirán con normalidad, pero la obra seguirá oculta hasta que el administrador la apruebe en /admin.',
+      }),
+    )
+  }
+  if (st === 'REJECTED') {
+    return el('div', { class: 'nn-work-bar rejected', role: 'status' },
+      el('span', { class: 'nn-work-bar-icon', html: ICONS.error }),
+      el('span', {
+        class: 'nn-work-bar-text',
+        text: 'Obra rechazada en /admin: no se muestra en el catálogo público de NoneOne.',
+      }),
+    )
+  }
+  const url = noneOneSeriesUrl(work)
+  if (url) {
+    return el('div', { class: 'nn-work-bar approved' },
+      el('span', { class: 'nn-work-bar-slug', text: `/series/${work.slug}`, title: url }),
+      noneOneOpenButton(work, { compact: false }),
+    )
+  }
+  if (st === 'APPROVED' && work.isPublished === false) {
+    return el('div', { class: 'nn-work-bar draft' },
+      el('span', { class: 'nn-work-bar-icon', html: ICONS.info }),
+      el('span', {
+        class: 'nn-work-bar-text',
+        text: 'Obra aprobada en NoneOne (actualmente oculta hasta que se publique en la web).',
+      }),
+    )
+  }
+  return null
+}
+
 function workMeta(work) {
   // Mangation no da idioma ni total de capítulos: se muestra el último.
   const count = work.chapters != null ? `${formatNumber(work.chapters)} caps.` : work.lastChapter != null ? `último #${work.lastChapter}` : null
+  const typeText = work.type ? (TYPE_LABEL[work.type] || TYPE_LABEL[String(work.type).toLowerCase()] || work.type) : null
   const meta = el('div', { class: 'work-meta' },
     work.language ? el('span', { class: 'tag', text: work.language }) : null,
     count ? el('span', { text: count }) : null,
-    count && work.type ? el('span', { class: 'sep' }) : null,
-    work.type ? el('span', { text: TYPE_LABEL[work.type] || work.type }) : null,
+    count && typeText ? el('span', { class: 'sep' }) : null,
+    typeText ? el('span', { text: typeText }) : null,
   )
   if (work.joint) meta.prepend(el('span', { class: 'tag joint', text: 'Joint', title: `Obra en conjunto con otros scans · tu rol: ${work.joint.roleText}` }))
   if (work.joint && !work.joint.canUpload) meta.append(el('span', { class: 'tag private', text: 'Solo ver' }))
   if (work.adult) meta.append(el('span', { class: 'tag private', text: '+18' }))
-  if (work.inReview) meta.append(el('span', { class: 'tag review', text: 'En revisión' }))
+  const nnTag = noneOneApprovalTag(work)
+  if (nnTag) meta.append(nnTag)
+  else if (work.inReview) meta.append(el('span', { class: 'tag review', text: 'En revisión' }))
   else if (work.isPublic === false || work.hidden) meta.append(el('span', { class: 'tag private', text: work.hidden ? 'Oculta' : 'Privada' }))
   return meta
 }
@@ -43,17 +156,22 @@ function mergeWorkMeta(prev, next) {
   const altTitles = Array.isArray(next.altTitles) && next.altTitles.length
     ? next.altTitles
     : (Array.isArray(prev.altTitles) ? prev.altTitles : [])
+  const fallbackSlug = state.platform === 'noneone' ? null : String(next.id || prev.id)
   return {
     ...prev,
     ...next,
     title: next.title || prev.title || String(next.id || prev.id),
-    slug: next.slug || prev.slug || String(next.id || prev.id),
+    slug: next.slug || prev.slug || fallbackSlug,
     cover: coverUrl,
     coverUrl,
     altTitles,
     alternativeTitle: next.alternativeTitle || prev.alternativeTitle || null,
     lastChapter,
     chapters,
+    approvalStatus: next.approvalStatus ?? prev.approvalStatus ?? null,
+    isPublished: typeof next.isPublished === 'boolean'
+      ? next.isPublished
+      : (typeof prev.isPublished === 'boolean' ? prev.isPublished : null),
   }
 }
 
@@ -141,7 +259,7 @@ function saveWorkSnapshot(work) {
   try {
     localStorage.setItem(lastWorkSnapKey(), JSON.stringify({
       id: work.id,
-      slug: work.slug || work.id,
+      slug: work.slug ?? (state.platform === 'noneone' ? null : work.id),
       title: work.title,
       altTitles: Array.isArray(work.altTitles) ? work.altTitles : [],
       alternativeTitle: work.alternativeTitle || null,
@@ -152,6 +270,8 @@ function saveWorkSnapshot(work) {
       chapters: work.chapters ?? null,
       type: work.type || null,
       status: work.status || null,
+      approvalStatus: work.approvalStatus || null,
+      isPublished: typeof work.isPublished === 'boolean' ? work.isPublished : null,
       adult: Boolean(work.adult),
     }))
   } catch { /* sin espacio en localStorage */ }
@@ -347,7 +467,8 @@ function renderWorkList() {
       onmousemove: () => setActive(i),
       onclick: () => { selectWork(w); closeCombo() },
     }, coverImg(w), el('div', { class: 'work-text' },
-      el('span', { class: 'work-title', text: w.title, title: w.title }), workMeta(w))))
+      el('span', { class: 'work-title', text: w.title, title: w.title }), workMeta(w)),
+    noneOneOpenButton(w, { compact: true })))
   })
 }
 
@@ -576,8 +697,10 @@ function renderWorkInfo() {
   box.hidden = !w
   if (!w) return
   box.innerHTML = ''
+  const nnBar = noneOneWorkBar(w)
   if (state.chaptersLoading) {
-    for (let i = 0; i < 3; i++) box.append(el('div', { class: 'stat' }, el('div', { class: 'skeleton', style: 'height:10px;width:60%' }), el('div', { class: 'skeleton', style: 'height:14px;width:40%;margin-top:6px' })))
+    for (let i = 0; i < 3; i++) box.append(el('div', { class: 'stat' }, el('div', { class: 'skeleton sk-stat-label' }), el('div', { class: 'skeleton sk-stat-val' })))
+    if (nnBar && !isImportWindow) box.append(nnBar)
     return
   }
   const last = latestChapter()
@@ -596,6 +719,7 @@ function renderWorkInfo() {
     el('div', { class: 'stat' }, el('div', { class: 'stat-label', text: 'Programados' }),
       el('div', { class: 'stat-value', text: scheduled ? formatNumber(scheduled) : 'Ninguno' })),
   )
+  if (nnBar && !isImportWindow) box.append(nnBar)
   if (isJointWork(w) && !isImportWindow) box.append(jointBar(w))
 }
 

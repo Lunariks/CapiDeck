@@ -384,3 +384,113 @@ body[data-platform="noneone"] .brand-sub { color: var(--accent-text); font-weigh
 body[data-platform="noneone"] .hero h1 .hl,
 body[data-platform="noneone"] h2 .hl { color: var(--accent); }
 body[data-platform="noneone"] .step { background: var(--accent); color: var(--on-accent); }
+
+/* Badges de aprobación, enlace externo y aviso de estado en selector de obras de NoneOne */
+.combo-list li .work-text { flex: 1; }
+.tag.nn-pending,
+.group-title .tag.nn-pending {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  font-style: normal;
+}
+.tag.nn-rejected,
+.group-title .tag.nn-rejected {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  font-style: normal;
+}
+.tag.nn-approved,
+.group-title .tag.nn-approved {
+  background: var(--success-soft);
+  color: var(--success);
+  font-style: normal;
+}
+.work-open-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--text-3);
+}
+.work-open-btn:hover {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.work-open-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.nn-work-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.nn-work-bar.pending {
+  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--warning) 42%, var(--border));
+  color: var(--text);
+}
+.nn-work-bar.pending .nn-work-bar-icon { color: var(--warning); }
+.nn-work-bar.rejected {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+  color: var(--text);
+}
+.nn-work-bar.rejected .nn-work-bar-icon { color: var(--danger); }
+.nn-work-bar.approved {
+  justify-content: space-between;
+  padding: 6px 8px 6px 11px;
+}
+.nn-work-bar-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.nn-work-bar-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.nn-work-bar-text {
+  flex: 1;
+  min-width: 0;
+}
+.nn-work-bar-slug {
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.nn-open-btn {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  gap: 5px;
+  color: var(--accent-text);
+}
+.nn-open-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.nn-open-icon {
+  display: inline-grid;
+  place-items: center;
+}
+.nn-open-icon svg {
+  width: 13.5px;
+  height: 13.5px;
+}

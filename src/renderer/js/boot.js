@@ -23,6 +23,7 @@ async function boot() {
   initDownload()
   initNewWork()
   initAltWork()
+  initNoneOneWork()
   initUpdate()
   initSettings()
   await platformsReady
@@ -56,6 +57,7 @@ async function bootImportWindow() {
   initWorkPicker()
   initNewWork()
   initAltWork()
+  initNoneOneWork()
   initImport()
   initViews()
   const res = await window.capi.profiles.list()
@@ -78,7 +80,7 @@ function initSync() {
   window.capi.works.onChanged((w) => {
     if ((w?.platform || 'capibara') !== state.platform) return
     // Si la creó esta ventana, ya la recargó.
-    if (Date.now() - Math.max(nw.createdAt, aw.createdAt) > 4000) loadWorks()
+    if (Date.now() - Math.max(nw.createdAt, aw.createdAt, typeof nnw !== 'undefined' ? nnw.createdAt : 0) > 4000) loadWorks()
   })
 }
 

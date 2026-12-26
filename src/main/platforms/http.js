@@ -180,7 +180,8 @@ function createClient(conf) {
       let res
       let body
       try {
-        res = await (conf.fetch || fetch)(base() + path, {
+        const reqBase = (session && typeof session === 'object' && session.baseUrl) ? session.baseUrl : base()
+        res = await (conf.fetch || fetch)(reqBase + path, {
           method,
           signal: withTimeout(signal, form ? Math.max(timeoutMs, 10 * 60e3) : timeoutMs),
           headers: {
@@ -217,15 +218,22 @@ function createClient(conf) {
       }
       if (session) conf.onResponse?.(res, session)
 
+      const traceId = (body && typeof body === 'object' && body.error && typeof body.error === 'object' && body.error.traceId)
+        || res.headers?.get?.('x-trace-id')
+        || null
+
       // La plataforma puede reconocer errores propios (límite de subidas, sesión vencida…).
-      const special = conf.classify?.(res, body, { path, method })
-      if (special) throw Object.assign(special, { retried })
+      const special = conf.classify?.(res, body, { path, method, traceId })
+      if (special) {
+        if (traceId && !special.traceId) special.traceId = traceId
+        throw Object.assign(special, { retried })
+      }
 
       if (res.status === 429 || res.status === 503) {
         const wait = (Number(res.headers.get('retry-after')) || 0) * 1000 || backoff(attempt + 2)
         pacer.pause(wait)
         if (canRetry && attempt < MAX_RETRIES) { retried = true; continue }
-        throw new PlatformError(`${label} pide esperar antes de seguir.`, 'api.rate_limited', res.status, { retryAfter: Math.ceil(Math.max(wait, pacer.pausedFor) / 1000), retried })
+        throw new PlatformError(`${label} pide esperar antes de seguir.`, 'api.rate_limited', res.status, { retryAfter: Math.ceil(Math.max(wait, pacer.pausedFor) / 1000), retried, traceId })
       }
       if (res.status >= 500 && canRetry && attempt < MAX_RETRIES) {
         if (!quiet) diagnostics.warn(id, `${method} ${path}: ${label} respondió ${res.status}. Reintento ${attempt + 1}.`)
@@ -233,12 +241,12 @@ function createClient(conf) {
         await sleep(backoff(attempt), signal)
         continue
       }
-      if (res.status === 401) throw new PlatformError(`Tu sesión de ${label} venció. Inicia sesión de nuevo.`, `${id}.session_expired`, 401, { retried })
+      if (res.status === 401) throw new PlatformError(`Tu sesión de ${label} venció. Inicia sesión de nuevo.`, `${id}.session_expired`, 401, { retried, traceId })
       if (!res.ok) {
         const msg = errorText(body)
         throw new PlatformError(msg || `${label} respondió con un error (HTTP ${res.status}).`,
           res.status === 409 ? `${id}.conflict` : res.status === 404 ? `${id}.not_found` : res.status === 403 ? `${id}.forbidden` : 'http_error',
-          res.status, { retried, serverMessage: msg || null })
+          res.status, { retried, serverMessage: msg || null, traceId })
       }
       return raw ? { body, res } : body
     }

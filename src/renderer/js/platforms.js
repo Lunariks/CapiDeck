@@ -90,16 +90,43 @@ const platformApi = {
 /** ¿Hay con qué subir a esa plataforma? (API key del scan o sesión iniciada). */
 function isConnected(p = state.platform) {
   if (isCapibara(p)) return state.profiles.some((x) => x.id === state.activeScanId)
+  if (p === 'noneone') return Boolean(state.sessions.noneone?.loggedIn && state.sessions.noneone?.user?.status !== 'invalid')
   return Boolean(state.sessions[p]?.loggedIn)
 }
 
 /** Nombre que se muestra de la cuenta de una plataforma remota. */
 function accountName(p) {
-  const u = state.sessions[p]?.user
+  const s = state.sessions[p]
+  const u = s?.user
   if (!u) return null
+  if (p === 'noneone') {
+    if (u.status === 'invalid') return null
+    return u.scanName || u.name || u.slug || null
+  }
   const base = u.name || u.username || u.email
   if (!base) return u.activeGroup || null
   return u.activeGroup ? `${base} (${u.activeGroup})` : base
+}
+
+function syncNewWorkButton() {
+  const btn = $('#newWorkBtn')
+  const txt = $('#newWorkBtnText')
+  const notice = $('#noneoneKeyNotice')
+  if (!btn) return
+  if (state.platform === 'noneone') {
+    const connected = isConnected('noneone')
+    if (txt) txt.textContent = 'Nueva obra en NoneOne'
+    btn.disabled = !connected
+    btn.title = connected
+      ? 'Enviar una obra nueva a aprobación en NoneOne'
+      : 'Vincula tu Scan API Key de NoneOne en «Mis scans» para crear obras'
+    if (notice) notice.hidden = connected
+  } else {
+    if (txt) txt.textContent = 'Nueva obra'
+    btn.disabled = false
+    btn.title = 'Crear una obra nueva'
+    if (notice) notice.hidden = true
+  }
 }
 
 function refreshConnected() {
@@ -140,7 +167,7 @@ function renderPlatform() {
   $('#platformWorkCard').hidden = isMangadex
   $$('.mangadex-only').forEach((el) => { el.hidden = !isMangadex })
   if (isMangadex && state.mode === 'batch' && typeof setMode === 'function') setMode('single')
-  
+  syncNewWorkButton()
   renderPlatformMenu()
 }
 
@@ -159,9 +186,11 @@ function renderPlatformMenu() {
     const active = id === state.platform
     const ok = isConnected(id)
     const paused = isPaused(id)
+    const nnInvalid = id === 'noneone' && state.sessions.noneone?.loggedIn && state.sessions.noneone?.user?.status === 'invalid'
     const sub = paused ? PLATFORM_PAUSED[id] : isCapibara(id)
       ? (state.profiles.length ? (state.profiles.find((x) => x.id === state.activeScanId)?.name || 'Elige un scan') : 'Agrega la API key de tu scan')
-      : ok ? `Conectado: ${accountName(id)}` : (p.passLabel ? 'Sin conectar' : 'Sin iniciar sesión')
+      : nnInvalid ? 'API Key inválida'
+        : ok ? `Conectado: ${accountName(id)}` : (p.passLabel ? 'Sin conectar' : 'Sin iniciar sesión')
     list.append(el('li', {},
       el('button', {
         type: 'button', role: 'menuitemradio', 'aria-checked': String(active),
@@ -224,7 +253,7 @@ let accountFor = null
 
 function openAccountModal(p = state.platform) {
   if (isPaused(p)) return toast('info', `${plat(p).full}: ${PLATFORM_PAUSED[p]}`)
-  if (isCapibara(p)) return openKeyModal()
+  if (isCapibara(p) || p === 'noneone') return openKeyModal({ focusNoneOne: p === 'noneone' })
   accountFor = p
   const meta = plat(p)
   const s = state.sessions[p]
@@ -338,25 +367,68 @@ async function signOutAccount() {
 
 /** Última sesión aplicada de cada plataforma: el aviso entre ventanas y la respuesta llegan los dos. */
 const appliedSession = {}
-const sessionSig = (s) => JSON.stringify([Boolean(s?.loggedIn), s?.user?.id ?? s?.user?.username ?? s?.user?.email ?? null, s?.user?.activeGroup ?? null])
+const sessionSig = (s) => JSON.stringify([
+  Boolean(s?.loggedIn),
+  s?.user?.id ?? s?.user?.username ?? s?.user?.email ?? null,
+  s?.user?.activeGroup ?? null,
+  s?.user?.status ?? null,
+  s?.user?.slug ?? null,
+  s?.user?.seriesCount?.total ?? null,
+])
 
 /** Tras entrar o salir: si es la plataforma activa, se recargan sus obras (una sola vez por cambio). */
 function afterSessionsChanged(p) {
   const sig = sessionSig(state.sessions[p])
-  if (appliedSession[p] === sig) { renderScanChip(); renderPlatformMenu(); return }
+  if (appliedSession[p] === sig) {
+    renderScanChip()
+    renderPlatformMenu()
+    syncNewWorkButton()
+    if (p === 'noneone' && typeof renderNoneOneKeyCard === 'function') renderNoneOneKeyCard()
+    return
+  }
+  const prevSig = appliedSession[p]
   appliedSession[p] = sig
   const before = state.hasKey
   refreshConnected()
   renderScanChip()
   renderPlatformMenu()
+  syncNewWorkButton()
+  if (p === 'noneone' && typeof renderNoneOneKeyCard === 'function') renderNoneOneKeyCard()
   emit('sessionsChanged', p)
-  if (p === state.platform && (before !== state.hasKey || state.hasKey)) onScanChanged()
+  const prevObj = prevSig ? JSON.parse(prevSig) : null
+  const curObj = JSON.parse(sig)
+  const identityChanged = !prevObj || prevObj[0] !== curObj[0] || prevObj[1] !== curObj[1] || prevObj[2] !== curObj[2] || prevObj[3] !== curObj[3]
+  if (p === state.platform && identityChanged && (before !== state.hasKey || state.hasKey)) onScanChanged()
 }
 
 /** Una sesión que el servidor rechazó: se pide entrar de nuevo. */
 function onSessionExpired(error) {
   const p = error.code.split('.')[0]
   if (!PLATFORMS[p]) return
+  if (p === 'noneone') {
+    const prev = state.sessions.noneone
+    if (prev?.loggedIn) {
+      state.sessions.noneone = {
+        ...prev,
+        user: {
+          ...(prev.user || {}),
+          status: 'invalid',
+          lastError: error.message || 'Scan API Key inválida o revocada.',
+          lastTraceId: error.traceId || null,
+        },
+      }
+    } else {
+      state.sessions.noneone = { loggedIn: false, user: null }
+    }
+    refreshConnected()
+    renderScanChip()
+    renderPlatformMenu()
+    syncNewWorkButton()
+    if (typeof renderNoneOneKeyCard === 'function') renderNoneOneKeyCard()
+    toast('warn', 'Scan API Key de NoneOne inválida', error.traceId ? `${error.message} (traceId: ${error.traceId})` : error.message, 9000)
+    if (!isImportWindow) openKeyModal({ focusNoneOne: true })
+    return
+  }
   state.sessions[p] = { loggedIn: false, user: null }
   refreshConnected()
   renderScanChip()
@@ -572,5 +644,16 @@ async function initPlatforms() {
   window.capi.platform.onSessions((sessions) => {
     state.sessions = sessions
     PLATFORM_IDS.filter((p) => !isCapibara(p)).forEach(afterSessionsChanged)
+    if (typeof renderNoneOneKeyCard === 'function') renderNoneOneKeyCard()
   })
+
+  // Verificación silenciosa de NoneOne al arrancar si ya hay una Scan API Key guardada.
+  if (state.sessions.noneone?.loggedIn && window.capi.noneone?.verify) {
+    window.capi.noneone.verify().then((vr) => {
+      if (!vr.ok) return
+      state.sessions.noneone = vr.data
+      afterSessionsChanged('noneone')
+      if (typeof renderNoneOneKeyCard === 'function') renderNoneOneKeyCard()
+    }).catch(() => {})
+  }
 }

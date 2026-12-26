@@ -158,6 +158,68 @@ function register() {
 
   handle('platform:deleteChapter', withSessions((platform, workId, chapterId) =>
     platforms.deleteChapter(assertRemote(platform), String(workId), String(chapterId))))
+
+  /* ---------- NoneOne: vinculación de Scan API Key y creación de obras ---------- */
+
+  handle('noneone:link', async (opts = {}) => {
+    const res = await noneone.linkKey({
+      apiKey: String(opts?.apiKey || ''),
+      baseUrl: opts?.baseUrl ? String(opts.baseUrl) : undefined,
+    })
+    sessionsChanged()
+    return res
+  })
+
+  handle('noneone:verify', async () => {
+    const res = await noneone.verifySaved({ throwOnError: false })
+    sessionsChanged()
+    return res
+  })
+
+  handle('noneone:unlink', async () => {
+    if (tasks.upload.busy) throw new Error('Hay una subida en curso: espera a que termine para desvincular NoneOne.')
+    noneone.signOut()
+    sessionsChanged()
+    return { loggedIn: false, user: null, expiresAt: null }
+  })
+
+  handle('noneone:me', withSessions(() => noneone.getMe()))
+
+  handle('noneone:catalog', withSessions(() => noneone.getCatalog()))
+
+  handle('noneone:searchSeries', withSessions((query, limit) => noneone.searchSeries(query, limit)))
+
+  handle('noneone:pickImage', async (kind) => {
+    const label = kind === 'banner' ? 'el banner' : 'la portada'
+    const res = await dialog.showOpenDialog(mainWindow.getWindow(), {
+      title: `Elige ${label} de la obra (máx. 8 MB)`,
+      properties: ['openFile'],
+      filters: [{ name: 'Imágenes compatibles (JPEG, PNG, WebP)', extensions: ['jpg', 'jpeg', 'png', 'webp'] }],
+    })
+    if (res.canceled || !res.filePaths[0]) return null
+    const f = await describeFile(res.filePaths[0])
+    if (!f || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+      throw new Error('Solo se permiten imágenes JPEG, PNG o WebP.')
+    }
+    if (f.size > noneone.MAX_SERIES_IMAGE_BYTES) {
+      throw new Error(`La imagen pesa ${(f.size / 1048576).toFixed(2)} MB y supera el límite de 8 MB de NoneOne.`)
+    }
+    pickedImages.add(f.path)
+    return { path: f.path, name: f.name, type: f.type, size: f.size, url: f.url }
+  })
+
+  handle('noneone:uploadSeriesImage', withSessions(async (kind, filePath) => {
+    if (!filePath || !pickedImages.has(filePath)) {
+      throw new Error('Vuelve a elegir la imagen desde el botón de selección.')
+    }
+    return noneone.uploadSeriesImage(kind, filePath)
+  }))
+
+  handle('noneone:createSeries', withSessions(async (payload = {}) => {
+    const res = await noneone.createSeries(payload)
+    mainWindow.sendAll('works:changed', { id: res.id, platform: 'noneone' })
+    return res
+  }))
 }
 
 module.exports = { register }

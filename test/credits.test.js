@@ -613,29 +613,50 @@ test('Créditos (editor <canvas> editorial): renderiza variantes de inicio y fin
     assert.ok(!neither.includes('Logo del scan') && !neither.includes('Nombre del scan / cabecera'), `${slot}: ambos apagados omiten ambas capas`)
   }
 
-  // 3d) Centrado de CAP. X en banderín geo-panels (vertical y horizontal, con y sin nota)
+  // 3d) Centrado de CAP. X en banderín geo-panels (vertical y horizontal ~0.95x, con y sin nota) + enlaces a la derecha bajo staff
   for (const startOrientation of ['horizontal', 'vertical']) {
     for (const startNote of ['', 'Léenos en NoneOne']) {
       const gp = await vmCtx.ceRenderLayeredExport({
         slot: 'start',
         startPreset: 'geo-panels',
         startOrientation,
-        heading: 'Obra Corta',
+        heading: '¡Crónica del Ángel Único!',
         startNote,
+        startShowLinks: true,
         showChapter: true,
         chapterPreview: '38',
+        staff: { tl: 'Aoi', cl: 'Mina', rd: 'Ken', ty: 'Ren' },
+        linkRows: [
+          { enabled: true, type: 'web', label: 'Web', url: 'noneonescan.xyz' },
+          { enabled: true, type: 'discord', label: 'Discord', url: 'discord.gg/noneone' },
+          { enabled: true, type: 'kofi', label: 'Ko-fi', url: 'ko-fi.com/noneone' },
+        ],
       }, { isPreview: false })
       const capLayer = gp.layers.find((l) => l.text && l.name.startsWith('Placa de capítulo'))
       assert.ok(capLayer, `geo-panels ${startOrientation}: capa TySh de capítulo`)
       assert.equal(capLayer.text.justification, 'center', `geo-panels ${startOrientation}: CAP. X centrado horizontalmente`)
-      const expectedCx = startOrientation === 'horizontal' ? (452 + (308 - 23) / 2) * 2 : (444 + (316 - 20) / 2) * 2
+      const expectedCx = startOrientation === 'horizontal' ? (452 + (292 - 22) / 2) * 2 : (444 + (316 - 20) / 2) * 2
       assert.ok(Math.abs(capLayer.text.x - expectedCx) <= 1, `geo-panels ${startOrientation}: x centrado en banderín (${capLayer.text.x} vs ${expectedCx})`)
-      const pTop = (startOrientation === 'horizontal' ? 76 : 360) * 2
-      const pBot = pTop + (startOrientation === 'horizontal' ? 264 : 220) * 2
+      const pTop = (startOrientation === 'horizontal' ? 82 : 360) * 2
+      const pBot = pTop + (startOrientation === 'horizontal' ? 250 : 220) * 2
       const pMid = (pTop + pBot) / 2
       assert.ok(capLayer.text.y > pTop + 40 && capLayer.text.y < pBot - 20, `geo-panels ${startOrientation}: y dentro del banderín`)
       if (!startNote) {
         assert.ok(Math.abs(capLayer.text.y - pMid) < 85, `geo-panels ${startOrientation}: sin nota queda centrado verticalmente`)
+      }
+      if (startOrientation === 'horizontal') {
+        const headingLayer = gp.layers.find((l) => l.text && l.name.startsWith('Título principal'))
+        assert.ok(headingLayer && headingLayer.text.weight === 700, 'geo-panels horizontal: título con peso 700')
+        assert.equal(headingLayer.text.value.replace(/\r/g, ' '), '¡CRÓNICA DEL ÁNGEL ÚNICO!')
+        const staffLayers = gp.layers.filter((l) => l.text && l.name.startsWith('Staff - '))
+        const linkLayers = gp.layers.filter((l) => l.text && l.name.startsWith('Enlace - '))
+        assert.equal(linkLayers.length, 3, 'geo-panels horizontal: exporta los 3 enlaces en TySh')
+        const maxStaffY = Math.max(...staffLayers.map((l) => l.text.y))
+        for (const ll of linkLayers) {
+          assert.ok(ll.text.x > 776 * 2, `enlace horizontal en columna derecha sin tocar portada (x=${ll.text.x})`)
+          assert.ok(ll.text.y > maxStaffY, `enlace horizontal debajo del staff (y=${ll.text.y} > ${maxStaffY})`)
+          assert.ok(ll.text.y < 700 * 2, `enlace horizontal dentro del margen inferior (y=${ll.text.y})`)
+        }
       }
     }
   }

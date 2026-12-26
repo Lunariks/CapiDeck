@@ -156,7 +156,8 @@ function renderWorkPicker() {
       onmousemove: () => { if (pickerIndex !== i) { pickerIndex = i; $$('#workPickerList li[role="option"]').forEach((li, j) => li.classList.toggle('active', j === i)) } },
       onclick: () => choosePickerWork(w),
     }, coverImg(w), el('div', { class: 'work-text' },
-      el('span', { class: 'work-title', text: w.title, title: w.title }), workMeta(w))))
+      el('span', { class: 'work-title', text: w.title, title: w.title }), workMeta(w)),
+    typeof noneOneOpenButton === 'function' ? noneOneOpenButton(w, { compact: true }) : null))
   })
   if (pickerRemoteBusy) {
     list.append(el('li', { class: 'empty', text: `Buscando más en ${plat().label}…` }))

@@ -790,11 +790,13 @@ function groupHeader(g) {
   const extras = g.items.filter((i) => i.extra).length
   const last = workLatest(g.workId)
   const guessed = g.items.some((i) => i.workGuess)
+  const isNnPending = state.platform === 'noneone' && String(work?.approvalStatus || '').toUpperCase() === 'PENDING'
   const meta = [
     plural(g.items.length, 'capítulo', 'capítulos'),
     nums.length ? (nums.length > 1 ? `#${Math.min(...nums)}–${Math.max(...nums)}` : `#${nums[0]}`) : null,
     extras ? plural(extras, 'extra', 'extras') : null,
     work ? (last ? `último publicado #${last.number}` : (work.chapters > 0 || work.lastChapter > 0 ? `último publicado #${work.lastChapter || work.chapters}` : 'sin capítulos publicados')) : null,
+    isNnPending ? 'oculta en NoneOne hasta aprobación en /admin' : null,
   ].filter(Boolean).join(' · ')
 
   return el('li', { class: `group-head${work ? '' : ' none'}`, dataset: { work: g.workId ?? 'none' } },
@@ -802,9 +804,11 @@ function groupHeader(g) {
     el('div', { class: 'group-text' },
       el('div', { class: 'group-title' },
         el('span', { text: work ? work.title : state.works.length ? 'Sin obra asignada' : 'Cargando obras…' }),
+        work && typeof noneOneApprovalTag === 'function' ? noneOneApprovalTag(work) : null,
         guessed && work ? el('span', { class: 'badge warning', title: 'Asignada por el nombre de la carpeta. Cámbiala si no es correcta.', text: 'Detectada por carpeta' }) : null),
       el('div', { class: 'group-meta', text: meta })),
     el('div', { class: 'group-actions' },
+      work && typeof noneOneOpenButton === 'function' ? noneOneOpenButton(work, { compact: true }) : null,
       work && pending.some((i) => !i.extra) ? el('button', {
         type: 'button', class: 'btn ghost small', title: 'Numerar en orden desde el siguiente al último publicado (los extras no se tocan)', disabled: state.uploading,
         onclick: async () => {

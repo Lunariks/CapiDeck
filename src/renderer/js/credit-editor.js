@@ -18,6 +18,12 @@ const CE_MAX_LINKS = 5
 
 const CE_START_LINK_PRESETS = new Set(['poster-links', 'geo-panels'])
 const CE_LABEL_YELLOW = '#f4c430'
+// Tipografía editable del título principal en "Paneles geométricos + banderín" (soporte completo ¡¿ÁÉÍÓÚÑ)
+const CE_GEO_TITLE_STYLE = {
+  family: '"Barlow Condensed", "Oswald", "Bahnschrift SemiCondensed", "Bahnschrift", "Segoe UI", sans-serif',
+  weight: 700,
+  letterSpacingEm: 0.03,
+}
 const CE_BRAND_ICON_PATHS = {
   discord: 'assets/icon-discord.png',
   kofi: 'assets/icon-kofi.png',
@@ -2596,14 +2602,15 @@ function ceRenderStartGeoPanels(ctx, w, h, cfg, assets) {
   ctx.translate(cfg.offsetX, cfg.offsetY)
 
   if (isHorizontal) {
-    // Placa superior de título (sin elipsis: reduce fuente y amplía a 2 líneas si hace falta)
+    // Placa superior de título (fuerte, cuadrada y legible con letter-spacing, sin elipsis)
+    const geoTitleFont = (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`
     const titleFit = ceFitWrappedText(ctx, String(cfg.heading || 'Título de la obra').toUpperCase(), {
-      maxWidth: 352,
+      maxWidth: 344,
       maxLines: 2,
       maxFontSize: 26,
       minFontSize: 15,
-      fontTemplate: (sz) => `800 ${sz}px ${condFont}`,
-      lineHeightRatio: 1.12,
+      fontTemplate: geoTitleFont,
+      lineHeightRatio: 1.14,
     })
     const plateH = titleFit.lines.length > 1 ? 68 : 50
     const plateShift = plateH - 50
@@ -2611,12 +2618,15 @@ function ceRenderStartGeoPanels(ctx, w, h, cfg, assets) {
       ceChamferRect(ctx, 40, 28, 380, plateH, 10, 'all')
       ctx.fillStyle = 'rgba(28, 30, 38, 0.92)'
       ctx.fill()
+      ctx.save()
       ctx.textAlign = 'center'
-      ctx.font = `800 ${titleFit.fontSize}px ${condFont}`
+      ctx.font = geoTitleFont(titleFit.fontSize)
+      ctx.letterSpacing = `${(titleFit.fontSize * CE_GEO_TITLE_STYLE.letterSpacingEm).toFixed(2)}px`
       ctx.fillStyle = CE_LABEL_YELLOW
       const totalH = titleFit.lines.length * titleFit.lineHeight
       const startY = 28 + (plateH - totalH) / 2 + titleFit.fontSize * 0.84
       titleFit.lines.forEach((line, i) => ctx.fillText(line, 230, startY + i * titleFit.lineHeight))
+      ctx.restore()
     }
 
     // Panel portada + autor
@@ -2636,20 +2646,20 @@ function ceRenderStartGeoPanels(ctx, w, h, cfg, assets) {
       ctx.fillText(ceClipText(ctx, `AUTOR: ${cfg.startAuthor.toUpperCase()}`, 340), 60, panelY + panelH - 14)
     }
 
-    // Banderín pentagonal de capítulo + nota (centrado horizontal y verticalmente en el polígono)
+    // Banderín pentagonal de capítulo + nota (~0.95x respecto al original, centrado entre portada y columna derecha)
     const pX = 452
-    const pY = 76
-    const pW = 308
-    const pH = 264
-    const pPoint = 46
+    const pY = 82
+    const pW = 292
+    const pH = 250
+    const pPoint = 44
     const pennantCx = pX + (pW - pPoint * 0.5) / 2
     const capLabel = `CAP. ${chNum}`
-    const capMaxW = pW - pPoint - 36
+    const capMaxW = pW - pPoint - 34
     const capFit = ceFitWrappedText(ctx, capLabel, {
       maxWidth: capMaxW,
       maxLines: 1,
-      maxFontSize: 82,
-      minFontSize: 40,
+      maxFontSize: 78,
+      minFontSize: 38,
       fontTemplate: (sz) => `400 ${sz}px ${condFont}`,
       lineHeightRatio: 1.0,
     })
@@ -2657,14 +2667,14 @@ function ceRenderStartGeoPanels(ctx, w, h, cfg, assets) {
       ? ceFitWrappedText(ctx, cfg.startNote.toUpperCase(), {
         maxWidth: capMaxW,
         maxLines: 3,
-        maxFontSize: 28,
-        minFontSize: 16,
+        maxFontSize: 26,
+        minFontSize: 15,
         fontTemplate: (sz) => `400 ${sz}px ${condFont}`,
         lineHeightRatio: 1.14,
       })
       : null
     const capH = cfg.showChapter ? capFit.fontSize * 0.72 : 0
-    const noteGap = cfg.showChapter && noteFit?.lines.length ? 20 : 0
+    const noteGap = cfg.showChapter && noteFit?.lines.length ? 18 : 0
     const noteH = noteFit?.lines.length ? noteFit.lines.length * noteFit.lineHeight : 0
     const blockH = capH + noteGap + noteH
     const blockTop = pY + (pH - blockH) / 2
@@ -2693,7 +2703,7 @@ function ceRenderStartGeoPanels(ctx, w, h, cfg, assets) {
     }
     if (cfg.altHeading && showAlt) {
       const altFit = ceFitWrappedText(ctx, cfg.altHeading, {
-        maxWidth: 320,
+        maxWidth: 300,
         maxLines: 2,
         maxFontSize: 16,
         minFontSize: 12,
@@ -2703,7 +2713,7 @@ function ceRenderStartGeoPanels(ctx, w, h, cfg, assets) {
       ctx.textAlign = 'left'
       ctx.font = `italic 500 ${altFit.fontSize}px Georgia, serif`
       ctx.fillStyle = 'rgba(255, 255, 255, 0.76)'
-      altFit.lines.forEach((line, i) => ctx.fillText(line, 452, 372 + i * altFit.lineHeight))
+      altFit.lines.forEach((line, i) => ctx.fillText(line, 452, 364 + i * altFit.lineHeight))
     }
 
     // Logo y nombre del scan derecha
@@ -2739,57 +2749,88 @@ function ceRenderStartGeoPanels(ctx, w, h, cfg, assets) {
       nFit.lines.forEach((line, i) => ctx.fillText(line, 1020, syName + i * nFit.lineHeight))
     }
 
-    // Pila escalonada de barras oscuras de staff
+    // Pila escalonada de barras oscuras de staff (columna derecha)
+    const visibleLinks = activeLinks.slice(0, 3)
+    const hasLinks = visibleLinks.length > 0
+    const staffStartY = hasLinks ? 268 : 290
+    const staffBarH = hasLinks
+      ? (staffActive.length >= 4 ? 44 : (staffActive.length === 3 ? 50 : 56))
+      : 62
+    const staffStep = hasLinks ? staffBarH + 8 : 72
+    const staffFontSz = staffBarH <= 44 ? 21 : (staffBarH <= 50 ? 23 : 25)
+    let staffEndY = staffStartY
     ctx.save()
     if (!entries.length && previewGuide) ctx.globalAlpha *= 0.5
     staffActive.forEach((item, idx) => {
+      const barX = 816 - idx * 12
+      const barY = staffStartY + idx * staffStep
+      const barW = 1240 - barX
+      staffEndY = barY + staffBarH
       if (showStaff && (staffOnlyIdx == null || staffOnlyIdx === idx)) {
-        const barX = 820 - idx * 18
-        const barY = 290 + idx * 72
-        const barW = 1240 - barX
-        ceSlantBar(ctx, barX, barY, barW, 62, 26)
+        const slant = Math.round(staffBarH * 0.42)
+        ceSlantBar(ctx, barX, barY, barW, staffBarH, slant)
         ctx.fillStyle = 'rgba(46, 48, 58, 0.92)'
         ctx.fill()
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)'
         ctx.lineWidth = 1.5
         ctx.beginPath()
-        ctx.moveTo(barX + 26, barY)
+        ctx.moveTo(barX + slant, barY)
         ctx.lineTo(barX + barW, barY)
         ctx.stroke()
-        ceDrawRoleIconGlyph(ctx, item.key, barX + 44, barY + 31, '#f5f5f5')
+        ceDrawRoleIconGlyph(ctx, item.key, barX + slant + 16, barY + staffBarH / 2, '#f5f5f5')
         ctx.textAlign = 'left'
-        ctx.font = 'italic 800 26px "Segoe UI", system-ui, sans-serif'
+        ctx.font = `italic 800 ${staffFontSz}px "Segoe UI", system-ui, sans-serif`
         ctx.fillStyle = '#ffffff'
-        ctx.fillText(ceClipText(ctx, `${item.role}: ${item.person}`, barW - 104), barX + 80, barY + 40)
+        ctx.fillText(ceClipText(ctx, `${item.role}: ${item.person}`, barW - slant - 66), barX + slant + 48, barY + Math.round(staffBarH * 0.65))
       }
     })
     ctx.restore()
 
-    // Barras anguladas de enlaces abajo-izquierda (máx. 3)
-    const visibleLinks = activeLinks.slice(0, 3)
-    if (visibleLinks.length) {
-      const startY = 720 - 28 - visibleLinks.length * 66
+    // Barras anguladas de enlaces en columna derecha, debajo del staff (sin tocar la portada)
+    if (hasLinks) {
+      const compactLinks = staffActive.length >= 4 && visibleLinks.length >= 3
+      const linkH = compactLinks ? 46 : 52
+      const linkGap = compactLinks ? 8 : 10
+      const linkStep = linkH + linkGap
+      const linksBlockH = visibleLinks.length * linkH + (visibleLinks.length - 1) * linkGap
+      const accentBarH = 12
+      const minStartY = staffEndY + 28
+      const startY = Math.max(minStartY, 692 - linksBlockH)
       visibleLinks.forEach((row, idx) => {
         if (showLinks && (linkOnlyIdx == null || linkOnlyIdx === idx)) {
-          if (idx === 0) {
-            ceSlantBar(ctx, 80, startY - 34, 600, 22, 18)
+          const lx = 776 + idx * 10
+          const ly = startY + idx * linkStep
+          const lw = 1240 - lx
+          const slant = Math.round(linkH * 0.48)
+          if (idx === 0 && startY - staffEndY >= 24) {
+            ceSlantBar(ctx, 792, startY - accentBarH - 8, 1240 - 792, accentBarH, 10)
             ctx.fillStyle = accent
             ctx.fill()
           }
-          const lx = 40 + idx * 14
-          const ly = startY + idx * 66
-          ceSlantBar(ctx, lx, ly, 680, 56, 28)
+          ceSlantBar(ctx, lx, ly, lw, linkH, slant)
           ctx.fillStyle = linkColorFor(row.type)
           ctx.fill()
+          const circleR = Math.round(linkH * 0.39)
+          const circleCx = lx + slant + circleR - 2
+          const circleCy = ly + linkH / 2
           ctx.fillStyle = '#ffffff'
           ctx.beginPath()
-          ctx.arc(lx + 44, ly + 28, 24, 0, Math.PI * 2)
+          ctx.arc(circleCx, circleCy, circleR, 0, Math.PI * 2)
           ctx.fill()
-          ceDrawBrandIcon(ctx, row, lx + 27, ly + 11, 34, { brandIcons, scanLogoImg: logoImg, fallbackColor: '#1a1b20' })
+          const iconSz = Math.round(circleR * 1.4)
+          ceDrawBrandIcon(ctx, row, circleCx - iconSz / 2, circleCy - iconSz / 2, iconSz, { brandIcons, scanLogoImg: logoImg, fallbackColor: '#1a1b20' })
+          const textX = circleCx + circleR + 14
+          const maxUrlW = Math.max(120, 1240 - textX - 18)
+          const urlFit = ceFitSingleLine(ctx, row.url, {
+            maxWidth: maxUrlW,
+            maxFontSize: compactLinks ? 20 : 22,
+            minFontSize: 13,
+            fontTemplate: (sz) => `800 ${sz}px "Segoe UI", system-ui, sans-serif`,
+          })
           ctx.textAlign = 'left'
-          ctx.font = '800 26px "Segoe UI", system-ui, sans-serif'
+          ctx.font = `800 ${urlFit.fontSize}px "Segoe UI", system-ui, sans-serif`
           ctx.fillStyle = '#ffffff'
-          ctx.fillText(ceClipText(ctx, row.url, 560), lx + 84, ly + 37)
+          ctx.fillText(urlFit.text, textX, ly + Math.round(linkH * 0.66))
         }
       })
     }

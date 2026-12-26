@@ -40,6 +40,9 @@ async function openNewWork({ title = '', language = '', onCreated = null } = {})
   if (state.platform === 'mangadex' || (typeof isPaused === 'function' && isPaused(state.platform))) {
     return toast('info', `${plat().full}: no disponible por el momento`, 'Las obras de MangaDex no se crean desde CapiDeck.')
   }
+  if (state.platform === 'noneone') {
+    return openNoneOneWork({ title, onCreated })
+  }
   if (!isCapibara()) {
     if (state.platform === 'lectorxd') {
       return openAltWork({ title, onCreated })

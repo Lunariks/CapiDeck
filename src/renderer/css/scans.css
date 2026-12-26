@@ -55,7 +55,7 @@
   background: var(--accent); color: var(--on-accent); font-weight: 900; font-size: 14px;
 }
 
-.modal-card.scans-card { width: min(620px, 100%); }
+.modal-card.scans-card { width: min(620px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; }
 .scan-list { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
 .scan-row {
   display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px;
@@ -77,5 +77,103 @@
 .scan-add .modal-actions { margin-top: 10px; }
 .scan-add .modal-actions .hint { max-width: 330px; }
 .badge.danger { background: var(--danger-soft); color: var(--danger); }
+.badge.success { background: color-mix(in srgb, var(--success, #16a34a) 16%, transparent); color: var(--success, #16a34a); }
 .icon-btn.danger-hover:hover { color: var(--danger); background: var(--danger-soft); }
 .icon-btn.confirm { color: #fff; background: var(--danger); }
+
+/* ---------- Tarjeta NoneOne en «Mis scans» ---------- */
+.nn-key-section {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.nn-key-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nn-key-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.nn-key-title-wrap h4 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.nn-key-title-wrap p {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+.nn-key-mark {
+  flex: none;
+}
+.nn-connected-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+}
+.nn-scan-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 900;
+  font-size: 18px;
+}
+.nn-scan-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nn-scan-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nn-scan-name {
+  font-weight: 800;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nn-scan-slug {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.nn-scan-counts {
+  font-size: 12px;
+  color: var(--text-2);
+  font-weight: 600;
+}
+.nn-key-field {
+  margin: 0;
+}
+.nn-key-actions {
+  margin-top: 2px;
+}
+.nn-key-actions .hint {
+  max-width: 340px;
+}
+.nn-key-notice {
+  margin: -2px 0 10px;
+  color: var(--warning);
+}
