@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('capi', {
     listPresets: (filter) => invoke('credits:listPresets', filter),
     savePreset: (payload) => invoke('credits:savePreset', payload),
     deletePreset: (id, filter) => invoke('credits:deletePreset', id, filter),
+    getDefaultLinks: (scopeKey) => invoke('credits:getDefaultLinks', scopeKey),
+    saveDefaultLinks: (payload) => invoke('credits:saveDefaultLinks', payload),
     download: (payload) => invoke('credits:download', payload),
     pickImage: () => invoke('credits:pickImage'),
     fetchImage: (url) => invoke('credits:fetchImage', url),

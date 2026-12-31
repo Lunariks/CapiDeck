@@ -16,6 +16,8 @@ const MAX_SHEETS = 3
 const MAX_PRESETS = 30
 const KEY = 'creditSheets'
 const PRESETS_KEY = 'creditPresets'
+const DEFAULT_LINKS_KEY = 'creditDefaultLinks'
+const ALLOWED_LINK_TYPES = new Set(['web', 'discord', 'facebook', 'kofi', 'patreon'])
 const TMP_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const ALLOWED_SLOTS = new Set(['start', 'end'])
 const ALLOWED_SCOPES = new Set(['scan', 'work'])
@@ -493,6 +495,47 @@ function deletePreset(id, filter = null) {
   return { list: listPresets(filter) }
 }
 
+/* ---------- Enlaces fijos / predeterminados (por scan o global) ---------- */
+
+function sanitizeDefaultLinkRows(rows) {
+  if (!Array.isArray(rows)) return []
+  return rows.slice(0, 5).map((r) => {
+    const type = ALLOWED_LINK_TYPES.has(r?.type) ? r.type : 'web'
+    return {
+      enabled: r?.enabled !== false,
+      type,
+      label: String(r?.label || '').trim().slice(0, 50),
+      url: String(r?.url || '').trim().slice(0, 90),
+    }
+  })
+}
+
+function getDefaultLinks(scopeKey = '') {
+  const raw = store.get(DEFAULT_LINKS_KEY)
+  const map = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  const key = sanitizeScopeKey(scopeKey)
+  if (key && Array.isArray(map[key]) && map[key].length) {
+    return { scopeKey: key, rows: sanitizeDefaultLinkRows(map[key]) }
+  }
+  if (Array.isArray(map.global) && map.global.length) {
+    return { scopeKey: 'global', rows: sanitizeDefaultLinkRows(map.global) }
+  }
+  return { scopeKey: key || 'global', rows: [] }
+}
+
+function saveDefaultLinks(payload = {}) {
+  const raw = store.get(DEFAULT_LINKS_KEY)
+  const map = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {}
+  const key = sanitizeScopeKey(payload.scopeKey) || 'global'
+  const rows = sanitizeDefaultLinkRows(payload.rows)
+  map[key] = rows
+  if (payload.alsoGlobal || !Array.isArray(map.global) || !map.global.length) {
+    map.global = rows
+  }
+  store.set(DEFAULT_LINKS_KEY, map)
+  return { scopeKey: key, rows }
+}
+
 module.exports = {
   MAX_SHEETS,
   MAX_PRESETS,
@@ -512,4 +555,6 @@ module.exports = {
   listPresets,
   savePreset,
   deletePreset,
+  getDefaultLinks,
+  saveDefaultLinks,
 }

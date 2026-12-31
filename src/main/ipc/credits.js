@@ -42,6 +42,8 @@ function register() {
   }))
   handle('credits:savePreset', async (payload = {}) => credits.savePreset(payload && typeof payload === 'object' ? payload : {}))
   handle('credits:deletePreset', async (id, filter = null) => credits.deletePreset(String(id), filter && typeof filter === 'object' ? filter : null))
+  handle('credits:getDefaultLinks', async (scopeKey = '') => credits.getDefaultLinks(String(scopeKey || '')))
+  handle('credits:saveDefaultLinks', async (payload = {}) => credits.saveDefaultLinks(payload && typeof payload === 'object' ? payload : {}))
   handle('credits:download', async (payload = {}) => {
     const data = payload && typeof payload === 'object' ? payload : {}
     const { buf, ext, format, report } = credits.buildDownloadBuffer(data)

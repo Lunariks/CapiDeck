@@ -16,7 +16,7 @@ const CE_WIDTH = CE_START_WIDTH
 const CE_HEIGHT = CE_START_HEIGHT
 const CE_MAX_LINKS = 5
 
-const CE_START_LINK_PRESETS = new Set(['poster-links', 'geo-panels'])
+const CE_START_LINK_PRESETS = new Set(['poster-links', 'geo-panels', 'split-staff-avatars'])
 const CE_LABEL_YELLOW = '#f4c430'
 // Tipografía editable del título principal en "Paneles geométricos + banderín" (soporte completo ¡¿ÁÉÍÓÚÑ)
 const CE_GEO_TITLE_STYLE = {
@@ -40,6 +40,7 @@ const CE_PALETTES = {
 const CE_LINK_TYPES = [
   { value: 'web', label: 'Web', defaultLabel: 'Sitio web', placeholder: 'tuscan.xyz', tab: 'WEB OFICIAL' },
   { value: 'discord', label: 'Discord', defaultLabel: 'Discord', placeholder: 'discord.gg/tuscan', tab: '' },
+  { value: 'facebook', label: 'Facebook', defaultLabel: 'Facebook', placeholder: 'fb.com/tuscan', tab: '' },
   { value: 'kofi', label: 'Ko-fi', defaultLabel: 'Apóyanos en Ko-fi', placeholder: 'ko-fi.com/tuscan', tab: 'APOYO' },
   { value: 'patreon', label: 'Patreon', defaultLabel: 'Patreon', placeholder: 'patreon.com/tuscan', tab: 'APOYO' },
 ]
@@ -548,6 +549,15 @@ function ceDrawLinkGlyph(ctx, type, cx, cy, color) {
     ctx.arc(cx - 4.5, cy - 1.5, 1.9, 0, Math.PI * 2)
     ctx.arc(cx + 4.5, cy - 1.5, 1.9, 0, Math.PI * 2)
     ctx.fill()
+  } else if (type === 'facebook') {
+    ctx.beginPath()
+    ctx.moveTo(cx + 4, cy - 9)
+    ctx.lineTo(cx + 1, cy - 9)
+    ctx.arcTo(cx - 2, cy - 9, cx - 2, cy - 5, 3)
+    ctx.lineTo(cx - 2, cy + 10)
+    ctx.moveTo(cx - 6, cy - 1)
+    ctx.lineTo(cx + 4, cy - 1)
+    ctx.stroke()
   } else if (type === 'kofi') {
     ceRoundRect(ctx, cx - 11, cy - 7, 17, 14, 4)
     ctx.stroke()
@@ -774,6 +784,7 @@ function ceDefaultLinkRows(scanName = '') {
   const slug = String(scanName || 'tuscan').toLowerCase().replace(/[^a-z0-9]+/g, '') || 'tuscan'
   return [
     { enabled: true, type: 'web', label: 'Sitio web', url: `${slug}.xyz` },
+    { enabled: true, type: 'web', label: 'Web alternativa', url: '' },
     { enabled: true, type: 'discord', label: 'Discord', url: `discord.gg/${slug}` },
     { enabled: true, type: 'kofi', label: 'Apóyanos en Ko-fi', url: `ko-fi.com/${slug}` },
   ]
@@ -782,6 +793,7 @@ function ceDefaultLinkRows(scanName = '') {
 function ceGuessLinkType(text) {
   const s = String(text || '').toLowerCase()
   if (s.includes('discord')) return 'discord'
+  if (s.includes('facebook') || s.includes('fb.com') || s.includes('fb.me')) return 'facebook'
   if (s.includes('ko-fi') || s.includes('kofi') || s.includes('cafecito')) return 'kofi'
   if (s.includes('patreon')) return 'patreon'
   return 'web'
@@ -834,6 +846,61 @@ function ceDrawBrandIcon(ctx, row, x, y, size, { brandIcons = null, scanLogoImg 
   ceDrawLinkGlyph(ctx, row.type, x + size / 2, y + size / 2, fallbackColor)
 }
 
+/** Bloque compacto y sobrio de enlaces para presets de inicio (2 webs + Discord, sin elipsis, 100% TySh). */
+function ceDrawStartLinkStrip(ctx, links, x, y, w, {
+  isDark = false,
+  accent = '#992b32',
+  textHex = '#1c1917',
+  brandIcons = null,
+  scanLogoImg = null,
+  linkOnlyIdx = null,
+  rowH = 30,
+  gap = 6,
+} = {}) {
+  const visible = (links || []).slice(0, 3)
+  if (!visible.length) return 0
+  const fillBg = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 252, 249, 0.88)'
+  const borderCol = isDark ? 'rgba(255, 255, 255, 0.16)' : ceHexToRgba(accent, 0.32)
+  const iconFallback = isDark ? '#f3f1ec' : '#1c1917'
+  const iconSz = Math.min(20, rowH - 10)
+
+  visible.forEach((row, idx) => {
+    if (linkOnlyIdx != null && linkOnlyIdx !== idx) return
+    const ry = y + idx * (rowH + gap)
+    ctx.save()
+    ceRoundRect(ctx, x, ry, w, rowH, 8)
+    ctx.fillStyle = fillBg
+    ctx.fill()
+    ctx.strokeStyle = borderCol
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.fillStyle = row.type === 'discord' ? '#5865f2' : accent
+    ceRoundRect(ctx, x, ry, 4, rowH, 2)
+    ctx.fill()
+    ctx.restore()
+
+    ceDrawBrandIcon(ctx, row, x + 12, ry + Math.round((rowH - iconSz) / 2), iconSz, {
+      brandIcons,
+      scanLogoImg,
+      fallbackColor: iconFallback,
+    })
+
+    const textX = x + 12 + iconSz + 10
+    const maxTextW = Math.max(80, w - (textX - x) - 12)
+    const uFit = ceFitSingleLine(ctx, row.url, {
+      maxWidth: maxTextW,
+      maxFontSize: 15,
+      minFontSize: 11.5,
+      fontTemplate: (sz) => `700 ${sz}px "Segoe UI", system-ui, sans-serif`,
+    })
+    ctx.textAlign = 'left'
+    ctx.font = `700 ${uFit.fontSize}px "Segoe UI", system-ui, sans-serif`
+    ctx.fillStyle = textHex
+    ctx.fillText(uFit.text, textX, ry + Math.round(rowH * 0.68))
+  })
+  return visible.length * rowH + Math.max(0, visible.length - 1) * gap
+}
+
 function cePentagonArrow(ctx, x, y, w, h, point = 40) {
   const p = Math.min(point, w * 0.35)
   ctx.beginPath()
@@ -858,7 +925,10 @@ function ceSlantBar(ctx, x, y, w, h, slant = 24) {
 function ceNormalizeConfig(raw = {}) {
   const slot = raw.slot === 'end' ? 'end' : 'start'
   const startOrientation = raw.startOrientation === 'horizontal' ? 'horizontal' : 'vertical'
-  const startPreset = ['editorial-clean', 'cover-ribbon', 'minimal-dark', 'poster-links', 'geo-panels'].includes(raw.startPreset)
+  const startPreset = [
+    'editorial-clean', 'cover-ribbon', 'minimal-dark', 'poster-links', 'geo-panels',
+    'poster-skew-cards', 'split-staff-avatars', 'fullbleed-overlay',
+  ].includes(raw.startPreset)
     ? raw.startPreset
     : 'editorial-clean'
   const startBgMode = ['integrated', 'blurred', 'clean'].includes(raw.startBgMode)
@@ -1209,9 +1279,13 @@ function ceRenderStartEditorial(ctx, w, h, cfg, assets) {
   const showChapter = ceDrawOn(mask, 'chapter')
   const staffOnlyIdx = mask.startsWith('staff:') ? Number(mask.slice(6)) : null
   const showStaff = mask === 'all' || staffOnlyIdx != null
+  const linkOnlyIdx = mask.startsWith('link:') ? Number(mask.slice(5)) : null
+  const showLinks = mask === 'all' || linkOnlyIdx != null
 
   const coverImg = cfg.showCover ? assets.coverImg : null
   const logoImg = cfg.showStartLogo ? assets.logoImg : null
+  const brandIcons = assets.brandIcons || null
+  const activeLinks = ceStartActiveLinks(cfg).slice(0, 3)
   const accent = cfg.accent || '#992b32'
   const chNum = assets.chapterNumber ?? cfg.chapterPreview ?? '1'
   const scanName = cfg.scanName || ceActiveScanName()
@@ -1384,11 +1458,16 @@ function ceRenderStartEditorial(ctx, w, h, cfg, assets) {
       ctx.fillText(chLabel, px + pw / 2, py + 30)
     }
 
+    const linkRowH = activeLinks.length >= 3 ? 28 : 30
+    const linkGap = 5
+    const linksH = activeLinks.length ? (activeLinks.length * linkRowH + (activeLinks.length - 1) * linkGap) : 0
+    let linksTopY = 20 + topPanelH + 38
     if (activeCount > 0) {
       const rows = Math.ceil(activeCount / 2)
       const unitH = cfg.startStaffStyle === 'line' ? 48 : (cfg.startStaffStyle === 'pill' ? 55 : 64)
       const panelH = rows * unitH + 40
-      const panelY = Math.min(h - 54 - panelH - 18, 20 + topPanelH + 38)
+      const maxStaffBottom = h - 54 - 14 - (linksH ? linksH + 12 : 0)
+      const panelY = Math.max(20 + topPanelH + 26, Math.min(maxStaffBottom - panelH, 20 + topPanelH + 38))
       if (showVeil) {
         ctx.save()
         ceChamferRect(ctx, colX, panelY, colW, panelH, 20, 'all')
@@ -1411,6 +1490,20 @@ function ceRenderStartEditorial(ctx, w, h, cfg, assets) {
           onlyIndex: staffOnlyIdx,
         })
       }
+      linksTopY = panelY + panelH + 12
+    }
+    if (activeLinks.length && showLinks) {
+      const safeLinksY = Math.min(h - 54 - 10 - linksH, linksTopY)
+      ceDrawStartLinkStrip(ctx, activeLinks, colX, safeLinksY, colW, {
+        isDark: false,
+        accent,
+        textHex: '#1c1917',
+        brandIcons,
+        scanLogoImg: logoImg,
+        linkOnlyIdx,
+        rowH: linkRowH,
+        gap: linkGap,
+      })
     }
   } else {
     // Vertical lógico 800×1120 (exporta 1600×2240 a 2x)
@@ -1513,10 +1606,15 @@ function ceRenderStartEditorial(ctx, w, h, cfg, assets) {
       ctx.fillText(chLabel, px + pw / 2, py + 32)
     }
 
+    const vLinkRowH = 30
+    const vLinkGap = 6
+    const vLinksH = activeLinks.length ? (activeLinks.length * vLinkRowH + (activeLinks.length - 1) * vLinkGap) : 0
+    let vLinksTopY = topPanelH + 44
     if (activeCount > 0) {
       const unitH = cfg.startStaffStyle === 'line' ? 52 : (cfg.startStaffStyle === 'pill' ? 63 : 72)
       const panelH = activeCount * unitH + 40
-      const panelY = Math.max(topPanelH + 44, h - panelH - 110)
+      const bottomReserve = vLinksH ? (54 + 20 + vLinksH + 14) : 110
+      const panelY = Math.max(topPanelH + 40, h - panelH - bottomReserve)
       if (showVeil) {
         ctx.save()
         ceChamferRect(ctx, colX, panelY, colW, panelH, 20, 'all')
@@ -1538,6 +1636,20 @@ function ceRenderStartEditorial(ctx, w, h, cfg, assets) {
           onlyIndex: staffOnlyIdx,
         })
       }
+      vLinksTopY = panelY + panelH + 14
+    }
+    if (activeLinks.length && showLinks) {
+      const safeLinksY = Math.min(h - 54 - 14 - vLinksH, Math.max(vLinksTopY, h - 54 - 16 - vLinksH))
+      ceDrawStartLinkStrip(ctx, activeLinks, colX, safeLinksY, colW, {
+        isDark: false,
+        accent,
+        textHex: '#1c1917',
+        brandIcons,
+        scanLogoImg: logoImg,
+        linkOnlyIdx,
+        rowH: vLinkRowH,
+        gap: vLinkGap,
+      })
     }
   }
 
@@ -1574,9 +1686,13 @@ function ceRenderStartCorteManga(ctx, w, h, cfg, assets) {
   const showChapter = ceDrawOn(mask, 'chapter')
   const staffOnlyIdx = mask.startsWith('staff:') ? Number(mask.slice(6)) : null
   const showStaff = mask === 'all' || staffOnlyIdx != null
+  const linkOnlyIdx = mask.startsWith('link:') ? Number(mask.slice(5)) : null
+  const showLinks = mask === 'all' || linkOnlyIdx != null
 
   const coverImg = cfg.showCover ? assets.coverImg : null
   const logoImg = cfg.showStartLogo ? assets.logoImg : null
+  const brandIcons = assets.brandIcons || null
+  const activeLinks = ceStartActiveLinks(cfg).slice(0, 3)
   const accent = cfg.accent || '#e09f00'
   const chNum = assets.chapterNumber ?? cfg.chapterPreview ?? '1'
   const scanName = cfg.scanName || ceActiveScanName()
@@ -1737,10 +1853,15 @@ function ceRenderStartCorteManga(ctx, w, h, cfg, assets) {
 
     const previewGuide = Boolean(assets.isPreview)
     const activeCount = entries.length || (previewGuide ? 2 : 0)
+    const hLinkRowH = activeLinks.length >= 3 ? 28 : 30
+    const hLinkGap = 5
+    const hLinksH = activeLinks.length ? (activeLinks.length * hLinkRowH + (activeLinks.length - 1) * hLinkGap) : 0
+    let hLinksTopY = ry
     if (activeCount > 0) {
       const rows = Math.ceil(activeCount / 2)
       const unitH = cfg.startStaffStyle === 'line' ? 48 : (cfg.startStaffStyle === 'pill' ? 55 : 64)
-      const panelH = Math.min(h - ry - 26, rows * unitH + 32)
+      const reserveBottom = hLinksH ? (hLinksH + 34) : 26
+      const panelH = Math.max(72, Math.min(h - ry - reserveBottom, rows * unitH + 32))
       if (showVeil) {
         ctx.save()
         ceRoundRect(ctx, rx, ry, rw, panelH, 16)
@@ -1764,6 +1885,20 @@ function ceRenderStartCorteManga(ctx, w, h, cfg, assets) {
           onlyIndex: staffOnlyIdx,
         })
       }
+      hLinksTopY = ry + panelH + 12
+    }
+    if (activeLinks.length && showLinks) {
+      const safeLinksY = Math.min(h - 20 - hLinksH, hLinksTopY)
+      ceDrawStartLinkStrip(ctx, activeLinks, rx, safeLinksY, rw, {
+        isDark: false,
+        accent,
+        textHex: '#231f1b',
+        brandIcons,
+        scanLogoImg: logoImg,
+        linkOnlyIdx,
+        rowH: hLinkRowH,
+        gap: hLinkGap,
+      })
     }
 
     ctx.restore()
@@ -1837,9 +1972,14 @@ function ceRenderStartCorteManga(ctx, w, h, cfg, assets) {
 
   const previewGuide = Boolean(assets.isPreview)
   const activeCount = entries.length || (previewGuide ? 2 : 0)
+  const vLinkRowH = activeLinks.length >= 3 ? 28 : 30
+  const vLinkGap = 5
+  const vLinksH = activeLinks.length ? (activeLinks.length * vLinkRowH + (activeLinks.length - 1) * vLinkGap) : 0
+  let vLinksTopY = ly
   if (activeCount > 0) {
     const unitH = cfg.startStaffStyle === 'line' ? 52 : (cfg.startStaffStyle === 'pill' ? 63 : 72)
-    const panelH = Math.min(h - ly - 32, activeCount * unitH + 38)
+    const reserveBottom = vLinksH ? (vLinksH + 36) : 32
+    const panelH = Math.max(88, Math.min(h - ly - reserveBottom, activeCount * unitH + 38))
     if (showVeil) {
       ctx.save()
       ceRoundRect(ctx, leftX, ly, leftW, panelH, 16)
@@ -1862,6 +2002,20 @@ function ceRenderStartCorteManga(ctx, w, h, cfg, assets) {
         onlyIndex: staffOnlyIdx,
       })
     }
+    vLinksTopY = ly + panelH + 12
+  }
+  if (activeLinks.length && showLinks) {
+    const safeLinksY = Math.min(h - 22 - vLinksH, vLinksTopY)
+    ceDrawStartLinkStrip(ctx, activeLinks, leftX, safeLinksY, leftW, {
+      isDark: false,
+      accent,
+      textHex: '#231f1b',
+      brandIcons,
+      scanLogoImg: logoImg,
+      linkOnlyIdx,
+      rowH: vLinkRowH,
+      gap: vLinkGap,
+    })
   }
 
   const rightX = leftX + leftW + 32
@@ -1961,9 +2115,13 @@ function ceRenderStartAtmosferico(ctx, w, h, cfg, assets) {
   const showChapter = ceDrawOn(mask, 'chapter')
   const staffOnlyIdx = mask.startsWith('staff:') ? Number(mask.slice(6)) : null
   const showStaff = mask === 'all' || staffOnlyIdx != null
+  const linkOnlyIdx = mask.startsWith('link:') ? Number(mask.slice(5)) : null
+  const showLinks = mask === 'all' || linkOnlyIdx != null
 
   const coverImg = cfg.showCover ? assets.coverImg : null
   const logoImg = cfg.showStartLogo ? assets.logoImg : null
+  const brandIcons = assets.brandIcons || null
+  const activeLinks = ceStartActiveLinks(cfg).slice(0, 3)
   const accent = cfg.accent || '#d97706'
   const chNum = assets.chapterNumber ?? cfg.chapterPreview ?? '1'
   const scanName = cfg.scanName || ceActiveScanName()
@@ -2125,8 +2283,16 @@ function ceRenderStartAtmosferico(ctx, w, h, cfg, assets) {
     ly += isHorizontal ? 60 : 64
   }
 
-  const staffY = isHorizontal ? Math.min(h - 170, ly + 6) : Math.max(hasCoverCard ? topY + ch + 48 : ly + 20, ly + 16)
+  const linkRowH = activeLinks.length >= 3 ? 28 : 30
+  const linkGap = 5
+  const linksH = activeLinks.length ? (activeLinks.length * linkRowH + (activeLinks.length - 1) * linkGap) : 0
   const previewGuide = Boolean(assets.isPreview)
+  const staffRows = Math.max(1, Math.ceil((entries.length || (previewGuide ? 2 : 0)) / (isHorizontal ? 2 : 1)))
+  const staffUnitH = cfg.startStaffStyle === 'line' ? 48 : (cfg.startStaffStyle === 'pill' ? 54 : 62)
+  const staffBlockH = (entries.length || previewGuide) ? (18 + staffRows * staffUnitH) : 0
+  const staffY = isHorizontal
+    ? Math.min(h - (linksH ? (linksH + 34 + staffBlockH) : 170), ly + 6)
+    : Math.max(hasCoverCard ? topY + ch + 40 : ly + 20, ly + 16)
   if ((entries.length || previewGuide) && showStaff) {
     if (staffOnlyIdx == null) {
       ctx.textAlign = 'left'
@@ -2143,6 +2309,20 @@ function ceRenderStartAtmosferico(ctx, w, h, cfg, assets) {
       previewGuide,
       columns: isHorizontal ? 2 : 1,
       onlyIndex: staffOnlyIdx,
+    })
+  }
+  if (activeLinks.length && showLinks) {
+    const linksW = isHorizontal ? leftW : contentW
+    const linksY = Math.min(h - 22 - linksH, staffY + staffBlockH + 14)
+    ceDrawStartLinkStrip(ctx, activeLinks, padX, linksY, linksW, {
+      isDark: true,
+      accent,
+      textHex: '#f3f1ec',
+      brandIcons,
+      scanLogoImg: logoImg,
+      linkOnlyIdx,
+      rowH: linkRowH,
+      gap: linkGap,
     })
   }
 
@@ -2345,20 +2525,27 @@ function ceRenderStartPosterLinks(ctx, w, h, cfg, assets) {
     })
     ctx.restore()
 
-    // Enlaces en la base de la columna media (sin pisar título/capítulo)
+    // Enlaces en la base de la columna media (sin pisar título/capítulo ni truncar con …)
     if (activeLinks.length) {
-      const step = 52
-      const maxFit = Math.max(0, Math.floor((720 - 30 - my) / step))
-      const visible = activeLinks.slice(0, maxFit)
-      const startY = Math.max(my + 6, 720 - 36 - visible.length * step)
+      const visible = activeLinks.slice(0, 3)
+      const availH = Math.max(120, 720 - 30 - my)
+      const step = Math.min(52, Math.max(38, Math.floor(availH / visible.length)))
+      const iconSz = Math.min(38, step - 8)
+      const startY = Math.max(my + 6, 720 - 28 - visible.length * step)
       visible.forEach((row, idx) => {
         const ry = startY + idx * step
         if (showLinks && (linkOnlyIdx == null || linkOnlyIdx === idx)) {
-          ceDrawBrandIcon(ctx, row, midX, ry + 2, 40, { brandIcons, scanLogoImg: logoImg, fallbackColor: '#ffffff' })
+          ceDrawBrandIcon(ctx, row, midX, ry + Math.round((step - iconSz) / 2), iconSz, { brandIcons, scanLogoImg: logoImg, fallbackColor: '#ffffff' })
+          const uFit = ceFitSingleLine(ctx, row.url, {
+            maxWidth: midW - iconSz - 16,
+            maxFontSize: 22,
+            minFontSize: 13,
+            fontTemplate: (sz) => `400 ${sz}px Georgia, serif`,
+          })
           ctx.textAlign = 'left'
-          ctx.font = '400 22px Georgia, serif'
+          ctx.font = `400 ${uFit.fontSize}px Georgia, serif`
           ctx.fillStyle = '#ffffff'
-          ctx.fillText(ceClipText(ctx, row.url, midW - 56), midX + 52, ry + 30)
+          ctx.fillText(uFit.text, midX + iconSz + 12, ry + Math.round(step * 0.62))
         }
       })
     }
@@ -2512,20 +2699,27 @@ function ceRenderStartPosterLinks(ctx, w, h, cfg, assets) {
     ty += 28
   }
 
-  // Filas inferiores de enlaces con icono + URL en serif
+  // Filas inferiores de enlaces con icono + URL en serif (sin elipsis)
   if (activeLinks.length) {
-    const step = 62
-    const maxFit = Math.max(0, Math.floor((1120 - 24 - (ty + 20)) / step))
-    const visible = activeLinks.slice(0, maxFit)
-    const startY = Math.max(ty + 20, 1120 - 36 - visible.length * step)
+    const visible = activeLinks.slice(0, 3)
+    const availH = Math.max(120, 1120 - 24 - (ty + 16))
+    const step = Math.min(62, Math.max(42, Math.floor(availH / visible.length)))
+    const iconSz = Math.min(46, step - 10)
+    const startY = Math.max(ty + 16, 1120 - 30 - visible.length * step)
     visible.forEach((row, idx) => {
       const ry = startY + idx * step
       if (showLinks && (linkOnlyIdx == null || linkOnlyIdx === idx)) {
-        ceDrawBrandIcon(ctx, row, 56, ry, 46, { brandIcons, scanLogoImg: logoImg, fallbackColor: '#ffffff' })
+        ceDrawBrandIcon(ctx, row, 56, ry + Math.round((step - iconSz) / 2), iconSz, { brandIcons, scanLogoImg: logoImg, fallbackColor: '#ffffff' })
+        const uFit = ceFitSingleLine(ctx, row.url, {
+          maxWidth: 800 - 120 - 40,
+          maxFontSize: 24,
+          minFontSize: 13,
+          fontTemplate: (sz) => `400 ${sz}px Georgia, serif`,
+        })
         ctx.textAlign = 'left'
-        ctx.font = '400 24px Georgia, serif'
+        ctx.font = `400 ${uFit.fontSize}px Georgia, serif`
         ctx.fillStyle = '#ffffff'
-        ctx.fillText(ceClipText(ctx, row.url, 800 - 120 - 40), 120, ry + 32)
+        ctx.fillText(uFit.text, 120, ry + Math.round(step * 0.6))
       }
     })
   }
@@ -3007,28 +3201,1358 @@ function ceRenderStartGeoPanels(ctx, w, h, cfg, assets) {
   })
   ctx.restore()
 
-  // Barras anguladas de enlaces ancho completo abajo
+  // Barras anguladas de enlaces ancho completo abajo (sin elipsis)
   if (activeLinks.length) {
-    const step = 56
-    const maxFit = Math.max(0, Math.floor((1120 - 24 - (staffEndY + 18)) / step))
-    const visible = activeLinks.slice(0, maxFit)
-    const startY = Math.max(staffEndY + 18, 1120 - 30 - visible.length * step)
+    const visible = activeLinks.slice(0, 3)
+    const availH = Math.max(120, 1120 - 24 - (staffEndY + 14))
+    const step = Math.min(56, Math.max(44, Math.floor(availH / visible.length)))
+    const barH = Math.min(48, step - 8)
+    const startY = Math.max(staffEndY + 14, 1120 - 26 - visible.length * step)
     visible.forEach((row, idx) => {
       if (showLinks && (linkOnlyIdx == null || linkOnlyIdx === idx)) {
         const ly = startY + idx * step
-        ceSlantBar(ctx, 40, ly, 720, 48, 24)
+        ceSlantBar(ctx, 40, ly, 720, barH, 24)
         ctx.fillStyle = linkColorFor(row.type)
         ctx.fill()
+        const circleR = Math.round(barH * 0.42)
         ctx.fillStyle = '#ffffff'
         ctx.beginPath()
-        ctx.arc(82, ly + 24, 20, 0, Math.PI * 2)
+        ctx.arc(82, ly + barH / 2, circleR, 0, Math.PI * 2)
         ctx.fill()
-        ceDrawBrandIcon(ctx, row, 67, ly + 9, 30, { brandIcons, scanLogoImg: logoImg, fallbackColor: '#1a1b20' })
+        const iconSz = Math.round(circleR * 1.45)
+        ceDrawBrandIcon(ctx, row, 82 - iconSz / 2, ly + barH / 2 - iconSz / 2, iconSz, { brandIcons, scanLogoImg: logoImg, fallbackColor: '#1a1b20' })
+        const uFit = ceFitSingleLine(ctx, row.url, {
+          maxWidth: 600,
+          maxFontSize: 24,
+          minFontSize: 13,
+          fontTemplate: (sz) => `800 ${sz}px "Segoe UI", system-ui, sans-serif`,
+        })
         ctx.textAlign = 'left'
-        ctx.font = '800 24px "Segoe UI", system-ui, sans-serif'
+        ctx.font = `800 ${uFit.fontSize}px "Segoe UI", system-ui, sans-serif`
         ctx.fillStyle = '#ffffff'
-        ctx.fillText(ceClipText(ctx, row.url, 600), 116, ly + 33)
+        ctx.fillText(uFit.text, 116, ly + Math.round(barH * 0.68))
       }
+    })
+  }
+
+  ctx.restore()
+}
+
+function ceDrawSkewChapterPlaque(ctx, x, y, w, h, chLabel, accent) {
+  const slant = Math.round(h * 0.24)
+  // Sombra desplazada
+  ctx.save()
+  ceSlantBar(ctx, x + 7, y + 9, w, h, slant)
+  ctx.fillStyle = 'rgba(7, 10, 22, 0.55)'
+  ctx.fill()
+  // Capa trasera de acento (asoma arriba-derecha y abajo-izquierda)
+  ceSlantBar(ctx, x - 6, y + 7, w * 0.94, h * 0.92, slant)
+  ctx.fillStyle = accent
+  ctx.fill()
+  ceSlantBar(ctx, x + 8, y - 7, w * 0.94, h * 0.88, slant)
+  ctx.fillStyle = accent
+  ctx.fill()
+  // Placa principal índigo oscuro con borde fino
+  ceSlantBar(ctx, x, y, w, h, slant)
+  ctx.fillStyle = '#1c2345'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(154, 178, 232, 0.48)'
+  ctx.lineWidth = 1.6
+  ctx.stroke()
+  ctx.restore()
+
+  const maxTextW = Math.max(100, w - slant * 2 - 24)
+  const capFit = ceFitSingleLine(ctx, chLabel, {
+    maxWidth: maxTextW,
+    maxFontSize: Math.round(h * 0.46),
+    minFontSize: 18,
+    fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+  })
+  ctx.save()
+  ctx.textAlign = 'center'
+  ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${capFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText(capFit.text, x + w / 2, y + Math.round(h * 0.67))
+  ctx.restore()
+}
+
+function ceDrawSkewStaffCard(ctx, item, x, y, w, h, accent) {
+  const slant = Math.round(h * 0.24)
+  const iconBoxW = Math.round(h * 1.18)
+  const tabH = Math.round(h * 0.34)
+  const bodyY = y + Math.round(h * 0.26)
+  const bodyH = h - Math.round(h * 0.26)
+  const bodyX = x + iconBoxW - Math.round(slant * 0.55)
+  const bodyW = w - (bodyX - x)
+
+  ctx.save()
+  // Pestaña superior de rol
+  const tabW = Math.min(bodyW - 14, Math.max(132, Math.round(bodyW * 0.68)))
+  ceSlantBar(ctx, bodyX + 4, y, tabW, tabH + 4, Math.round(tabH * 0.35))
+  ctx.fillStyle = '#242e52'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(154, 178, 232, 0.35)'
+  ctx.lineWidth = 1.2
+  ctx.stroke()
+
+  // Cuerpo principal del nombre con borde de acento
+  ceSlantBar(ctx, bodyX, bodyY, bodyW, bodyH, Math.round(bodyH * 0.28))
+  ctx.fillStyle = '#141a33'
+  ctx.fill()
+  ctx.strokeStyle = ceHexToRgba(accent, 0.85)
+  ctx.lineWidth = 1.8
+  ctx.stroke()
+
+  // Insignia inclinada izquierda del icono
+  ceSlantBar(ctx, x, y, iconBoxW, h, slant)
+  ctx.fillStyle = '#1a2240'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(154, 178, 232, 0.45)'
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+  ctx.restore()
+
+  ceDrawRoleIconGlyph(ctx, item.key, x + Math.round(iconBoxW * 0.5), y + Math.round(h * 0.52), '#ffffff')
+
+  // Etiqueta del rol (TySh)
+  const textX = bodyX + 22
+  const maxTextW = Math.max(80, bodyW - 42)
+  const roleFit = ceFitSingleLine(ctx, item.role.toUpperCase(), {
+    maxWidth: Math.max(80, tabW - 24),
+    maxFontSize: Math.max(12, Math.round(tabH * 0.58)),
+    minFontSize: 10,
+    fontTemplate: (sz) => `800 ${sz}px "Segoe UI", system-ui, sans-serif`,
+  })
+  ctx.textAlign = 'left'
+  ctx.font = `800 ${roleFit.fontSize}px "Segoe UI", system-ui, sans-serif`
+  ctx.fillStyle = '#eef2ff'
+  ctx.fillText(roleFit.text, textX, y + Math.round(tabH * 0.72))
+
+  // Nombre del miembro (TySh, sin elipsis)
+  const personFit = ceFitSingleLine(ctx, item.person, {
+    maxWidth: maxTextW,
+    maxFontSize: Math.max(16, Math.round(bodyH * 0.46)),
+    minFontSize: 13,
+    fontTemplate: (sz) => `700 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`,
+  })
+  ctx.font = `700 ${personFit.fontSize}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText(personFit.text, textX, bodyY + Math.round(bodyH * 0.68))
+}
+
+function ceDrawSkewLinkPill(ctx, row, x, y, w, h, { accent, brandIcons = null, scanLogoImg = null } = {}) {
+  const slant = Math.round(h * 0.34)
+  const capW = Math.min(72, Math.round(h * 1.48))
+  const capColor = row.type === 'discord'
+    ? '#4c5bc4'
+    : (row.type === 'kofi' ? '#3b7c9c' : (row.type === 'patreon' ? '#c24d2c' : ceMixHex('#2f3c66', accent, 0.35)))
+
+  ctx.save()
+  // Cuerpo oscuro derecho
+  ceSlantBar(ctx, x, y, w, h, slant)
+  ctx.fillStyle = 'rgba(18, 25, 50, 0.92)'
+  ctx.fill()
+  ctx.strokeStyle = row.type === 'kofi' ? 'rgba(98, 190, 214, 0.55)' : 'rgba(148, 172, 230, 0.42)'
+  ctx.lineWidth = 1.4
+  ctx.stroke()
+
+  // Tapa izquierda inclinada con color de marca
+  ceSlantBar(ctx, x, y, capW, h, slant)
+  ctx.fillStyle = capColor
+  ctx.fill()
+  ctx.restore()
+
+  const iconSz = Math.min(24, Math.round(h * 0.52))
+  ceDrawBrandIcon(ctx, row, x + Math.round((capW - iconSz) / 2), y + Math.round((h - iconSz) / 2), iconSz, {
+    brandIcons,
+    scanLogoImg,
+    fallbackColor: '#ffffff',
+  })
+
+  const textX = x + capW + 12
+  const maxUrlW = Math.max(70, w - capW - slant - 18)
+  const urlFit = ceFitSingleLine(ctx, row.url, {
+    maxWidth: maxUrlW,
+    maxFontSize: 18,
+    minFontSize: 11.5,
+    fontTemplate: (sz) => `700 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`,
+  })
+  ctx.textAlign = 'left'
+  ctx.font = `700 ${urlFit.fontSize}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText(urlFit.text, textX, y + Math.round(h * 0.66))
+}
+
+function ceRenderStartPosterSkewCards(ctx, w, h, cfg, assets) {
+  const mask = assets.layerMask || 'all'
+  const showBg = ceDrawOn(mask, 'bg-base')
+  const showArt = ceDrawOn(mask, 'art')
+  const showVeil = ceDrawOn(mask, 'veil')
+  const showCover = ceDrawOn(mask, 'cover')
+  const showLogo = ceDrawOn(mask, 'logo')
+  const showScan = ceDrawOn(mask, 'scan-name')
+  const showHeading = ceDrawOn(mask, 'heading')
+  const showAlt = ceDrawOn(mask, 'alt-heading')
+  const showChapter = ceDrawOn(mask, 'chapter')
+  const staffOnlyIdx = mask.startsWith('staff:') ? Number(mask.slice(6)) : null
+  const showStaff = mask === 'all' || staffOnlyIdx != null
+  const linkOnlyIdx = mask.startsWith('link:') ? Number(mask.slice(5)) : null
+  const showLinks = mask === 'all' || linkOnlyIdx != null
+
+  const coverImg = cfg.showCover ? assets.coverImg : null
+  const logoImg = cfg.showStartLogo ? assets.logoImg : null
+  const brandIcons = assets.brandIcons || null
+  const accent = cfg.accent || '#b8256a'
+  const chNum = assets.chapterNumber ?? cfg.chapterPreview ?? '1'
+  const scanName = (cfg.scanName || ceActiveScanName()).toUpperCase()
+  const entries = ceStaffEntries(cfg.staff)
+  const previewGuide = Boolean(assets.isPreview)
+  const staffActive = entries.length ? entries : (previewGuide ? [
+    { key: 'tl', role: 'Traductor', person: 'Tu nombre' },
+    { key: 'ty', role: 'Typer', person: 'Tu nombre' },
+  ] : [])
+  const activeLinks = ceStartActiveLinks(cfg).slice(0, 3)
+  const isHorizontal = w > h
+  const renderScale = assets.renderScale || CE_RENDER_SCALE
+  const hasLogo = cfg.showScanLogo !== false
+  const hasScanName = cfg.showScanName !== false
+
+  // Fondo índigo oscuro atmosférico
+  if (showBg) {
+    const bgGrad = ctx.createLinearGradient(0, 0, w, h)
+    bgGrad.addColorStop(0, '#141a35')
+    bgGrad.addColorStop(0.5, '#192a4d')
+    bgGrad.addColorStop(1, '#0e1429')
+    ctx.fillStyle = bgGrad
+    ctx.fillRect(0, 0, w, h)
+    ceApplyTexture(ctx, w, h, cfg.texture, true)
+  }
+
+  if (showArt && coverImg) {
+    if (cfg.startBgMode === 'blurred') {
+      ceDrawBlurredBg(ctx, w, h, coverImg, true, '#111830', { renderScale, drawImage: true, drawTint: false })
+    } else if (cfg.startBgMode === 'integrated') {
+      ceDrawCoverImage(ctx, coverImg, 0, 0, w, h, 0, 0.22)
+    }
+  }
+
+  if (showVeil) {
+    const veilGrad = ctx.createLinearGradient(0, 0, w, h)
+    veilGrad.addColorStop(0, 'rgba(18, 22, 52, 0.78)')
+    veilGrad.addColorStop(0.55, 'rgba(16, 30, 62, 0.72)')
+    veilGrad.addColorStop(1, 'rgba(12, 18, 40, 0.84)')
+    ctx.fillStyle = veilGrad
+    ctx.fillRect(0, 0, w, h)
+  }
+
+  ctx.save()
+  ctx.translate(cfg.offsetX, cfg.offsetY)
+
+  if (isHorizontal) {
+    // Horizontal 1280×720 (exporta 2560×1440 a 2x)
+    const leftX = 44
+    const leftW = 340
+    const coverY = 32
+    const coverH = 468
+    if (showCover) {
+      ctx.save()
+      ctx.fillStyle = 'rgba(6, 9, 20, 0.55)'
+      ctx.fillRect(leftX + 7, coverY + 9, leftW, coverH)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(leftX, coverY, leftW, coverH)
+      ctx.restore()
+      if (coverImg) ceDrawCoverImage(ctx, coverImg, leftX + 5, coverY + 5, leftW - 10, coverH - 10, 0, 0.5)
+    }
+
+    // Título principal + subtítulo centrados debajo de portada (sin elipsis)
+    const titleCx = leftX + leftW / 2
+    let ty = coverY + coverH + 16
+    const hFit = ceFitWrappedText(ctx, String(cfg.heading || 'Título de la obra').toUpperCase(), {
+      maxWidth: leftW,
+      maxLines: 3,
+      maxFontSize: 28,
+      minFontSize: 15,
+      fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+      lineHeightRatio: 1.12,
+    })
+    if (showHeading) {
+      ctx.textAlign = 'center'
+      ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${hFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+      hFit.lines.forEach((line, i) => {
+        ceDrawOutlinedText(ctx, line, titleCx, ty + hFit.fontSize * 0.85 + i * hFit.lineHeight, {
+          fill: '#ffffff',
+          stroke: 'rgba(10, 14, 30, 0.88)',
+          strokeWidth: 4,
+        })
+      })
+    }
+    ty += Math.max(1, hFit.lines.length) * hFit.lineHeight + 6
+    if (cfg.altHeading) {
+      if (showHeading) {
+        ctx.fillStyle = 'rgba(176, 198, 240, 0.45)'
+        ctx.fillRect(titleCx - 64, ty, 128, 1.5)
+      }
+      ty += 8
+      const aFit = ceFitWrappedText(ctx, cfg.altHeading, {
+        maxWidth: leftW,
+        maxLines: 2,
+        maxFontSize: 14,
+        minFontSize: 11,
+        fontTemplate: (sz) => `600 ${sz}px "Segoe UI", system-ui, sans-serif`,
+        lineHeightRatio: 1.18,
+      })
+      if (showAlt) {
+        ctx.textAlign = 'center'
+        ctx.font = `600 ${aFit.fontSize}px "Segoe UI", system-ui, sans-serif`
+        ctx.fillStyle = 'rgba(232, 238, 255, 0.84)'
+        aFit.lines.forEach((line, i) => ctx.fillText(line, titleCx, ty + aFit.fontSize * 0.9 + i * aFit.lineHeight))
+      }
+    }
+
+    // Cabecera superior derecha: logo sin marco + nombre del scan + placa de capítulo
+    const rightX = 424
+    const rightW = 812
+    const brandW = cfg.showChapter ? 410 : rightW
+    if (hasLogo && hasScanName) {
+      const logoSz = 104
+      if (showLogo) {
+        ceDrawLogoOrMonogram(ctx, logoImg, rightX, 34, logoSz, scanName, accent, '#ffffff', true, { frameless: true, alignX: 0 })
+      }
+      if (showScan) {
+        const nx = rightX + logoSz + 18
+        const nw = brandW - logoSz - 18
+        const nFit = ceFitWrappedText(ctx, scanName, {
+          maxWidth: nw,
+          maxLines: 2,
+          maxFontSize: 40,
+          minFontSize: 22,
+          fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+          lineHeightRatio: 1.0,
+        })
+        ctx.textAlign = 'left'
+        ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${nFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+        const syName = 34 + (logoSz - nFit.lines.length * nFit.lineHeight) / 2 + nFit.fontSize * 0.84
+        nFit.lines.forEach((line, i) => {
+          ceDrawOutlinedText(ctx, line, nx, syName + i * nFit.lineHeight, {
+            fill: '#ffffff',
+            stroke: 'rgba(10, 14, 30, 0.9)',
+            strokeWidth: 5,
+          })
+        })
+      }
+    } else if (hasLogo) {
+      if (showLogo) {
+        ceDrawLogoOrMonogram(ctx, logoImg, rightX, 28, 118, scanName, accent, '#ffffff', true, { frameless: true, alignX: 0, maxW: brandW })
+      }
+    } else if (hasScanName && showScan) {
+      const nFit = ceFitWrappedText(ctx, scanName, {
+        maxWidth: brandW,
+        maxLines: 2,
+        maxFontSize: 46,
+        minFontSize: 24,
+        fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+        lineHeightRatio: 1.0,
+      })
+      ctx.textAlign = 'left'
+      ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${nFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+      const syName = 42 + nFit.fontSize * 0.84
+      nFit.lines.forEach((line, i) => {
+        ceDrawOutlinedText(ctx, line, rightX, syName + i * nFit.lineHeight, {
+          fill: '#ffffff',
+          stroke: 'rgba(10, 14, 30, 0.9)',
+          strokeWidth: 5,
+        })
+      })
+    }
+
+    if (cfg.showChapter && showChapter) {
+      ceDrawSkewChapterPlaque(ctx, 868, 42, 368, 84, `CAPÍTULO ${chNum}`, accent)
+    }
+
+    // Placas inclinadas de staff (2 columnas si hay 3-4 roles, 1 columna si hay 1-2)
+    const linksH = activeLinks.length ? 68 : 0
+    if (staffActive.length) {
+      const cols = staffActive.length >= 3 ? 2 : 1
+      const colGap = 24
+      const cardW = cols === 2 ? Math.floor((rightW - colGap) / 2) : Math.min(480, rightW)
+      const cardH = cols === 2 ? 84 : 92
+      const rowGap = 24
+      const rows = Math.ceil(staffActive.length / cols)
+      const gridH = rows * cardH + (rows - 1) * rowGap
+      const availTop = 178
+      const availBot = h - 30 - linksH
+      const startY = Math.max(availTop, Math.round(availTop + (availBot - availTop - gridH) / 2))
+      const startX = cols === 2 ? rightX : rightX + Math.round((rightW - cardW) / 2)
+
+      ctx.save()
+      if (!entries.length && previewGuide) ctx.globalAlpha *= 0.5
+      staffActive.forEach((item, idx) => {
+        if (showStaff && (staffOnlyIdx == null || staffOnlyIdx === idx)) {
+          const c = idx % cols
+          const r = Math.floor(idx / cols)
+          ceDrawSkewStaffCard(ctx, item, startX + c * (cardW + colGap), startY + r * (cardH + rowGap), cardW, cardH, accent)
+        }
+      })
+      ctx.restore()
+    }
+
+    // Fila inferior derecha de enlaces (hasta 3 píldoras inclinadas)
+    if (activeLinks.length && showLinks) {
+      const pillH = 46
+      const pillGap = 16
+      const count = activeLinks.length
+      const pillW = count === 1 ? 380 : Math.floor((rightW - pillGap * (count - 1)) / count)
+      const totalW = count * pillW + (count - 1) * pillGap
+      const lx0 = rightX + Math.round((rightW - totalW) / 2)
+      const ly = h - 30 - pillH
+      activeLinks.forEach((row, idx) => {
+        if (linkOnlyIdx == null || linkOnlyIdx === idx) {
+          ceDrawSkewLinkPill(ctx, row, lx0 + idx * (pillW + pillGap), ly, pillW, pillH, {
+            accent,
+            brandIcons,
+            scanLogoImg: logoImg,
+          })
+        }
+      })
+    }
+
+    ctx.restore()
+    return
+  }
+
+  // Vertical 800×1120 (exporta 1600×2240 a 2x — fiel a la referencia)
+  if (hasLogo && hasScanName) {
+    const logoSz = 136
+    if (showLogo) {
+      ceDrawLogoOrMonogram(ctx, logoImg, 54, 42, logoSz, scanName, accent, '#ffffff', true, { frameless: true, alignX: 0 })
+    }
+    if (showScan) {
+      const nx = 210
+      const nw = 520
+      const nFit = ceFitWrappedText(ctx, scanName, {
+        maxWidth: nw,
+        maxLines: 2,
+        maxFontSize: 56,
+        minFontSize: 28,
+        fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+        lineHeightRatio: 0.98,
+      })
+      ctx.textAlign = 'left'
+      ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${nFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+      const syName = 42 + (logoSz - nFit.lines.length * nFit.lineHeight) / 2 + nFit.fontSize * 0.84
+      nFit.lines.forEach((line, i) => {
+        ceDrawOutlinedText(ctx, line, nx, syName + i * nFit.lineHeight, {
+          fill: '#ffffff',
+          stroke: 'rgba(10, 14, 30, 0.9)',
+          strokeWidth: 6,
+        })
+      })
+    }
+  } else if (hasLogo) {
+    if (showLogo) {
+      ceDrawLogoOrMonogram(ctx, logoImg, 54, 34, 154, scanName, accent, '#ffffff', true, { frameless: true, alignX: 0, maxW: 480 })
+    }
+  } else if (hasScanName && showScan) {
+    const nFit = ceFitWrappedText(ctx, scanName, {
+      maxWidth: 680,
+      maxLines: 2,
+      maxFontSize: 62,
+      minFontSize: 30,
+      fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+      lineHeightRatio: 0.98,
+    })
+    ctx.textAlign = 'left'
+    ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${nFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+    const syName = 52 + nFit.fontSize * 0.84
+    nFit.lines.forEach((line, i) => {
+      ceDrawOutlinedText(ctx, line, 54, syName + i * nFit.lineHeight, {
+        fill: '#ffffff',
+        stroke: 'rgba(10, 14, 30, 0.9)',
+        strokeWidth: 6,
+      })
+    })
+  }
+
+  // Placa inclinada de capítulo arriba-derecha
+  if (cfg.showChapter && showChapter) {
+    ceDrawSkewChapterPlaque(ctx, 418, 214, 336, 86, `CAPÍTULO ${chNum}`, accent)
+  }
+
+  // Columna izquierda: portada con marco blanco fino + título completo + subtítulo
+  const leftX = 48
+  const leftW = 318
+  const coverY = 246
+  const coverH = 462
+  if (showCover) {
+    ctx.save()
+    ctx.fillStyle = 'rgba(6, 9, 20, 0.55)'
+    ctx.fillRect(leftX + 8, coverY + 10, leftW, coverH)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(leftX, coverY, leftW, coverH)
+    ctx.restore()
+    if (coverImg) ceDrawCoverImage(ctx, coverImg, leftX + 6, coverY + 6, leftW - 12, coverH - 12, 0, 0.5)
+  }
+
+  const titleCx = leftX + leftW / 2
+  let ty = coverY + coverH + 20
+  const hFit = ceFitWrappedText(ctx, String(cfg.heading || 'Título de la obra').toUpperCase(), {
+    maxWidth: leftW + 12,
+    maxLines: 3,
+    maxFontSize: 28,
+    minFontSize: 15,
+    fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+    lineHeightRatio: 1.12,
+  })
+  if (showHeading) {
+    ctx.textAlign = 'center'
+    ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${hFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+    hFit.lines.forEach((line, i) => {
+      ceDrawOutlinedText(ctx, line, titleCx, ty + hFit.fontSize * 0.85 + i * hFit.lineHeight, {
+        fill: '#ffffff',
+        stroke: 'rgba(10, 14, 30, 0.88)',
+        strokeWidth: 4.5,
+      })
+    })
+  }
+  ty += Math.max(1, hFit.lines.length) * hFit.lineHeight + 8
+  if (cfg.altHeading) {
+    if (showHeading) {
+      ctx.fillStyle = 'rgba(176, 198, 240, 0.5)'
+      ctx.fillRect(titleCx - 74, ty, 148, 1.5)
+    }
+    ty += 10
+    const aFit = ceFitWrappedText(ctx, cfg.altHeading, {
+      maxWidth: leftW + 12,
+      maxLines: 2,
+      maxFontSize: 14.5,
+      minFontSize: 11,
+      fontTemplate: (sz) => `600 ${sz}px "Segoe UI", system-ui, sans-serif`,
+      lineHeightRatio: 1.18,
+    })
+    if (showAlt) {
+      ctx.textAlign = 'center'
+      ctx.font = `600 ${aFit.fontSize}px "Segoe UI", system-ui, sans-serif`
+      ctx.fillStyle = 'rgba(232, 238, 255, 0.88)'
+      aFit.lines.forEach((line, i) => ctx.fillText(line, titleCx, ty + aFit.fontSize * 0.9 + i * aFit.lineHeight))
+    }
+  }
+
+  // Columna derecha: pila de placas inclinadas de staff (omite roles vacíos sin huecos)
+  if (staffActive.length) {
+    const sx = 408
+    const sw = 346
+    const cardH = 86
+    const gap = 22
+    const topBase = cfg.showChapter ? 344 : 254
+    ctx.save()
+    if (!entries.length && previewGuide) ctx.globalAlpha *= 0.5
+    staffActive.forEach((item, idx) => {
+      if (showStaff && (staffOnlyIdx == null || staffOnlyIdx === idx)) {
+        ceDrawSkewStaffCard(ctx, item, sx, topBase + idx * (cardH + gap), sw, cardH, accent)
+      }
+    })
+    ctx.restore()
+  }
+
+  // Base inferior: 2 píldoras arriba + 1 centrada abajo (o 1–2 centradas), sin huecos si vacío
+  if (activeLinks.length && showLinks) {
+    const pillH = 48
+    const rowGap = 18
+    const colGap = 24
+    if (activeLinks.length === 1) {
+      const pw = 420
+      if (linkOnlyIdx == null || linkOnlyIdx === 0) {
+        ceDrawSkewLinkPill(ctx, activeLinks[0], Math.round((w - pw) / 2), h - 46 - pillH, pw, pillH, {
+          accent,
+          brandIcons,
+          scanLogoImg: logoImg,
+        })
+      }
+    } else if (activeLinks.length === 2) {
+      const pw = 340
+      const startX = Math.round((w - (pw * 2 + colGap)) / 2)
+      const ly = h - 46 - pillH
+      activeLinks.forEach((row, idx) => {
+        if (linkOnlyIdx == null || linkOnlyIdx === idx) {
+          ceDrawSkewLinkPill(ctx, row, startX + idx * (pw + colGap), ly, pw, pillH, {
+            accent,
+            brandIcons,
+            scanLogoImg: logoImg,
+          })
+        }
+      })
+    } else {
+      const pw = 340
+      const startX = Math.round((w - (pw * 2 + colGap)) / 2)
+      const row2Y = h - 36 - pillH
+      const row1Y = row2Y - rowGap - pillH
+      if (linkOnlyIdx == null || linkOnlyIdx === 0) {
+        ceDrawSkewLinkPill(ctx, activeLinks[0], startX, row1Y, pw, pillH, { accent, brandIcons, scanLogoImg: logoImg })
+      }
+      if (linkOnlyIdx == null || linkOnlyIdx === 1) {
+        ceDrawSkewLinkPill(ctx, activeLinks[1], startX + pw + colGap, row1Y, pw, pillH, { accent, brandIcons, scanLogoImg: logoImg })
+      }
+      if (linkOnlyIdx == null || linkOnlyIdx === 2) {
+        const pw3 = 356
+        ceDrawSkewLinkPill(ctx, activeLinks[2], Math.round((w - pw3) / 2), row2Y, pw3, pillH, { accent, brandIcons, scanLogoImg: logoImg })
+      }
+    }
+  }
+
+  ctx.restore()
+}
+
+function ceDrawSplitStaffCard(ctx, item, x, y, w, h, { accent, avatarImg = null } = {}) {
+  const avatarSz = Math.min(72, Math.round(h * 0.48))
+  const avatarCx = x + Math.round(w * 0.42)
+  const avatarCy = y + Math.round(avatarSz / 2)
+  const boxY = y + avatarSz - 6
+  const boxH = Math.max(46, h - (avatarSz - 6))
+
+  // Avatar circular opcional o insignia circular de icono por rol
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(avatarCx, avatarCy, avatarSz / 2, 0, Math.PI * 2)
+  ctx.closePath()
+  if (avatarImg) {
+    ctx.clip()
+    ceDrawCoverImage(ctx, avatarImg, avatarCx - avatarSz / 2, avatarCy - avatarSz / 2, avatarSz, avatarSz, 0, 0.35)
+    ctx.restore()
+    ctx.save()
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.arc(avatarCx, avatarCy, avatarSz / 2, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+  } else {
+    ctx.fillStyle = '#1d1f26'
+    ctx.fill()
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 2.5
+    ctx.stroke()
+    ctx.restore()
+    ceDrawRoleIconGlyph(ctx, item.key, avatarCx, avatarCy, '#ffffff')
+  }
+
+  // Caja negra con filete de acento en L (izquierda + abajo)
+  ctx.save()
+  ctx.fillStyle = '#07080b'
+  ctx.fillRect(x, boxY, w, boxH)
+  ctx.fillStyle = accent
+  ctx.fillRect(x, boxY, 5, boxH)
+  ctx.fillRect(x, boxY + boxH - 5, w, 5)
+  ctx.restore()
+
+  // Etiqueta de rol arriba a la derecha del avatar (TySh)
+  const roleLabel = item.role.toUpperCase()
+  const roleFit = ceFitSingleLine(ctx, roleLabel, {
+    maxWidth: Math.max(76, w - avatarSz * 0.45),
+    maxFontSize: 15,
+    minFontSize: 10.5,
+    fontTemplate: (sz) => `800 ${sz}px "Segoe UI", system-ui, sans-serif`,
+  })
+  ctx.textAlign = 'left'
+  ctx.font = `800 ${roleFit.fontSize}px "Segoe UI", system-ui, sans-serif`
+  ceDrawOutlinedText(ctx, roleFit.text, x + Math.round(w * 0.38), boxY - 6, {
+    fill: '#ffffff',
+    stroke: '#0b0c10',
+    strokeWidth: 4,
+  })
+
+  // Nombre del miembro en la caja negra (TySh, sin elipsis)
+  const personFit = ceFitWrappedText(ctx, item.person.toUpperCase(), {
+    maxWidth: w - 26,
+    maxLines: 2,
+    maxFontSize: 22,
+    minFontSize: 13,
+    fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+    lineHeightRatio: 1.08,
+  })
+  ctx.textAlign = 'center'
+  ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${personFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+  ctx.fillStyle = '#ffffff'
+  const totalH = personFit.lines.length * personFit.lineHeight
+  const py = boxY + (boxH - 5 - totalH) / 2 + personFit.fontSize * 0.84
+  personFit.lines.forEach((line, i) => ctx.fillText(line, x + (w + 5) / 2, py + i * personFit.lineHeight))
+}
+
+function ceRenderStartSplitStaffAvatars(ctx, w, h, cfg, assets) {
+  const mask = assets.layerMask || 'all'
+  const showBg = ceDrawOn(mask, 'bg-base')
+  const showArt = ceDrawOn(mask, 'art')
+  const showVeil = ceDrawOn(mask, 'veil')
+  const showCover = ceDrawOn(mask, 'cover')
+  const showLogo = ceDrawOn(mask, 'logo')
+  const showScan = ceDrawOn(mask, 'scan-name')
+  const showHeading = ceDrawOn(mask, 'heading')
+  const showAuthor = ceDrawOn(mask, 'author')
+  const showChapter = ceDrawOn(mask, 'chapter')
+  const staffOnlyIdx = mask.startsWith('staff:') ? Number(mask.slice(6)) : null
+  const showStaff = mask === 'all' || staffOnlyIdx != null
+  const linkOnlyIdx = mask.startsWith('link:') ? Number(mask.slice(5)) : null
+  const showLinks = mask === 'all' || linkOnlyIdx != null
+
+  const coverImg = cfg.showCover ? assets.coverImg : null
+  const logoImg = cfg.showStartLogo ? assets.logoImg : null
+  const brandIcons = assets.brandIcons || null
+  const staffAvatars = assets.staffAvatars || {}
+  const accent = cfg.accent || '#d81b2a'
+  const chNum = assets.chapterNumber ?? cfg.chapterPreview ?? '1'
+  const scanName = (cfg.scanName || ceActiveScanName()).toUpperCase()
+  const entries = ceStaffEntries(cfg.staff)
+  const previewGuide = Boolean(assets.isPreview)
+  const staffActive = entries.length ? entries : (previewGuide ? [
+    { key: 'tl', role: 'Traducción', person: 'Tu nombre' },
+    { key: 'ty', role: 'Typesetter', person: 'Tu nombre' },
+  ] : [])
+  const activeLinks = ceStartActiveLinks(cfg).slice(0, 3)
+  const isHorizontal = w > h
+  const renderScale = assets.renderScale || CE_RENDER_SCALE
+  const hasLogo = cfg.showScanLogo !== false
+  const hasScanName = cfg.showScanName !== false
+
+  const splitTopX = isHorizontal ? Math.round(w * 0.56) : w
+  const splitBotX = isHorizontal ? Math.round(w * 0.53) : w
+  const splitY = isHorizontal ? h : Math.round(h * 0.49)
+
+  // Fondo: lado izquierdo con portada difuminada/integrada + lado derecho carbón con franjas diagonales
+  if (showBg) {
+    ctx.fillStyle = '#2d3037'
+    ctx.fillRect(0, 0, w, h)
+    ctx.save()
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)'
+    ctx.lineWidth = 10
+    for (let d = -h; d < w + h; d += 44) {
+      ctx.beginPath()
+      ctx.moveTo(d, h)
+      ctx.lineTo(d + h * 0.9, 0)
+      ctx.stroke()
+    }
+    ctx.restore()
+    ceApplyTexture(ctx, w, h, cfg.texture, true)
+  }
+
+  if (showArt && coverImg) {
+    ctx.save()
+    ctx.beginPath()
+    if (isHorizontal) {
+      ctx.moveTo(0, 0); ctx.lineTo(splitTopX, 0); ctx.lineTo(splitBotX, h); ctx.lineTo(0, h)
+    } else {
+      ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, splitY - 14); ctx.lineTo(0, splitY + 14)
+    }
+    ctx.closePath()
+    ctx.clip()
+    if (cfg.startBgMode === 'blurred') {
+      ceDrawBlurredBg(ctx, w, h, coverImg, true, '#181a20', { renderScale, drawImage: true, drawTint: false })
+    } else if (cfg.startBgMode === 'integrated') {
+      ceDrawCoverImage(ctx, coverImg, 0, 0, isHorizontal ? splitTopX + 20 : w, isHorizontal ? h : splitY + 20, 0, 0.28)
+    }
+    ctx.restore()
+  }
+
+  if (showVeil) {
+    ctx.save()
+    ctx.beginPath()
+    if (isHorizontal) {
+      ctx.moveTo(0, 0); ctx.lineTo(splitTopX, 0); ctx.lineTo(splitBotX, h); ctx.lineTo(0, h)
+    } else {
+      ctx.moveTo(0, 0); ctx.lineTo(w, 0); ctx.lineTo(w, splitY - 14); ctx.lineTo(0, splitY + 14)
+    }
+    ctx.closePath()
+    ctx.fillStyle = 'rgba(18, 20, 26, 0.56)'
+    ctx.fill()
+    // Divisor inclinado con acento
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 9
+    ctx.beginPath()
+    if (isHorizontal) {
+      ctx.moveTo(splitTopX, 0)
+      ctx.lineTo(splitBotX, h)
+    } else {
+      ctx.moveTo(0, splitY + 14)
+      ctx.lineTo(w, splitY - 14)
+    }
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  ctx.save()
+  ctx.translate(cfg.offsetX, cfg.offsetY)
+
+  if (isHorizontal) {
+    // Zona izquierda: título + autor + portada + logo y nombre del scan abajo
+    const leftW = splitBotX - 54
+    const leftCx = 28 + leftW / 2
+    let ly = 26
+    const hFit = ceFitWrappedText(ctx, String(cfg.heading || 'Título de la obra').toUpperCase(), {
+      maxWidth: leftW - 12,
+      maxLines: 2,
+      maxFontSize: 44,
+      minFontSize: 22,
+      fontTemplate: (sz) => `900 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`,
+      lineHeightRatio: 1.04,
+    })
+    if (showHeading) {
+      ctx.textAlign = 'center'
+      ctx.font = `900 ${hFit.fontSize}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+      hFit.lines.forEach((line, i) => {
+        ceDrawOutlinedText(ctx, line, leftCx, ly + hFit.fontSize * 0.85 + i * hFit.lineHeight, {
+          fill: '#ffffff',
+          stroke: '#111216',
+          strokeWidth: 7,
+        })
+      })
+    }
+    ly += Math.max(1, hFit.lines.length) * hFit.lineHeight + 8
+
+    if (cfg.startAuthor) {
+      const aFit = ceFitSingleLine(ctx, `Por: ${cfg.startAuthor}`, {
+        maxWidth: leftW - 24,
+        maxFontSize: 24,
+        minFontSize: 14,
+        fontTemplate: (sz) => `700 ${sz}px "Segoe UI", system-ui, sans-serif`,
+      })
+      if (showAuthor) {
+        ctx.textAlign = 'center'
+        ctx.font = `700 ${aFit.fontSize}px "Segoe UI", system-ui, sans-serif`
+        ceDrawOutlinedText(ctx, aFit.text, leftCx, ly + aFit.fontSize * 0.85, {
+          fill: '#f5f5f5',
+          stroke: '#111216',
+          strokeWidth: 4.5,
+        })
+      }
+      ly += aFit.fontSize + 14
+    }
+
+    const brandBandH = (hasLogo || hasScanName) ? 94 : 24
+    const availCoverH = Math.max(220, h - ly - brandBandH - 18)
+    const cw = Math.min(316, Math.round(availCoverH * 0.71))
+    const ch = Math.min(availCoverH, Math.round(cw * 1.41))
+    const cx = Math.round(leftCx - cw / 2)
+    const cy = Math.round(ly + (availCoverH - ch) / 2)
+    if (showCover) {
+      ctx.save()
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+      ctx.fillRect(cx + 8, cy + 10, cw, ch)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(cx, cy, cw, ch)
+      ctx.restore()
+      if (coverImg) ceDrawCoverImage(ctx, coverImg, cx + 5, cy + 5, cw - 10, ch - 10, 0, 0.5)
+    }
+
+    // Marca abajo a la izquierda
+    const by = h - 84
+    if (hasLogo && hasScanName) {
+      const logoSz = 74
+      if (showLogo) ceDrawLogoOrMonogram(ctx, logoImg, 24, by, logoSz, scanName, accent, '#ffffff', true, { frameless: true, alignX: 0 })
+      if (showScan) {
+        const sFit = ceFitSingleLine(ctx, scanName, {
+          maxWidth: splitBotX - 120,
+          maxFontSize: 40,
+          minFontSize: 20,
+          fontTemplate: (sz) => `900 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`,
+        })
+        ctx.textAlign = 'left'
+        ctx.font = `900 ${sFit.fontSize}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+        ceDrawOutlinedText(ctx, sFit.text, 108, by + 54, { fill: accent, stroke: '#0c0d10', strokeWidth: 6 })
+      }
+    } else if (hasLogo && showLogo) {
+      ceDrawLogoOrMonogram(ctx, logoImg, 28, h - 98, 84, scanName, accent, '#ffffff', true, { frameless: true, alignX: 0, maxW: leftW })
+    } else if (hasScanName && showScan) {
+      const sFit = ceFitSingleLine(ctx, scanName, {
+        maxWidth: leftW,
+        maxFontSize: 44,
+        minFontSize: 22,
+        fontTemplate: (sz) => `900 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`,
+      })
+      ctx.textAlign = 'center'
+      ctx.font = `900 ${sFit.fontSize}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+      ceDrawOutlinedText(ctx, sFit.text, leftCx, h - 30, { fill: accent, stroke: '#0c0d10', strokeWidth: 6 })
+    }
+
+    // Zona derecha: badge capítulo arriba-derecha + grilla 2x2 de staff + filas de enlaces
+    const rx = splitTopX + 26
+    const rw = w - rx - 30
+    if (cfg.showChapter && showChapter) {
+      const bw = Math.min(340, rw)
+      const bx = w - bw
+      const byCap = 24
+      const bh = 68
+      ctx.save()
+      ceSlantBar(ctx, bx - 10, byCap + 8, bw + 10, bh, 24)
+      ctx.fillStyle = '#07080b'
+      ctx.fill()
+      ceSlantBar(ctx, bx, byCap, bw, bh, 24)
+      ctx.fillStyle = accent
+      ctx.fill()
+      ctx.restore()
+      const capFit = ceFitSingleLine(ctx, `Capítulo:${chNum}`, {
+        maxWidth: bw - 44,
+        maxFontSize: 40,
+        minFontSize: 22,
+        fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+      })
+      ctx.textAlign = 'center'
+      ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${capFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+      ctx.fillStyle = '#ffffff'
+      ctx.fillText(capFit.text, bx + bw / 2 + 4, byCap + 48)
+    }
+
+    const linksBlockH = activeLinks.length ? (activeLinks.length * 46 + 18) : 0
+    if (staffActive.length) {
+      const cols = staffActive.length >= 2 ? 2 : 1
+      const colGap = 24
+      const rowGap = 20
+      const cardW = cols === 2 ? Math.floor((rw - colGap) / 2) : Math.min(280, rw)
+      const rows = Math.ceil(staffActive.length / cols)
+      const topY = 118
+      const availH = h - topY - linksBlockH - 22
+      const cardH = Math.min(156, Math.max(112, Math.floor((availH - (rows - 1) * rowGap) / rows)))
+      const gridH = rows * cardH + (rows - 1) * rowGap
+      const sy0 = Math.max(topY, Math.round(topY + (availH - gridH) / 2))
+      const sx0 = cols === 2 ? rx : rx + Math.round((rw - cardW) / 2)
+
+      ctx.save()
+      if (!entries.length && previewGuide) ctx.globalAlpha *= 0.5
+      staffActive.forEach((item, idx) => {
+        if (showStaff && (staffOnlyIdx == null || staffOnlyIdx === idx)) {
+          const c = idx % cols
+          const r = Math.floor(idx / cols)
+          ceDrawSplitStaffCard(ctx, item, sx0 + c * (cardW + colGap), sy0 + r * (cardH + rowGap), cardW, cardH, {
+            accent,
+            avatarImg: staffAvatars[item.key] || null,
+          })
+        }
+      })
+      ctx.restore()
+    }
+
+    if (activeLinks.length && showLinks) {
+      const rowStep = 44
+      const startY = h - 22 - activeLinks.length * rowStep
+      activeLinks.forEach((row, idx) => {
+        if (linkOnlyIdx != null && linkOnlyIdx !== idx) return
+        const lyRow = startY + idx * rowStep
+        const badgeSz = 34
+        const bx = rx + 24
+        const badgeColor = row.type === 'discord' ? '#5865f2' : (row.type === 'facebook' ? '#1877f2' : (row.type === 'kofi' ? '#d94862' : accent))
+        ctx.save()
+        ceRoundRect(ctx, bx, lyRow, badgeSz, badgeSz, 7)
+        ctx.fillStyle = badgeColor
+        ctx.fill()
+        ctx.restore()
+        ceDrawBrandIcon(ctx, row, bx + 5, lyRow + 5, badgeSz - 10, { brandIcons, scanLogoImg: logoImg, fallbackColor: '#ffffff' })
+        const uFit = ceFitSingleLine(ctx, row.url, {
+          maxWidth: rw - 84,
+          maxFontSize: 22,
+          minFontSize: 13,
+          fontTemplate: (sz) => `700 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`,
+        })
+        ctx.textAlign = 'left'
+        ctx.font = `700 ${uFit.fontSize}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+        ceDrawOutlinedText(ctx, uFit.text, bx + badgeSz + 14, lyRow + 25, {
+          fill: row.type === 'facebook' ? '#70a8ff' : '#d6deff',
+          stroke: '#0d0e12',
+          strokeWidth: 4,
+        })
+      })
+    }
+
+    ctx.restore()
+    return
+  }
+
+  // Adaptación Vertical 800×1120 (exporta 1600×2240 a 2x)
+  const hFit = ceFitWrappedText(ctx, String(cfg.heading || 'Título de la obra').toUpperCase(), {
+    maxWidth: w - 80,
+    maxLines: 2,
+    maxFontSize: 40,
+    minFontSize: 20,
+    fontTemplate: (sz) => `900 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`,
+    lineHeightRatio: 1.06,
+  })
+  let ty = 26
+  if (showHeading) {
+    ctx.textAlign = 'center'
+    ctx.font = `900 ${hFit.fontSize}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+    hFit.lines.forEach((line, i) => {
+      ceDrawOutlinedText(ctx, line, w / 2, ty + hFit.fontSize * 0.85 + i * hFit.lineHeight, {
+        fill: '#ffffff',
+        stroke: '#111216',
+        strokeWidth: 6,
+      })
+    })
+  }
+  ty += Math.max(1, hFit.lines.length) * hFit.lineHeight + 8
+  if (cfg.startAuthor) {
+    const aFit = ceFitSingleLine(ctx, `Por: ${cfg.startAuthor}`, {
+      maxWidth: w - 100,
+      maxFontSize: 20,
+      minFontSize: 13,
+      fontTemplate: (sz) => `700 ${sz}px "Segoe UI", system-ui, sans-serif`,
+    })
+    if (showAuthor) {
+      ctx.textAlign = 'center'
+      ctx.font = `700 ${aFit.fontSize}px "Segoe UI", system-ui, sans-serif`
+      ceDrawOutlinedText(ctx, aFit.text, w / 2, ty + aFit.fontSize * 0.85, { fill: '#f5f5f5', stroke: '#111216', strokeWidth: 4 })
+    }
+    ty += aFit.fontSize + 10
+  }
+
+  const cw = 236
+  const ch = Math.min(splitY - ty - 28, 336)
+  const cx = Math.round((w - cw) / 2)
+  if (showCover) {
+    ctx.save()
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+    ctx.fillRect(cx + 7, ty + 8, cw, ch)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(cx, ty, cw, ch)
+    ctx.restore()
+    if (coverImg) ceDrawCoverImage(ctx, coverImg, cx + 5, ty + 5, cw - 10, ch - 10, 0, 0.5)
+  }
+
+  // Zona inferior carbón: marca izq + capítulo der + grilla 2x2 de staff + enlaces
+  const bandY = splitY + 28
+  if (hasLogo && hasScanName) {
+    if (showLogo) ceDrawLogoOrMonogram(ctx, logoImg, 36, bandY, 58, scanName, accent, '#ffffff', true, { frameless: true, alignX: 0 })
+    if (showScan) {
+      const sFit = ceFitSingleLine(ctx, scanName, {
+        maxWidth: 360,
+        maxFontSize: 28,
+        minFontSize: 16,
+        fontTemplate: (sz) => `900 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`,
+      })
+      ctx.textAlign = 'left'
+      ctx.font = `900 ${sFit.fontSize}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+      ceDrawOutlinedText(ctx, sFit.text, 104, bandY + 40, { fill: accent, stroke: '#0c0d10', strokeWidth: 5 })
+    }
+  } else if (hasLogo && showLogo) {
+    ceDrawLogoOrMonogram(ctx, logoImg, 36, bandY, 64, scanName, accent, '#ffffff', true, { frameless: true, alignX: 0, maxW: 360 })
+  } else if (hasScanName && showScan) {
+    const sFit = ceFitSingleLine(ctx, scanName, {
+      maxWidth: 420,
+      maxFontSize: 32,
+      minFontSize: 18,
+      fontTemplate: (sz) => `900 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`,
+    })
+    ctx.textAlign = 'left'
+    ctx.font = `900 ${sFit.fontSize}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+    ceDrawOutlinedText(ctx, sFit.text, 36, bandY + 42, { fill: accent, stroke: '#0c0d10', strokeWidth: 5 })
+  }
+
+  if (cfg.showChapter && showChapter) {
+    const bw = 270
+    const bx = w - bw
+    ctx.save()
+    ceSlantBar(ctx, bx - 8, bandY + 6, bw + 8, 56, 20)
+    ctx.fillStyle = '#07080b'
+    ctx.fill()
+    ceSlantBar(ctx, bx, bandY, bw, 56, 20)
+    ctx.fillStyle = accent
+    ctx.fill()
+    ctx.restore()
+    const capFit = ceFitSingleLine(ctx, `Capítulo:${chNum}`, {
+      maxWidth: bw - 36,
+      maxFontSize: 34,
+      minFontSize: 20,
+      fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+    })
+    ctx.textAlign = 'center'
+    ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${capFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText(capFit.text, bx + bw / 2 + 4, bandY + 40)
+  }
+
+  const vLinksH = activeLinks.length ? (activeLinks.length * 42 + 16) : 0
+  if (staffActive.length) {
+    const cols = staffActive.length >= 2 ? 2 : 1
+    const colGap = 24
+    const rowGap = 18
+    const innerW = w - 72
+    const cardW = cols === 2 ? Math.floor((innerW - colGap) / 2) : Math.min(340, innerW)
+    const rows = Math.ceil(staffActive.length / cols)
+    const topY = bandY + 76
+    const availH = h - topY - vLinksH - 22
+    const cardH = Math.min(144, Math.max(106, Math.floor((availH - (rows - 1) * rowGap) / rows)))
+    const sx0 = cols === 2 ? 36 : Math.round((w - cardW) / 2)
+    ctx.save()
+    if (!entries.length && previewGuide) ctx.globalAlpha *= 0.5
+    staffActive.forEach((item, idx) => {
+      if (showStaff && (staffOnlyIdx == null || staffOnlyIdx === idx)) {
+        const c = idx % cols
+        const r = Math.floor(idx / cols)
+        ceDrawSplitStaffCard(ctx, item, sx0 + c * (cardW + colGap), topY + r * (cardH + rowGap), cardW, cardH, {
+          accent,
+          avatarImg: staffAvatars[item.key] || null,
+        })
+      }
+    })
+    ctx.restore()
+  }
+
+  if (activeLinks.length && showLinks) {
+    const rowStep = 40
+    const startY = h - 24 - activeLinks.length * rowStep
+    activeLinks.forEach((row, idx) => {
+      if (linkOnlyIdx != null && linkOnlyIdx !== idx) return
+      const lyRow = startY + idx * rowStep
+      const badgeSz = 30
+      const bx = 48
+      const badgeColor = row.type === 'discord' ? '#5865f2' : (row.type === 'facebook' ? '#1877f2' : (row.type === 'kofi' ? '#d94862' : accent))
+      ctx.save()
+      ceRoundRect(ctx, bx, lyRow, badgeSz, badgeSz, 6)
+      ctx.fillStyle = badgeColor
+      ctx.fill()
+      ctx.restore()
+      ceDrawBrandIcon(ctx, row, bx + 4, lyRow + 4, badgeSz - 8, { brandIcons, scanLogoImg: logoImg, fallbackColor: '#ffffff' })
+      const uFit = ceFitSingleLine(ctx, row.url, {
+        maxWidth: w - 120,
+        maxFontSize: 20,
+        minFontSize: 13,
+        fontTemplate: (sz) => `700 ${sz}px "Segoe UI Variable Display", "Segoe UI", sans-serif`,
+      })
+      ctx.textAlign = 'left'
+      ctx.font = `700 ${uFit.fontSize}px "Segoe UI Variable Display", "Segoe UI", sans-serif`
+      ceDrawOutlinedText(ctx, uFit.text, bx + badgeSz + 12, lyRow + 22, {
+        fill: row.type === 'facebook' ? '#70a8ff' : '#d6deff',
+        stroke: '#0d0e12',
+        strokeWidth: 3.5,
+      })
+    })
+  }
+
+  ctx.restore()
+}
+
+function ceRenderStartFullbleedOverlay(ctx, w, h, cfg, assets) {
+  const mask = assets.layerMask || 'all'
+  const showBg = ceDrawOn(mask, 'bg-base')
+  const showArt = ceDrawOn(mask, 'art')
+  const showVeil = ceDrawOn(mask, 'veil')
+  const showCover = ceDrawOn(mask, 'cover')
+  const showLogo = ceDrawOn(mask, 'logo')
+  const showScan = ceDrawOn(mask, 'scan-name')
+  const showHeading = ceDrawOn(mask, 'heading')
+  const showAlt = ceDrawOn(mask, 'alt-heading')
+  const showChapter = ceDrawOn(mask, 'chapter')
+  const staffOnlyIdx = mask.startsWith('staff:') ? Number(mask.slice(6)) : null
+  const showStaff = mask === 'all' || staffOnlyIdx != null
+  const linkOnlyIdx = mask.startsWith('link:') ? Number(mask.slice(5)) : null
+  const showLinks = mask === 'all' || linkOnlyIdx != null
+
+  const coverImg = cfg.showCover ? assets.coverImg : null
+  const logoImg = cfg.showStartLogo ? assets.logoImg : null
+  const brandIcons = assets.brandIcons || null
+  const accent = cfg.accent || '#e67324'
+  const chNum = assets.chapterNumber ?? cfg.chapterPreview ?? '1'
+  const scanName = (cfg.scanName || ceActiveScanName()).toUpperCase()
+  const entries = ceStaffEntries(cfg.staff)
+  const previewGuide = Boolean(assets.isPreview)
+  const staffActive = entries.length ? entries : (previewGuide ? [
+    { key: 'tl', role: 'Traductor', person: 'Tu nombre' },
+    { key: 'ty', role: 'Typesetter', person: 'Tu nombre' },
+  ] : [])
+  const activeLinks = ceStartActiveLinks(cfg).slice(0, 3)
+  const isHorizontal = w > h
+  const hasLogo = cfg.showScanLogo !== false
+  const hasScanName = cfg.showScanName !== false
+
+  // Base oscura + arte/portada a sangre completa (0,0 -> w,h)
+  if (showBg) {
+    ctx.fillStyle = '#111216'
+    ctx.fillRect(0, 0, w, h)
+  }
+  if ((showArt || showCover) && coverImg) {
+    ceDrawCoverImage(ctx, coverImg, 0, 0, w, h, 0, 0.25)
+  }
+  if (showVeil) {
+    // Degradado inferior nítido para máxima legibilidad sin tapar el arte principal
+    const scrimTop = Math.round(h * (isHorizontal ? 0.62 : 0.72))
+    const grad = ctx.createLinearGradient(0, scrimTop, 0, h)
+    grad.addColorStop(0, 'rgba(6, 7, 10, 0)')
+    grad.addColorStop(0.45, 'rgba(6, 7, 10, 0.78)')
+    grad.addColorStop(1, 'rgba(6, 7, 10, 0.96)')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, scrimTop, w, h - scrimTop)
+  }
+
+  ctx.save()
+  ctx.translate(cfg.offsetX, cfg.offsetY)
+
+  // Marca en esquina superior izquierda (cápsula oscura translúcida)
+  if (hasLogo || hasScanName) {
+    const padX = isHorizontal ? 34 : 22
+    const padY = isHorizontal ? 26 : 20
+    const pillH = 62
+    if (hasLogo && hasScanName) {
+      const sFit = ceFitSingleLine(ctx, scanName, {
+        maxWidth: 260,
+        maxFontSize: 22,
+        minFontSize: 14,
+        fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+      })
+      ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${sFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+      const textW = Math.min(260, ctx.measureText(sFit.text).width)
+      const pillW = Math.round(textW + 84)
+      if (showVeil) {
+        ctx.save()
+        ceRoundRect(ctx, padX, padY, pillW, pillH, 14)
+        ctx.fillStyle = 'rgba(14, 15, 19, 0.8)'
+        ctx.fill()
+        ctx.restore()
+      }
+      if (showScan) {
+        ctx.textAlign = 'left'
+        ctx.fillStyle = accent
+        ctx.fillText(sFit.text, padX + 16, padY + 39)
+      }
+      if (showLogo) {
+        ceDrawLogoOrMonogram(ctx, logoImg, padX + pillW - 56, padY + 6, 50, scanName, accent, '#ffffff', true, { frameless: true })
+      }
+    } else if (hasLogo && showLogo) {
+      ceDrawLogoOrMonogram(ctx, logoImg, padX, padY, 72, scanName, accent, '#ffffff', true, { frameless: true, alignX: 0, maxW: 240 })
+    } else if (hasScanName && showScan) {
+      const sFit = ceFitSingleLine(ctx, scanName, {
+        maxWidth: 300,
+        maxFontSize: 24,
+        minFontSize: 15,
+        fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+      })
+      ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${sFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+      const pillW = Math.round(Math.min(300, ctx.measureText(sFit.text).width) + 34)
+      if (showVeil) {
+        ctx.save()
+        ceRoundRect(ctx, padX, padY, pillW, 48, 12)
+        ctx.fillStyle = 'rgba(14, 15, 19, 0.8)'
+        ctx.fill()
+        ctx.restore()
+      }
+      ctx.textAlign = 'left'
+      ctx.fillStyle = accent
+      ctx.fillText(sFit.text, padX + 16, padY + 32)
+    }
+  }
+
+  // Etiqueta discreta lateral izquierda para título principal (opcional)
+  if (cfg.heading && showHeading) {
+    const hBoxW = isHorizontal ? 310 : 214
+    const hFit = ceFitWrappedText(ctx, String(cfg.heading).toUpperCase(), {
+      maxWidth: hBoxW - 28,
+      maxLines: 2,
+      maxFontSize: isHorizontal ? 24 : 20,
+      minFontSize: 13,
+      fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+      lineHeightRatio: 1.12,
+    })
+    const boxH = hFit.lines.length * hFit.lineHeight + 24
+    const boxY = Math.round(h * (isHorizontal ? 0.44 : 0.48))
+    ctx.save()
+    ceRoundRect(ctx, 0, boxY, hBoxW, boxH, 12)
+    ctx.fillStyle = 'rgba(14, 15, 19, 0.72)'
+    ctx.fill()
+    ctx.restore()
+    ctx.textAlign = 'left'
+    ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${hFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+    ctx.fillStyle = '#ffffff'
+    hFit.lines.forEach((line, i) => ctx.fillText(line, 18, boxY + 12 + hFit.fontSize * 0.84 + i * hFit.lineHeight))
+  }
+
+  // Franja inferior: staff en 2 columnas abajo-izquierda + capítulo y subtítulo abajo-derecha
+  const marginX = isHorizontal ? 44 : 28
+  const linksBandH = activeLinks.length ? 36 : 0
+  const footerBaseY = h - 24 - linksBandH
+  const rightColW = isHorizontal ? 380 : 270
+  const staffAreaW = w - marginX * 2 - rightColW - 24
+
+  if (staffActive.length) {
+    const cols = staffActive.length >= 2 ? 2 : 1
+    const colW = Math.floor((staffAreaW - (cols === 2 ? 18 : 0)) / cols)
+    const rowsPerCol = Math.ceil(staffActive.length / cols)
+    const lineH = isHorizontal ? 32 : 28
+    const startY = footerBaseY - rowsPerCol * lineH + 18
+
+    ctx.save()
+    if (!entries.length && previewGuide) ctx.globalAlpha *= 0.5
+    staffActive.forEach((item, idx) => {
+      if (showStaff && (staffOnlyIdx == null || staffOnlyIdx === idx)) {
+        const col = Math.floor(idx / rowsPerCol)
+        const row = idx % rowsPerCol
+        const sx = marginX + col * (colW + 18)
+        const sy = startY + row * lineH
+        const lineText = `${item.role.toUpperCase()}: ${item.person.toUpperCase()}`
+        const sFit = ceFitSingleLine(ctx, lineText, {
+          maxWidth: colW,
+          maxFontSize: isHorizontal ? 21 : 19,
+          minFontSize: 12,
+          fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+        })
+        ctx.textAlign = 'left'
+        ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${sFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+        const prefix = `${item.role.toUpperCase()}: `
+        const prefixW = ctx.measureText(prefix).width
+        ctx.fillStyle = '#ffffff'
+        ctx.fillText(prefix, sx, sy)
+        ctx.fillStyle = accent
+        ctx.fillText(item.person.toUpperCase(), sx + prefixW, sy)
+      }
+    })
+    ctx.restore()
+  }
+
+  // Abajo-derecha: CAPÍTULO X + subtítulo (altHeading)
+  const rightCx = w - marginX - rightColW / 2
+  const hasSub = Boolean(cfg.altHeading)
+  const capY = hasSub ? footerBaseY - 46 : footerBaseY - 14
+  if (cfg.showChapter && showChapter) {
+    const capFit = ceFitSingleLine(ctx, `CAPÍTULO ${chNum}`, {
+      maxWidth: rightColW,
+      maxFontSize: isHorizontal ? 46 : 42,
+      minFontSize: 22,
+      fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+    })
+    ctx.textAlign = 'center'
+    ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${capFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+    ctx.fillStyle = accent
+    ctx.fillText(capFit.text, rightCx, capY)
+  }
+  if (hasSub && showAlt) {
+    const subFit = ceFitWrappedText(ctx, String(cfg.altHeading).toUpperCase(), {
+      maxWidth: rightColW,
+      maxLines: 2,
+      maxFontSize: isHorizontal ? 21 : 18,
+      minFontSize: 12,
+      fontTemplate: (sz) => `${CE_GEO_TITLE_STYLE.weight} ${sz}px ${CE_GEO_TITLE_STYLE.family}`,
+      lineHeightRatio: 1.12,
+    })
+    ctx.textAlign = 'center'
+    ctx.font = `${CE_GEO_TITLE_STYLE.weight} ${subFit.fontSize}px ${CE_GEO_TITLE_STYLE.family}`
+    ctx.fillStyle = '#ffffff'
+    subFit.lines.forEach((line, i) => ctx.fillText(line, rightCx, capY + 26 + i * subFit.lineHeight))
+  }
+
+  // Franja discreta de enlaces en la base solo si hay enlaces activos
+  if (activeLinks.length && showLinks) {
+    const count = activeLinks.length
+    const gap = 14
+    const availW = w - marginX * 2
+    const itemW = Math.floor((availW - gap * (count - 1)) / count)
+    const ly = h - 32
+    activeLinks.forEach((row, idx) => {
+      if (linkOnlyIdx != null && linkOnlyIdx !== idx) return
+      const lx = marginX + idx * (itemW + gap)
+      ceDrawBrandIcon(ctx, row, lx, ly - 15, 18, { brandIcons, scanLogoImg: logoImg, fallbackColor: '#ffffff' })
+      const uFit = ceFitSingleLine(ctx, row.url, {
+        maxWidth: Math.max(70, itemW - 26),
+        maxFontSize: 14,
+        minFontSize: 11,
+        fontTemplate: (sz) => `700 ${sz}px "Segoe UI", system-ui, sans-serif`,
+      })
+      ctx.textAlign = 'left'
+      ctx.font = `700 ${uFit.fontSize}px "Segoe UI", system-ui, sans-serif`
+      ctx.fillStyle = 'rgba(243, 244, 248, 0.92)'
+      ctx.fillText(uFit.text, lx + 24, ly)
     })
   }
 
@@ -3040,6 +4564,9 @@ function ceRenderStart(ctx, w, h, cfg, assets = {}) {
   if (cfg.startPreset === 'minimal-dark') return ceRenderStartAtmosferico(ctx, w, h, cfg, assets)
   if (cfg.startPreset === 'poster-links') return ceRenderStartPosterLinks(ctx, w, h, cfg, assets)
   if (cfg.startPreset === 'geo-panels') return ceRenderStartGeoPanels(ctx, w, h, cfg, assets)
+  if (cfg.startPreset === 'poster-skew-cards') return ceRenderStartPosterSkewCards(ctx, w, h, cfg, assets)
+  if (cfg.startPreset === 'split-staff-avatars') return ceRenderStartSplitStaffAvatars(ctx, w, h, cfg, assets)
+  if (cfg.startPreset === 'fullbleed-overlay') return ceRenderStartFullbleedOverlay(ctx, w, h, cfg, assets)
   return ceRenderStartEditorial(ctx, w, h, cfg, assets)
 }
 
@@ -3606,8 +5133,13 @@ async function renderCreditCanvas(canvas, rawCfg, assets = {}) {
   const logoSrc = assets.logoDataUrl || cfg.logoDataUrl || (fallbackLogoSrc && /^(data:image\/|assets\/)/i.test(fallbackLogoSrc) ? fallbackLogoSrc : null)
   const logoImg = cfg.showScanLogo !== false ? await ceLoadImage(logoSrc) : null
   const artImg = cfg.slot === 'end' ? await ceLoadImage(assets.artDataUrl || cfg.artDataUrl || null) : null
-  const needBrandIcons = cfg.slot === 'end' || (cfg.slot === 'start' && CE_START_LINK_PRESETS.has(cfg.startPreset) && cfg.startShowLinks !== false)
+  const needBrandIcons = cfg.slot === 'end' || (cfg.slot === 'start' && ceStartActiveLinks(cfg).length > 0)
   const brandIcons = needBrandIcons ? (assets.brandIcons || await ceLoadBrandIcons()) : null
+  const staffAvatars = assets.staffAvatars || (cfg.staffAvatars && typeof cfg.staffAvatars === 'object'
+    ? Object.fromEntries(await Promise.all(
+      Object.entries(cfg.staffAvatars).map(async ([k, v]) => [k, v ? await ceLoadImage(v) : null]),
+    ))
+    : null)
 
   const size = ceComputeCanvasSize(cfg, { coverImg, artImg, scale: assets.scale })
   if (canvas.width !== size.width) canvas.width = size.width
@@ -3631,6 +5163,7 @@ async function renderCreditCanvas(canvas, rawCfg, assets = {}) {
       coverImg,
       logoImg,
       brandIcons,
+      staffAvatars,
       isPreview: assets.isPreview !== false,
       layerMask: mask,
       renderScale: size.scale,
@@ -3933,7 +5466,7 @@ function cePlanPsdLayers(rawCfg, { hasCover = false, hasArt = false } = {}) {
     const usesLinks = CE_START_LINK_PRESETS.has(cfg.startPreset)
     if (hasCover && cfg.startBgMode !== 'clean') out.push({ name: 'Ilustración / arte', mask: 'art' })
     out.push({ name: 'Velo / degradado', mask: 'veil' })
-    if (hasCover && (cfg.startBgMode !== 'integrated' || cfg.startPreset === 'minimal-dark' || usesLinks)) {
+    if (hasCover && (cfg.startBgMode !== 'integrated' || cfg.startPreset === 'minimal-dark' || cfg.startPreset === 'poster-skew-cards' || cfg.startPreset === 'split-staff-avatars' || cfg.startPreset === 'fullbleed-overlay' || usesLinks)) {
       out.push({ name: 'Portada de la obra', mask: 'cover' })
     }
     if (cfg.showScanLogo !== false) out.push({ name: 'Logo del scan', mask: 'logo' })
@@ -3947,13 +5480,16 @@ function cePlanPsdLayers(rawCfg, { hasCover = false, hasArt = false } = {}) {
     entries.forEach((entry, idx) => {
       out.push({ name: `Staff - ${entry.role}`, mask: `staff:${idx}` })
     })
-    if (usesLinks) {
-      ceStartActiveLinks(cfg).forEach((row, idx) => {
-        const meta = CE_LINK_TYPES.find((t) => t.value === row.type) || CE_LINK_TYPES[0]
-        const label = String(row.label || meta.defaultLabel).trim() || meta.label
-        out.push({ name: `Enlace - ${label}`, mask: `link:${idx}` })
-      })
-    }
+    const startLinks = ceStartActiveLinks(cfg).slice(0, 3)
+    const seenLabels = new Map()
+    startLinks.forEach((row, idx) => {
+      const meta = CE_LINK_TYPES.find((t) => t.value === row.type) || CE_LINK_TYPES[0]
+      const baseLabel = String(row.label || meta.defaultLabel).trim() || meta.label
+      const count = (seenLabels.get(baseLabel) || 0) + 1
+      seenLabels.set(baseLabel, count)
+      const label = count > 1 ? `${baseLabel} ${count}` : baseLabel
+      out.push({ name: `Enlace - ${label}`, mask: `link:${idx}` })
+    })
   } else {
     if (hasArt) out.push({ name: 'Ilustración / arte', mask: 'art' })
     if ((hasArt && (cfg.artSide === 'center' || cfg.endRatio === 'vertical')) || hasCover) {
@@ -4012,8 +5548,13 @@ async function ceRenderLayeredExport(rawCfg, assets = {}) {
   const editableText = assets.editableText !== false
   const hasCover = Boolean(cfg.showCover && (assets.coverDataUrl || cfg.coverDataUrl))
   const hasArt = Boolean(cfg.slot === 'end' && (assets.artDataUrl || cfg.artDataUrl))
-  const needBrandIcons = cfg.slot === 'end' || (cfg.slot === 'start' && CE_START_LINK_PRESETS.has(cfg.startPreset) && cfg.startShowLinks !== false)
+  const needBrandIcons = cfg.slot === 'end' || (cfg.slot === 'start' && ceStartActiveLinks(cfg).length > 0)
   const brandIcons = needBrandIcons ? (assets.brandIcons || await ceLoadBrandIcons()) : null
+  const staffAvatars = assets.staffAvatars || (cfg.staffAvatars && typeof cfg.staffAvatars === 'object'
+    ? Object.fromEntries(await Promise.all(
+      Object.entries(cfg.staffAvatars).map(async ([k, v]) => [k, v ? await ceLoadImage(v) : null]),
+    ))
+    : null)
   const specs = cePlanPsdLayers(cfg, { hasCover, hasArt })
 
   const scratch = document.createElement('canvas')
@@ -4276,10 +5817,10 @@ function ceSyncRangeLabels() {
 }
 
 function ceSyncStartExtrasUI() {
-  const usesLinks = CE_START_LINK_PRESETS.has($('#ceStartPreset')?.value || 'editorial-clean')
-  if ($('#ceStartExtraFields')) $('#ceStartExtraFields').hidden = !usesLinks
+  const usesExtras = CE_START_LINK_PRESETS.has($('#ceStartPreset')?.value || 'editorial-clean')
+  if ($('#ceStartExtraFields')) $('#ceStartExtraFields').hidden = !usesExtras
   if ($('#ceLinksCard')) {
-    const showLinksInStart = usesLinks && Boolean($('#ceStartShowLinks')?.checked)
+    const showLinksInStart = Boolean($('#ceStartShowLinks')?.checked)
     $('#ceLinksCard').hidden = ce.slot === 'start' && !showLinksInStart
   }
 }
@@ -4515,9 +6056,11 @@ async function openCreditEditor(slot = 'start', onSaved = null) {
     $('#ceEndAccent').value = CE_PALETTES.warm.accent
     $('#ceEndTagline').value = '¡Lee tus proyectos y mangas favoritos! Únete a nosotros y disfruta cada capítulo'
     $('#ceEndFooter').value = '¡Te esperamos!'
-    ce.linkRows = ceDefaultLinkRows(scanName)
-  } else if (!ce.linkRows.length) {
-    ce.linkRows = ceDefaultLinkRows(scanName)
+    const loadedSaved = await ceLoadDefaultLinks({ silent: true })
+    if (!loadedSaved) ce.linkRows = ceDefaultLinkRows(scanName)
+  } else if (!ce.linkRows.length || ce.linkRows.every((r) => !String(r.url || '').trim())) {
+    const loadedSaved = await ceLoadDefaultLinks({ silent: true })
+    if (!loadedSaved && !ce.linkRows.length) ce.linkRows = ceDefaultLinkRows(scanName)
   }
   ceRenderLinkRowsUI()
   ceSyncRangeLabels()
@@ -4548,6 +6091,39 @@ async function openCreditEditor(slot = 'start', onSaved = null) {
       ceRedraw()
     }
   }
+}
+
+function ceCurrentScanScopeKey() {
+  if (typeof creditScopeKeys === 'function') {
+    const keys = creditScopeKeys()
+    const scanKey = Array.isArray(keys) ? keys.find((k) => String(k).startsWith('scan:')) : ''
+    if (scanKey) return scanKey
+  }
+  return `scan:${state?.platform || 'capibara'}:${ceActiveScanName().toLowerCase()}`
+}
+
+async function ceLoadDefaultLinks({ silent = false } = {}) {
+  if (!window.capi?.credits?.getDefaultLinks) return false
+  const res = await window.capi.credits.getDefaultLinks(ceCurrentScanScopeKey())
+  const rows = res?.ok && Array.isArray(res.data?.rows) ? res.data.rows : []
+  if (!rows.length) {
+    if (!silent && $('#ceError')) $('#ceError').textContent = 'Todavía no hay enlaces fijos guardados para este scan.'
+    return false
+  }
+  ce.linkRows = ceNormalizeLinkRows({ linkRows: rows })
+  ceRenderLinkRowsUI()
+  ceRedraw()
+  if (!silent && $('#ceError')) $('#ceError').textContent = ''
+  return true
+}
+
+async function ceSaveDefaultLinks() {
+  if (!window.capi?.credits?.saveDefaultLinks) return
+  const res = await window.capi.credits.saveDefaultLinks({
+    scopeKey: ceCurrentScanScopeKey(),
+    rows: ce.linkRows.map((r) => ({ ...r })),
+  })
+  if (res?.ok && $('#ceError')) $('#ceError').textContent = ''
 }
 
 function ceRenderLinkRowsUI() {
@@ -4860,6 +6436,8 @@ function initCreditEditor() {
     ceRenderLinkRowsUI()
     ceRedraw()
   })
+  $('#ceLinksSaveDefault')?.addEventListener('click', () => ceSaveDefaultLinks())
+  $('#ceLinksLoadDefault')?.addEventListener('click', () => ceLoadDefaultLinks({ silent: false }))
 
   const redrawIds = [
     '#ceStartPreset', '#ceStartBgMode', '#ceStartStaffStyle', '#ceCoverFrame', '#ceStartTexture',

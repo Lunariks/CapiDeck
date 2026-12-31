@@ -1556,6 +1556,9 @@
                   <option value="minimal-dark">Atmosférico oscuro</option>
                   <option value="poster-links">Póster oscuro + enlaces</option>
                   <option value="geo-panels">Paneles geométricos + banderín</option>
+                  <option value="poster-skew-cards">Póster + placas inclinadas</option>
+                  <option value="split-staff-avatars">Dividido + avatares de staff</option>
+                  <option value="fullbleed-overlay">Arte a sangre + créditos abajo</option>
                 </select>
               </label>
               <label class="field">
@@ -1632,12 +1635,12 @@
                   <input type="text" id="ceStartNote" maxlength="80" placeholder="Léenos sólo en …" autocomplete="off" />
                 </label>
               </div>
-              <label class="ce-check"><input type="checkbox" id="ceStartShowLinks" checked /><span>Mostrar enlaces del scan</span></label>
             </div>
 
             <div class="ce-inline-row">
               <label class="ce-check"><input type="checkbox" id="ceShowChapter" checked /><span>Mostrar capítulo</span></label>
               <label class="ce-check"><input type="checkbox" id="ceAutoChapter" checked /><span>Autocompletar al subir</span></label>
+              <label class="ce-check"><input type="checkbox" id="ceStartShowLinks" checked /><span>Mostrar enlaces del scan</span></label>
             </div>
 
             <div class="ce-grid-3">
@@ -1796,7 +1799,11 @@
           <div class="ce-subcard" id="ceLinksCard">
             <div class="ce-subcard-head">
               <span class="ce-subcard-title">Tarjetas de enlace y apoyo</span>
-              <button type="button" class="btn ghost small" id="ceAddLinkRow">+ Añadir enlace</button>
+              <div class="ce-links-actions">
+                <button type="button" class="btn ghost small" id="ceLinksLoadDefault" title="Cargar enlaces fijos guardados">Cargar fijos</button>
+                <button type="button" class="btn ghost small" id="ceLinksSaveDefault" title="Guardar estos enlaces como predeterminados del scan">Guardar fijos</button>
+                <button type="button" class="btn ghost small" id="ceAddLinkRow">+ Añadir</button>
+              </div>
             </div>
             <div class="ce-link-list" id="ceLinkRows"></div>
           </div>

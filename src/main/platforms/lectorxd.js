@@ -780,8 +780,11 @@ function formatStageError(err, stage, chapterNumber) {
       { platform: ID },
     )
   }
-  // Solo reportar capítulo duplicado si el mensaje del servidor lo indica explícitamente.
-  if (err.status === 400 && /ya existe|already exists|duplicate|duplicad/i.test(rawMsg)) {
+  // En fase de inicio, HTTP 400 con mensaje explícito, genérico o vacío indica capítulo duplicado.
+  if (err.status === 400 && (
+    /ya existe|already exists|duplicate|duplicad/i.test(rawMsg)
+    || (stage === 'Inicio' && (!rawMsg || isGenericHttpMessage(rawMsg)))
+  )) {
     return new PlatformError(
       `[${stage}] El capítulo ${chapterNumber} ya existe en LectorXD (HTTP 400)`,
       'api.chapter_exists',
@@ -819,8 +822,8 @@ async function uploadChapter(session, { user, workId, chapter, files, signal, on
     { name: 'mangaId', value: String(workId) },
     { name: 'chapter', value: String(chapter.number) },
     ...(chapter.title ? [{ name: 'title', value: String(chapter.title).trim() }] : []),
-    // LectorXD usa scheduledFor en lugar de publishAt
-    { name: 'scheduledFor', value: chapter.publishAt ? toMexicoCityLocal(chapter.publishAt) : '' },
+    // LectorXD usa scheduledFor en lugar de publishAt (solo cuando se programa; nunca vacío)
+    ...(chapter.publishAt ? [{ name: 'scheduledFor', value: toMexicoCityLocal(chapter.publishAt) }] : []),
     // Volumen/tomo del capítulo (solo si viene definido)
     ...(chapter.volume != null && chapter.volume !== '' ? [{ name: 'volume', value: String(chapter.volume) }] : []),
   ]
@@ -905,8 +908,7 @@ async function uploadChapter(session, { user, workId, chapter, files, signal, on
   }
 
   // 3. Finalización (action=finish)
-  // LectorXD usa publicationMode ('schedule'/'now') y scheduledFor
-  const publicationMode = chapter.publishAt ? 'schedule' : 'now'
+  // LectorXD usa publicationMode='schedule' y scheduledFor solo cuando se programa la publicación
   const finishForm = multipart([
     { name: 'action', value: 'finish' },
     { name: 'chapterId', value: String(chapterId) },
@@ -915,8 +917,10 @@ async function uploadChapter(session, { user, workId, chapter, files, signal, on
     { name: 'mangaId', value: String(workId) },
     { name: 'chapter', value: String(chapter.number) },
     ...(chapter.title ? [{ name: 'title', value: String(chapter.title).trim() }] : []),
-    { name: 'publicationMode', value: publicationMode },
-    { name: 'scheduledFor', value: chapter.publishAt ? toMexicoCityLocal(chapter.publishAt) : '' },
+    ...(chapter.publishAt ? [
+      { name: 'publicationMode', value: 'schedule' },
+      { name: 'scheduledFor', value: toMexicoCityLocal(chapter.publishAt) },
+    ] : []),
     // Volumen/tomo del capítulo (solo si viene definido)
     ...(chapter.volume != null && chapter.volume !== '' ? [{ name: 'volume', value: String(chapter.volume) }] : []),
   ])

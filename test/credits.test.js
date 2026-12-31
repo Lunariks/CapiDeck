@@ -782,6 +782,190 @@ test('Créditos (editor <canvas> editorial): renderiza variantes de inicio y fin
     }
   }
 
+  // 3g) Enlaces (2 webs + 1 Discord) en TODOS los 5 presets de inicio (Vertical y Horizontal) con capas TySh sin elipsis
+  const startLinksMatrix = [
+    { enabled: true, type: 'web', label: 'Sitio web', url: 'noneonescan.xyz' },
+    { enabled: true, type: 'web', label: 'Sitio web', url: 'capibaratraductor.com/noneone' },
+    { enabled: true, type: 'discord', label: 'Discord', url: 'discord.gg/noneone' },
+  ]
+  for (const startPreset of ['editorial-clean', 'cover-ribbon', 'minimal-dark', 'poster-links', 'geo-panels']) {
+    for (const startOrientation of ['vertical', 'horizontal']) {
+      const layered = await vmCtx.ceRenderLayeredExport({
+        slot: 'start',
+        startPreset,
+        startOrientation,
+        heading: 'Obra Con Enlaces',
+        showChapter: true,
+        chapterPreview: '15',
+        startShowLinks: true,
+        showCover: true,
+        coverDataUrl: 'data:image/webp;base64,AAAA',
+        logoDataUrl: 'data:image/webp;base64,AAAA',
+        staff: { tl: 'Aoi', cl: 'Mina', ty: 'Ren' },
+        linkRows: startLinksMatrix,
+      }, { isPreview: false })
+
+      const linkTySh = layered.layers.filter((l) => l.text && l.name.startsWith('Enlace - '))
+      assert.equal(linkTySh.length, 3, `${startPreset} ${startOrientation}: exporta los 3 enlaces (2 webs + Discord) como TySh`)
+      const vals = Array.from(linkTySh, (l) => l.text.value)
+      assert.deepEqual(vals, ['noneonescan.xyz', 'capibaratraductor.com/noneone', 'discord.gg/noneone'], `${startPreset} ${startOrientation}: texto completo sin elipsis`)
+      const names = new Set(linkTySh.map((l) => l.name))
+      assert.equal(names.size, 3, `${startPreset} ${startOrientation}: nombres de capa únicos para 2 webs`)
+      for (const l of linkTySh) {
+        assert.equal(l.text.justification, 'left', `${startPreset} ${startOrientation}: enlace alineado a la izquierda`)
+        assert.doesNotMatch(l.text.value, /…|\.\.\./)
+        assert.ok(l.text.x > 0 && l.text.x < layered.width, `${startPreset} ${startOrientation}: x dentro del lienzo (${l.text.x})`)
+        assert.ok(l.text.y > 0 && l.text.y < layered.height, `${startPreset} ${startOrientation}: y dentro del lienzo (${l.text.y})`)
+      }
+    }
+  }
+  // Retrocompatibilidad: sin enlaces activos no emite capas de enlace
+  const noLinkPlan = Array.from(vmCtx.cePlanPsdLayers({
+    slot: 'start',
+    startPreset: 'minimal-dark',
+    startShowLinks: true,
+    linkRows: [{ enabled: true, type: 'web', label: 'Web 2', url: '' }],
+  }), (p) => p.name)
+  assert.ok(!noLinkPlan.some((n) => n.startsWith('Enlace - ')), 'URL vacía no genera capa fantasma')
+
+  // 3h) Nuevo preset opt-in de inicio: poster-skew-cards (Vertical 1600×2240 y Horizontal 2560×1440) + TySh sin elipsis
+  for (const startOrientation of ['vertical', 'horizontal']) {
+    const layered = await vmCtx.ceRenderLayeredExport({
+      slot: 'start',
+      startPreset: 'poster-skew-cards',
+      startOrientation,
+      startBgMode: 'blurred',
+      scanName: 'NoneOne Scan',
+      heading: 'Cool na Eikoku Bishoujo wa Orenchi ni Homestay Shitairashii',
+      altHeading: 'A Cool British Girl Seems to be Staying at My Home',
+      showChapter: true,
+      chapterPreview: '5',
+      showScanLogo: true,
+      showScanName: true,
+      showCover: true,
+      coverDataUrl: 'data:image/webp;base64,AAAA',
+      logoDataUrl: 'data:image/webp;base64,AAAA',
+      startShowLinks: true,
+      staff: { tl: 'Lunarik', cl: '', rd: '', ty: 'Lunarik' },
+      linkRows: [
+        { enabled: true, type: 'discord', label: 'Discord', url: 'discord.gg/xtSxGmpbYb' },
+        { enabled: true, type: 'web', label: 'Sitio web', url: 'noneonescan.xyz' },
+        { enabled: true, type: 'web', label: 'Sitio web', url: 'capibaratraductor.com/noneone' },
+      ],
+    }, { isPreview: false })
+
+    const expected = startOrientation === 'horizontal'
+      ? { width: 2560, height: 1440 }
+      : { width: 1600, height: 2240 }
+    assert.deepEqual({ width: layered.width, height: layered.height }, expected)
+
+    const headingTySh = layered.layers.find((l) => l.text && l.name.startsWith('Título principal'))
+    const altTySh = layered.layers.find((l) => l.text && l.name.startsWith('Título alternativo'))
+    const capTySh = layered.layers.find((l) => l.text && l.name.startsWith('Placa de capítulo'))
+    const linkTySh = layered.layers.filter((l) => l.text && l.name.startsWith('Enlace - '))
+
+    assert.ok(headingTySh, `poster-skew-cards ${startOrientation}: capa TySh de título`)
+    assert.equal(headingTySh.text.value.replace(/\r/g, ' '), 'COOL NA EIKOKU BISHOUJO WA ORENCHI NI HOMESTAY SHITAIRASHII')
+    assert.ok(altTySh, `poster-skew-cards ${startOrientation}: capa TySh de subtítulo`)
+    assert.equal(altTySh.text.value.replace(/\r/g, ' '), 'A Cool British Girl Seems to be Staying at My Home')
+    assert.ok(capTySh && capTySh.text.value === 'CAPÍTULO 5' && capTySh.text.justification === 'center')
+    assert.ok(layered.layers.some((l) => l.name.startsWith('Staff - Traductor')))
+    assert.ok(layered.layers.some((l) => l.name.startsWith('Staff - Typer')))
+    assert.ok(!layered.layers.some((l) => l.name.startsWith('Staff - Cleaner') || l.name.startsWith('Staff - Redraw')), 'omite roles vacíos sin huecos')
+    assert.equal(linkTySh.length, 3, `poster-skew-cards ${startOrientation}: exporta 3 enlaces en TySh`)
+    assert.equal(new Set(linkTySh.map((l) => l.name)).size, 3, 'nombres únicos para 2 webs + Discord')
+    assert.deepEqual(
+      Array.from(linkTySh, (l) => l.text.value),
+      ['discord.gg/xtSxGmpbYb', 'noneonescan.xyz', 'capibaratraductor.com/noneone'],
+    )
+    for (const l of layered.layers.filter((x) => x.text)) {
+      assert.doesNotMatch(String(l.text.value), /…|\.\.\./)
+      assert.ok(l.text.x > 0 && l.text.x < layered.width)
+      assert.ok(l.text.y > 0 && l.text.y < layered.height)
+    }
+  }
+
+  // 3i) Nuevos presets opt-in: split-staff-avatars y fullbleed-overlay (Vertical + Horizontal) + TySh sin elipsis
+  for (const startOrientation of ['horizontal', 'vertical']) {
+    const splitLayered = await vmCtx.ceRenderLayeredExport({
+      slot: 'start',
+      startPreset: 'split-staff-avatars',
+      startOrientation,
+      startBgMode: 'blurred',
+      scanName: 'Bakaguya Scanlation',
+      heading: 'Hanazono Twins',
+      startAuthor: 'Nena Kitajima',
+      showChapter: true,
+      chapterPreview: '73',
+      showCover: true,
+      coverDataUrl: 'data:image/webp;base64,AAAA',
+      logoDataUrl: 'data:image/webp;base64,AAAA',
+      staff: { tl: 'Fubuyame-Simp', cl: '', rd: 'Koropol', ty: 'Shadow' },
+      staffAvatars: { tl: 'data:image/webp;base64,AAAA' },
+      startShowLinks: true,
+      linkRows: [
+        { enabled: true, type: 'discord', label: 'Discord', url: 'discord.gg/sp8hKXR' },
+        { enabled: true, type: 'facebook', label: 'Facebook', url: 'fb.com/BakaguyaScan' },
+        { enabled: true, type: 'web', label: 'Sitio web', url: 'noneonescan.xyz' },
+      ],
+    }, { isPreview: false })
+
+    const splitLinks = splitLayered.layers.filter((l) => l.text && l.name.startsWith('Enlace - '))
+    assert.equal(splitLinks.length, 3, `split-staff-avatars ${startOrientation}: exporta Discord, Facebook y Web en TySh`)
+    assert.deepEqual(Array.from(splitLinks, (l) => l.text.value), ['discord.gg/sp8hKXR', 'fb.com/BakaguyaScan', 'noneonescan.xyz'])
+    assert.ok(splitLayered.layers.some((l) => l.text && l.name.startsWith('Autor') && l.text.value.includes('Nena Kitajima')))
+    assert.ok(splitLayered.layers.some((l) => l.text && l.name.startsWith('Placa de capítulo') && l.text.value === 'Capítulo:73'))
+    assert.ok(!splitLayered.layers.some((l) => l.name.startsWith('Staff - Cleaner')), 'omite roles vacíos')
+    for (const l of splitLayered.layers.filter((x) => x.text)) {
+      assert.doesNotMatch(String(l.text.value), /…|\.\.\./)
+    }
+
+    const fbLayered = await vmCtx.ceRenderLayeredExport({
+      slot: 'start',
+      startPreset: 'fullbleed-overlay',
+      startOrientation,
+      scanName: 'Daisuki na Fansub',
+      heading: 'Natsume Arata no Kekkon',
+      altHeading: 'El Mismo Olor',
+      showChapter: true,
+      chapterPreview: '88',
+      showCover: true,
+      coverDataUrl: 'data:image/webp;base64,AAAA',
+      logoDataUrl: 'data:image/webp;base64,AAAA',
+      staff: { tl: 'Zeratul', cl: 'Yesky', rd: 'Yesky', ty: 'Vuridan' },
+      startShowLinks: true,
+      linkRows: [
+        { enabled: true, type: 'web', label: 'Sitio web', url: 'noneonescan.xyz' },
+        { enabled: true, type: 'web', label: 'Sitio web', url: 'capibaratraductor.com/noneone' },
+        { enabled: true, type: 'discord', label: 'Discord', url: 'discord.gg/noneone' },
+      ],
+    }, { isPreview: false })
+
+    const fbCap = fbLayered.layers.find((l) => l.text && l.name.startsWith('Placa de capítulo'))
+    const fbAlt = fbLayered.layers.find((l) => l.text && l.name.startsWith('Título alternativo'))
+    const fbLinks = fbLayered.layers.filter((l) => l.text && l.name.startsWith('Enlace - '))
+    assert.ok(fbCap && fbCap.text.value === 'CAPÍTULO 88', `fullbleed-overlay ${startOrientation}: capítulo en TySh`)
+    assert.ok(fbAlt && fbAlt.text.value === 'EL MISMO OLOR', `fullbleed-overlay ${startOrientation}: subtítulo en TySh`)
+    assert.equal(fbLinks.length, 3, `fullbleed-overlay ${startOrientation}: 3 enlaces en TySh`)
+    assert.equal(new Set(fbLinks.map((l) => l.name)).size, 3, 'nombres únicos para 2 webs + Discord')
+    for (const l of fbLayered.layers.filter((x) => x.text)) {
+      assert.doesNotMatch(String(l.text.value), /…|\.\.\./)
+    }
+  }
+
+  // Enlaces fijos persistentes por scan + fallback global
+  const savedLinks = credits.saveDefaultLinks({
+    scopeKey: 'scan:noneone:noneone',
+    rows: [
+      { enabled: true, type: 'web', label: 'Sitio web', url: 'noneonescan.xyz' },
+      { enabled: true, type: 'facebook', label: 'Facebook', url: 'fb.com/noneone' },
+      { enabled: true, type: 'discord', label: 'Discord', url: 'discord.gg/noneone' },
+    ],
+  })
+  assert.equal(savedLinks.rows.length, 3)
+  assert.equal(credits.getDefaultLinks('scan:noneone:noneone').rows[1].type, 'facebook')
+  assert.equal(credits.getDefaultLinks('scan:otro:nuevo').scopeKey, 'global', 'cae a global cuando el scan aún no tiene fijos propios')
+
   // 4) Retrocompatibilidad de plantillas anteriores (links[] y support) en renderTemplateToDataUrl
   const legacyNorm = vmCtx.ceNormalizeConfig({
     slot: 'end',

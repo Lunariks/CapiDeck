@@ -14,6 +14,7 @@ const lectorxd = require('../src/main/platforms/lectorxd')
 /** Servidor que guarda cada petición (método, ruta, cabeceras, cuerpo) y responde con handler. */
 async function server(handler) {
   const calls = []
+  const sockets = new Set()
   const srv = http.createServer((req, res) => {
     const chunks = []
     req.on('data', (c) => chunks.push(c))
@@ -22,12 +23,26 @@ async function server(handler) {
       calls.push(call)
       const out = await handler(call, calls)
       if (out === 'drop') { req.socket.destroy(); return }
-      res.writeHead(out.status || 200, { 'content-type': 'application/json', ...(out.headers || {}) })
+      res.writeHead(out.status || 200, { connection: 'close', 'content-type': 'application/json', ...(out.headers || {}) })
       res.end(out.body === undefined ? '' : JSON.stringify(out.body))
     })
   })
+  srv.keepAliveTimeout = 0
+  srv.on('connection', (sock) => {
+    sockets.add(sock)
+    sock.on('close', () => sockets.delete(sock))
+  })
   await new Promise((r) => srv.listen(0, '127.0.0.1', r))
-  return { url: `http://127.0.0.1:${srv.address().port}`, calls, close: () => new Promise((r) => srv.close(r)) }
+  return {
+    url: `http://127.0.0.1:${srv.address().port}`,
+    calls,
+    close: () => new Promise((r) => {
+      srv.close(r)
+      if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections()
+      for (const sock of sockets) sock.destroy()
+      sockets.clear()
+    }),
+  }
 }
 
 /** Partes de un cuerpo multipart (nombre → [valores como texto]). */
@@ -219,14 +234,15 @@ test('LectorXD: subida multi-paso (init → chunks de 4 → finish) con pageUrls
 
 test('LectorXD: envía scheduledFor en init y finish cuando se programa la publicación', async () => {
   lectorxd._setSessionSaver(() => {})
-  const scheduledFor = new Date(Date.now() + 7 * 24 * 60 * 60e3).toISOString() // +7 días
+  const scheduledFor = '2027-01-01T06:29:02.403Z'
+  const expectedMx = '2027-01-01T00:29'
   const srv = await server((c) => {
     if (c.url === '/api/groups/noneone-scan/upload-chapter' && c.method === 'POST') {
       const p = parts(c)
       const action = p.action?.[0]
       if (action === 'init') {
         assert.ok(p.scheduledFor, 'init debe incluir scheduledFor')
-        assert.equal(p.scheduledFor[0], scheduledFor)
+        assert.equal(p.scheduledFor[0], expectedMx)
         return { status: 201, body: { chapterId: 636052 } }
       }
       if (action === 'chunk') {
@@ -244,7 +260,7 @@ test('LectorXD: envía scheduledFor en init y finish cuando se programa la publi
         assert.ok(p.publicationMode, 'finish debe incluir publicationMode')
         assert.equal(p.publicationMode[0], 'schedule')
         assert.ok(p.scheduledFor, 'finish debe incluir scheduledFor')
-        assert.equal(p.scheduledFor[0], scheduledFor)
+        assert.equal(p.scheduledFor[0], expectedMx)
         return { body: { chapter: { id: 636052 } } }
       }
     }
