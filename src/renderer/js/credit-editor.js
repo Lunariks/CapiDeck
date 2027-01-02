@@ -45,6 +45,17 @@ const CE_LINK_TYPES = [
   { value: 'patreon', label: 'Patreon', defaultLabel: 'Patreon', placeholder: 'patreon.com/tuscan', tab: 'APOYO' },
 ]
 
+const CE_START_PRESET_DEFAULTS = {
+  'editorial-clean': { bg: '#f7f3ec', text: '#1e1b1d' },
+  'cover-ribbon': { bg: '#fff9eb', text: '#201b17' },
+  'minimal-dark': { bg: '#14151a', text: '#f7f5f0' },
+  'poster-links': { bg: '#111216', text: '#ffffff' },
+  'geo-panels': { bg: '#14161d', text: '#f4c430' },
+  'poster-skew-cards': { bg: '#141a35', text: '#ffffff' },
+  'split-staff-avatars': { bg: '#2d3037', text: '#ffffff' },
+  'fullbleed-overlay': { bg: '#111216', text: '#ffffff' },
+}
+
 const ce = {
   slot: 'start',
   startOrientation: 'vertical',
@@ -61,6 +72,8 @@ const ce = {
   logoDataUrl: null,
   customLogo: false,
   logoName: '',
+  startBgArtDataUrl: null,
+  startBgArtName: '',
   artDataUrl: null,
   artName: '',
   linkRows: [],
@@ -74,7 +87,10 @@ const ce = {
   renderSeq: 0,
 }
 
+let ceActiveSkipTokens = null
+
 function ceDrawOn(mask, token) {
+  if (ceActiveSkipTokens && ceActiveSkipTokens.has(token)) return false
   return !mask || mask === 'all' || mask === token
 }
 
@@ -945,6 +961,10 @@ function ceNormalizeConfig(raw = {}) {
   const texture = ['grain', 'halftone', 'none'].includes(raw.texture) ? raw.texture : 'grain'
   const endBg = /^#[0-9a-f]{6}$/i.test(raw.endBg || '') ? raw.endBg : '#afa59e'
   const endText = /^#[0-9a-f]{6}$/i.test(raw.endText || '') ? raw.endText : (ceIsDark(endBg) ? '#f3f1ec' : '#1c1816')
+  const startBgColor = /^#[0-9a-f]{6}$/i.test(raw.startBgColor || '') ? raw.startBgColor : ''
+  const startTextColor = /^#[0-9a-f]{6}$/i.test(raw.startTextColor || '') ? raw.startTextColor : ''
+  const startBgArtDataUrl = typeof raw.startBgArtDataUrl === 'string' && raw.startBgArtDataUrl ? raw.startBgArtDataUrl : null
+  const startBgArtVeil = raw.startBgArtVeil != null ? Math.max(0, Math.min(85, Number(raw.startBgArtVeil) || 0)) : 50
   const rawAccent = /^#[0-9a-f]{6}$/i.test(raw.accent || '') ? raw.accent : '#992b32'
   const artSide = raw.artSide === 'left' ? 'left' : (raw.artSide === 'center' ? 'center' : 'right')
   const artScale = Math.max(70, Math.min(140, Number(raw.artScale) || 100))
@@ -974,6 +994,10 @@ function ceNormalizeConfig(raw = {}) {
     texture,
     endBg,
     endText,
+    startBgColor,
+    startTextColor,
+    startBgArtDataUrl,
+    startBgArtVeil,
     accent: rawAccent,
     artSide,
     artScale,
@@ -4559,7 +4583,32 @@ function ceRenderStartFullbleedOverlay(ctx, w, h, cfg, assets) {
   ctx.restore()
 }
 
-function ceRenderStart(ctx, w, h, cfg, assets = {}) {
+function ceCreateStartTextColorProxy(ctx, textColor) {
+  if (!textColor || typeof Proxy !== 'function') return ctx
+  return new Proxy(ctx, {
+    get(target, prop) {
+      if (prop === 'fillText') {
+        return (...args) => {
+          const prev = target.fillStyle
+          target.fillStyle = textColor
+          try {
+            return target.fillText(...args)
+          } finally {
+            target.fillStyle = prev
+          }
+        }
+      }
+      const val = target[prop]
+      return typeof val === 'function' ? val.bind(target) : val
+    },
+    set(target, prop, value) {
+      target[prop] = value
+      return true
+    },
+  })
+}
+
+function ceDispatchStartPreset(ctx, w, h, cfg, assets) {
   if (cfg.startPreset === 'cover-ribbon') return ceRenderStartCorteManga(ctx, w, h, cfg, assets)
   if (cfg.startPreset === 'minimal-dark') return ceRenderStartAtmosferico(ctx, w, h, cfg, assets)
   if (cfg.startPreset === 'poster-links') return ceRenderStartPosterLinks(ctx, w, h, cfg, assets)
@@ -4568,6 +4617,60 @@ function ceRenderStart(ctx, w, h, cfg, assets = {}) {
   if (cfg.startPreset === 'split-staff-avatars') return ceRenderStartSplitStaffAvatars(ctx, w, h, cfg, assets)
   if (cfg.startPreset === 'fullbleed-overlay') return ceRenderStartFullbleedOverlay(ctx, w, h, cfg, assets)
   return ceRenderStartEditorial(ctx, w, h, cfg, assets)
+}
+
+function ceRenderStart(ctx, w, h, cfg, assets = {}) {
+  const mask = assets.layerMask || 'all'
+  const customBg = cfg.startBgColor || ''
+  const customArt = assets.startBgArtImg || null
+  if (!customBg && !customArt) {
+    return ceDispatchStartPreset(ctx, w, h, cfg, assets)
+  }
+
+  const presetDef = CE_START_PRESET_DEFAULTS[cfg.startPreset] || CE_START_PRESET_DEFAULTS['editorial-clean']
+  const baseBg = customBg || presetDef.bg
+  const isDarkBg = ceIsDark(baseBg)
+  const renderScale = assets.renderScale || CE_RENDER_SCALE
+  const skip = new Set()
+
+  if (customBg) {
+    if (mask === 'all' || mask === 'bg-base') {
+      ctx.save()
+      ctx.fillStyle = baseBg
+      ctx.fillRect(0, 0, w, h)
+      ceApplyTexture(ctx, w, h, cfg.texture, isDarkBg)
+      ctx.restore()
+    }
+    skip.add('bg-base')
+  }
+
+  if (customArt) {
+    if (mask === 'all' || mask === 'art') {
+      if (cfg.startBgMode === 'blurred') {
+        ceDrawBlurredBg(ctx, w, h, customArt, isDarkBg, baseBg, { renderScale, drawImage: true, drawTint: false })
+      } else {
+        ceDrawCoverImage(ctx, customArt, 0, 0, w, h, 0, 0.25)
+      }
+    }
+    if (mask === 'all' || mask === 'veil') {
+      const veilAlpha = Math.max(0, Math.min(0.85, (cfg.startBgArtVeil ?? 50) / 100))
+      if (veilAlpha > 0) {
+        ctx.save()
+        ctx.fillStyle = ceHexToRgba(baseBg, veilAlpha)
+        ctx.fillRect(0, 0, w, h)
+        ctx.restore()
+      }
+    }
+    skip.add('art')
+  }
+
+  const prevSkip = ceActiveSkipTokens
+  ceActiveSkipTokens = skip
+  try {
+    return ceDispatchStartPreset(ctx, w, h, cfg, assets)
+  } finally {
+    ceActiveSkipTokens = prevSkip
+  }
 }
 
 /* ---------- Créditos finales: sin espacios sobrantes + tarjetas bicolor ---------- */
@@ -5133,6 +5236,7 @@ async function renderCreditCanvas(canvas, rawCfg, assets = {}) {
   const logoSrc = assets.logoDataUrl || cfg.logoDataUrl || (fallbackLogoSrc && /^(data:image\/|assets\/)/i.test(fallbackLogoSrc) ? fallbackLogoSrc : null)
   const logoImg = cfg.showScanLogo !== false ? await ceLoadImage(logoSrc) : null
   const artImg = cfg.slot === 'end' ? await ceLoadImage(assets.artDataUrl || cfg.artDataUrl || null) : null
+  const startBgArtImg = cfg.slot === 'start' ? await ceLoadImage(assets.startBgArtDataUrl || cfg.startBgArtDataUrl || null) : null
   const needBrandIcons = cfg.slot === 'end' || (cfg.slot === 'start' && ceStartActiveLinks(cfg).length > 0)
   const brandIcons = needBrandIcons ? (assets.brandIcons || await ceLoadBrandIcons()) : null
   const staffAvatars = assets.staffAvatars || (cfg.staffAvatars && typeof cfg.staffAvatars === 'object'
@@ -5148,9 +5252,12 @@ async function renderCreditCanvas(canvas, rawCfg, assets = {}) {
   const rawCtx = canvas.getContext('2d')
   if (!rawCtx) return size
   rawCtx.clearRect(0, 0, size.width, size.height)
-  const ctx = assets.textCapture
+  const recordedCtx = assets.textCapture
     ? ceCreateTextRecorder(rawCtx, assets.textCapture, { suppressText: Boolean(assets.suppressText) })
     : rawCtx
+  const ctx = (cfg.slot === 'start' && cfg.startTextColor)
+    ? ceCreateStartTextColorProxy(recordedCtx, cfg.startTextColor)
+    : recordedCtx
   ctx.save()
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
@@ -5162,6 +5269,7 @@ async function renderCreditCanvas(canvas, rawCfg, assets = {}) {
       chapterNumber: assets.chapterNumber,
       coverImg,
       logoImg,
+      startBgArtImg,
       brandIcons,
       staffAvatars,
       isPreview: assets.isPreview !== false,
@@ -5459,12 +5567,12 @@ function ceRenderTextRun(canvas, size, run, part) {
   ctx.restore()
 }
 
-function cePlanPsdLayers(rawCfg, { hasCover = false, hasArt = false } = {}) {
+function cePlanPsdLayers(rawCfg, { hasCover = false, hasArt = false, hasStartBgArt = false } = {}) {
   const cfg = ceNormalizeConfig(rawCfg)
   const out = [{ name: 'Fondo', mask: 'bg-base', fullCanvas: true }]
   if (cfg.slot === 'start') {
     const usesLinks = CE_START_LINK_PRESETS.has(cfg.startPreset)
-    if (hasCover && cfg.startBgMode !== 'clean') out.push({ name: 'Ilustración / arte', mask: 'art' })
+    if (hasStartBgArt || (hasCover && cfg.startBgMode !== 'clean')) out.push({ name: 'Ilustración / arte', mask: 'art' })
     out.push({ name: 'Velo / degradado', mask: 'veil' })
     if (hasCover && (cfg.startBgMode !== 'integrated' || cfg.startPreset === 'minimal-dark' || cfg.startPreset === 'poster-skew-cards' || cfg.startPreset === 'split-staff-avatars' || cfg.startPreset === 'fullbleed-overlay' || usesLinks)) {
       out.push({ name: 'Portada de la obra', mask: 'cover' })
@@ -5548,6 +5656,7 @@ async function ceRenderLayeredExport(rawCfg, assets = {}) {
   const editableText = assets.editableText !== false
   const hasCover = Boolean(cfg.showCover && (assets.coverDataUrl || cfg.coverDataUrl))
   const hasArt = Boolean(cfg.slot === 'end' && (assets.artDataUrl || cfg.artDataUrl))
+  const hasStartBgArt = Boolean(cfg.slot === 'start' && (assets.startBgArtDataUrl || cfg.startBgArtDataUrl))
   const needBrandIcons = cfg.slot === 'end' || (cfg.slot === 'start' && ceStartActiveLinks(cfg).length > 0)
   const brandIcons = needBrandIcons ? (assets.brandIcons || await ceLoadBrandIcons()) : null
   const staffAvatars = assets.staffAvatars || (cfg.staffAvatars && typeof cfg.staffAvatars === 'object'
@@ -5555,7 +5664,7 @@ async function ceRenderLayeredExport(rawCfg, assets = {}) {
       Object.entries(cfg.staffAvatars).map(async ([k, v]) => [k, v ? await ceLoadImage(v) : null]),
     ))
     : null)
-  const specs = cePlanPsdLayers(cfg, { hasCover, hasArt })
+  const specs = cePlanPsdLayers(cfg, { hasCover, hasArt, hasStartBgArt })
 
   const scratch = document.createElement('canvas')
   const layers = []
@@ -5758,6 +5867,10 @@ function ceReadEditorConfig() {
     autoChapter: Boolean($('#ceAutoChapter')?.checked),
     chapterPreview: ($('#ceChapterPreview')?.value || '').trim() || '1',
     accent: slot === 'start' ? ($('#ceAccent')?.value || '#992b32') : ($('#ceEndAccent')?.value || '#992b32'),
+    startBgColor: $('#ceStartBgColor')?.dataset?.custom === '1' ? ($('#ceStartBgColor')?.value || '') : '',
+    startTextColor: $('#ceStartTextColor')?.dataset?.custom === '1' ? ($('#ceStartTextColor')?.value || '') : '',
+    startBgArtDataUrl: ce.startBgArtDataUrl || null,
+    startBgArtVeil: Number($('#ceStartBgArtVeil')?.value ?? 50),
     endBg: $('#ceEndBg')?.value || '#afa59e',
     endText: $('#ceEndText')?.value || '#1c1816',
     position,
@@ -5809,6 +5922,7 @@ function ceSyncRangeLabels() {
   if ($('#ceArtScaleVal') && $('#ceArtScale')) $('#ceArtScaleVal').textContent = `${$('#ceArtScale').value}%`
   if ($('#ceArtOpacityVal') && $('#ceArtOpacity')) $('#ceArtOpacityVal').textContent = `${$('#ceArtOpacity').value}%`
   if ($('#ceArtVeilVal') && $('#ceArtVeil')) $('#ceArtVeilVal').textContent = `${$('#ceArtVeil').value}%`
+  if ($('#ceStartBgArtVeilVal') && $('#ceStartBgArtVeil')) $('#ceStartBgArtVeilVal').textContent = `${$('#ceStartBgArtVeil').value}%`
   if ($('#ceEndScaleVal') && $('#ceEndScale')) $('#ceEndScaleVal').textContent = `${$('#ceEndScale').value}%`
   const isCenterArt = ($('#ceArtSide')?.value || 'right') === 'center'
   if ($('#ceArtVeilWrap')) $('#ceArtVeilWrap').hidden = !isCenterArt
@@ -5868,6 +5982,25 @@ async function ceApplyPresetConfig(preset) {
     if ($('#ceShowChapter')) $('#ceShowChapter').checked = cfg.showChapter !== false
     if ($('#ceAutoChapter')) $('#ceAutoChapter').checked = cfg.autoChapter !== false
     if ($('#ceAccent')) $('#ceAccent').value = cfg.accent
+    const pDef = CE_START_PRESET_DEFAULTS[cfg.startPreset] || CE_START_PRESET_DEFAULTS['editorial-clean']
+    if ($('#ceStartBgColor')) {
+      $('#ceStartBgColor').value = cfg.startBgColor || pDef.bg
+      if (cfg.startBgColor) $('#ceStartBgColor').dataset.custom = '1'
+      else delete $('#ceStartBgColor').dataset.custom
+    }
+    if ($('#ceStartTextColor')) {
+      $('#ceStartTextColor').value = cfg.startTextColor || pDef.text
+      if (cfg.startTextColor) $('#ceStartTextColor').dataset.custom = '1'
+      else delete $('#ceStartTextColor').dataset.custom
+    }
+    if ($('#ceStartBgArtVeil')) $('#ceStartBgArtVeil').value = String(cfg.startBgArtVeil ?? 50)
+    if (cfg.startBgArtDataUrl) {
+      ce.startBgArtDataUrl = cfg.startBgArtDataUrl
+      if ($('#ceStartBgArtName')) $('#ceStartBgArtName').textContent = 'Arte del preset'
+    } else {
+      ce.startBgArtDataUrl = null
+      if ($('#ceStartBgArtName')) $('#ceStartBgArtName').textContent = 'Portada / fondo del preset'
+    }
     if ($('#cePosition')) $('#cePosition').value = cfg.position === 'after' ? 'after' : 'first'
     if ($('#ceAfterPage')) $('#ceAfterPage').value = String(cfg.afterPage || 1)
     if ($('#ceStaffTl')) $('#ceStaffTl').value = cfg.staff?.tl || ''
@@ -6489,6 +6622,44 @@ function initCreditEditor() {
     $('#ceLogoName').textContent = 'Logo del scan activo'
     const avatarUrl = ceActiveScanAvatar()
     if (avatarUrl) ce.logoDataUrl = await ceFetchSafeDataUrl(avatarUrl)
+    ceRedraw()
+  })
+  $('#ceStartBgArtPick')?.addEventListener('click', async () => {
+    const res = await window.capi.credits.pickImage()
+    if (!res.ok || !res.data) return
+    ce.startBgArtDataUrl = await ceOptimizeDataUrl(res.data.dataUrl, 2400)
+    ce.startBgArtName = res.data.name
+    if ($('#ceStartBgArtName')) $('#ceStartBgArtName').textContent = res.data.name
+    ceRedraw()
+  })
+  $('#ceStartBgArtClear')?.addEventListener('click', () => {
+    ce.startBgArtDataUrl = null
+    ce.startBgArtName = ''
+    if ($('#ceStartBgArtName')) $('#ceStartBgArtName').textContent = 'Portada / fondo del preset'
+    ceRedraw()
+  })
+  $('#ceStartBgColor')?.addEventListener('input', () => {
+    if ($('#ceStartBgColor')) $('#ceStartBgColor').dataset.custom = '1'
+    ceRedraw()
+  })
+  $('#ceStartTextColor')?.addEventListener('input', () => {
+    if ($('#ceStartTextColor')) $('#ceStartTextColor').dataset.custom = '1'
+    ceRedraw()
+  })
+  $('#ceStartColorsReset')?.addEventListener('click', () => {
+    const pDef = CE_START_PRESET_DEFAULTS[$('#ceStartPreset')?.value || 'editorial-clean'] || CE_START_PRESET_DEFAULTS['editorial-clean']
+    if ($('#ceStartBgColor')) {
+      $('#ceStartBgColor').value = pDef.bg
+      delete $('#ceStartBgColor').dataset.custom
+    }
+    if ($('#ceStartTextColor')) {
+      $('#ceStartTextColor').value = pDef.text
+      delete $('#ceStartTextColor').dataset.custom
+    }
+    ceRedraw()
+  })
+  $('#ceStartBgArtVeil')?.addEventListener('input', () => {
+    ceSyncRangeLabels()
     ceRedraw()
   })
   $('#ceArtPick').addEventListener('click', async () => {

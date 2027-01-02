@@ -966,6 +966,37 @@ test('Créditos (editor <canvas> editorial): renderiza variantes de inicio y fin
   assert.equal(credits.getDefaultLinks('scan:noneone:noneone').rows[1].type, 'facebook')
   assert.equal(credits.getDefaultLinks('scan:otro:nuevo').scopeKey, 'global', 'cae a global cuando el scan aún no tiene fijos propios')
 
+  // 3j) Personalización en Créditos de inicio: arte de fondo propio + overrides de color de fondo y texto (Canvas + PSD TySh)
+  const customArtSrc = 'data:image/png;base64,CUSTOM_BG_ART'
+  const prevLoadedCount = loadedSrcs.length
+  const customStartLayered = await vmCtx.ceRenderLayeredExport({
+    slot: 'start',
+    startPreset: 'minimal-dark',
+    startOrientation: 'vertical',
+    startBgMode: 'clean',
+    showCover: false,
+    startBgArtDataUrl: customArtSrc,
+    startBgArtVeil: 60,
+    startBgColor: '#1b263b',
+    startTextColor: '#ffd166',
+    heading: 'Obra Personalizada',
+    altHeading: 'Custom Background & Colors',
+    showChapter: true,
+    chapterPreview: '9',
+    staff: { tl: 'Aoi' },
+  }, { isPreview: false })
+  assert.ok(loadedSrcs.slice(prevLoadedCount).includes(customArtSrc), 'carga el arte de fondo personalizado independiente de la portada')
+  assert.ok(customStartLayered.layers.some((l) => l.name === 'Ilustración / arte'), 'exporta capa PSD de arte de fondo personalizado')
+  const customHeadingTySh = customStartLayered.layers.find((l) => l.text && l.name.startsWith('Título principal'))
+  assert.ok(customHeadingTySh, 'exporta título principal como capa TySh')
+  assert.deepEqual(Array.from(customHeadingTySh.text.color), [0xff, 0xd1, 0x66, 255], 'TySh conserva el color de texto personalizado exacto (#ffd166)')
+
+  // Sin overrides de color ni arte propio, ceNormalizeConfig los deja vacíos/null (retrocompatibilidad)
+  const defaultNorm = vmCtx.ceNormalizeConfig({ slot: 'start', startPreset: 'editorial-clean' })
+  assert.equal(defaultNorm.startBgColor, '')
+  assert.equal(defaultNorm.startTextColor, '')
+  assert.equal(defaultNorm.startBgArtDataUrl, null)
+
   // 4) Retrocompatibilidad de plantillas anteriores (links[] y support) en renderTemplateToDataUrl
   const legacyNorm = vmCtx.ceNormalizeConfig({
     slot: 'end',

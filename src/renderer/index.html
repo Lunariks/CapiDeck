@@ -1668,6 +1668,38 @@
               <span class="label">Insertar después de la página</span>
               <input type="number" id="ceAfterPage" min="1" step="1" value="1" />
             </label>
+
+            <div class="ce-subcard">
+              <div class="ce-subcard-head">
+                <span class="ce-subcard-title">Arte de fondo personalizado (opcional)</span>
+                <span class="ce-asset-name" id="ceStartBgArtName">Portada / fondo del preset</span>
+              </div>
+              <div class="ce-asset-row">
+                <button type="button" class="btn secondary small" id="ceStartBgArtPick">Subir arte de fondo</button>
+                <button type="button" class="btn ghost small" id="ceStartBgArtClear">Restablecer</button>
+              </div>
+              <label class="ce-range-field">
+                <span class="ce-range-head"><span>Velo de legibilidad</span><span class="ce-range-val" id="ceStartBgArtVeilVal">50%</span></span>
+                <input type="range" id="ceStartBgArtVeil" min="0" max="85" step="5" value="50" />
+              </label>
+            </div>
+
+            <div class="ce-subcard">
+              <div class="ce-subcard-head">
+                <span class="ce-subcard-title">Colores de fondo y texto (opcional)</span>
+                <button type="button" class="btn ghost small" id="ceStartColorsReset">Restablecer colores</button>
+              </div>
+              <div class="grid-2">
+                <label class="ce-color-field">
+                  <input type="color" class="ce-color-input" id="ceStartBgColor" value="#14161d" />
+                  <span class="label">Fondo</span>
+                </label>
+                <label class="ce-color-field">
+                  <input type="color" class="ce-color-input" id="ceStartTextColor" value="#f5f5f5" />
+                  <span class="label">Texto</span>
+                </label>
+              </div>
+            </div>
           </div>
 
           <!-- ===== Controles: Créditos finales ===== -->

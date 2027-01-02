@@ -20,5 +20,6 @@ Usa esta skill al modificar presets, layouts, tipografía, contrastes o logos en
 - **Ambos activos:** mantén separación limpia y sin solapes.
 
 ## Contraste y restricciones técnicas
-- **Legibilidad sobre arte:** aplica velos, viñetas o contornos (`strokeText`) suaves cuando el fondo difuminado o integrado compita con el texto.
+- **Legibilidad sobre arte:** aplica velos, viñetas o contornos (`strokeText`) suaves cuando el fondo difuminado, integrado o arte de fondo personalizado (`startBgArtDataUrl` + `startBgArtVeil`) compita con el texto.
+- **Overrides de color en inicio:** `startBgColor` y `startTextColor` son opcionales (vacíos por defecto para preservar cada preset) y deben reflejarse con paridad exacta en capas `TySh` del PSD.
 - **CSP y estilos:** respeta `style-src 'self'` (sin estilos inline, `.style.` ni `<style>` inyectado).
